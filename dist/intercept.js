@@ -3,16 +3,16 @@ import {newOpponent,flyOpponent} from './opponents.js?v=intercept-3-physics';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Гром',radar:410,missileSpeed:1.32,missileTurn:.85,missileLife:5.7,
-    speedScale:1.47,power:1.30,handling:.78,turnDrag:2.6,rollAccel:43,rotate:255,mass:31500,wing:61.4,maxThrust:210000,cd0:.022,k:.105,maxMach:2.8,maxG:4.5,climbLow:105,climbHigh:40},
+    speedScale:1.47,power:1.30,handling:.78,turnDrag:2.6,rollAccel:43,rotate:255,mass:31500,wing:61.4,maxThrust:270000,cd0:.022,k:.105,maxMach:2.8,maxG:4.5,wingLimit:6,climbLow:105,climbHigh:45},
   f15c:{name:'F-15C',call:'EAGLE',rockets:6,store:'Стрела',radar:525,missileSpeed:1.10,missileTurn:1.25,missileLife:4.7,
-    speedScale:1.22,power:1.15,handling:1.12,turnDrag:.8,rollAccel:51,rotate:248,mass:18800,wing:56.5,maxThrust:210000,cd0:.022,k:.075,maxMach:2.5,maxG:9,climbLow:95,climbHigh:25}
+    speedScale:1.22,power:1.15,handling:1.12,turnDrag:.8,rollAccel:51,rotate:248,mass:18800,wing:56.5,maxThrust:210000,cd0:.022,k:.075,maxMach:2.5,maxG:9,wingLimit:10,climbLow:95,climbHigh:40}
 };
 export const FIELD={x:416,z:408,length:182,width:25};
 export const LEVEL_METRES=25000;
 
 // The sortie compresses vertical distances above the airfield into the playable world.
 const METRES=3.048;
-export const MAP_METRES=20, KNOT=.514444, G=9.80665;
+export const MAP_METRES=20; export const KNOT=.514444; export const G=9.80665;
 // ISA-inspired density profile with continuous joins; engine performance is game-tuned.
 export function atmosphere(h){
   if(h<11000){const t=288.15-.0065*h;return {rho:1.225*(t/288.15)**4.25588,sound:Math.sqrt(1.4*287.05*t)};}
@@ -60,9 +60,9 @@ export function beginIntercept(p){
   const r=p.raid={strip,groundEye,level,onGround:true,qualified:false,director:false,ignorePull:false,
     elapsed:0,stage:0,transmission:0,sentAt:0,message:'',nextCall:12,altitudeBand:0,borderCall:0,escortCall:false,defenseCall:false};
   const b=newOpponent(p,0);
-  Object.assign(b,{role:'bomber',runner:true,x:strip.x+55,z:strip.z+3000,alt:level+3,
+  Object.assign(b,{role:'bomber',runner:true,x:strip.x+55,z:strip.z+(p.interceptAircraft==='mig25'?7000:9500),alt:level+3,
     heading:0,pitch:0,bank:0,speed:11,hp:100,attackWait:Infinity,decoys:2,reactAt:null,state:'egress',timer:0});
-  r.bomber=b;const leg=8500;
+  r.bomber=b;const leg=10500;
   p.exit={leader:b,x:b.x,z:b.z+leg,leg,remaining:leg};
   p.bots=[b,...[-1,1].map((s,i)=>{
     const wing=newOpponent(p,i+1);
@@ -133,7 +133,7 @@ function moveBomber(p,b,dt){
 }
 function moveEscort(p,b,leader,dt){
   const station={x:leader.x+b.station*60,z:leader.z-55,alt:leader.alt+b.station*12};
-  if(!b.defending && !p.raid.onGround && leader.range<500 && p.alt>p.raid.level-160){
+  if(!b.defending && p.raid.qualified && leader.range<500){
     b.defending=true;b.state='pursue';b.timer=2;b.attackWait=1.8+Math.abs(b.slot);
   }else if(b.defending && leader.range>740 && !b.claimed){b.defending=false;b.state='escort';}
   if(b.defending){flyOpponent(p,b,dt);return;}
@@ -184,7 +184,7 @@ export function advanceInterceptor(p,dt,side,elevator,aileron=0){
   const cl=p.flightCL=approach(oldCl,clTarget,2.4*a.handling,dt);
   const lift=qs*cl;p.gLoad=lift/weight;p.peakG=Math.max(p.peakG,Math.abs(p.gLoad));
   p.aoa=cl/.095;p.highAoa=Math.abs(p.aoa)>12;p.stalled=Math.abs(clTarget)>=1.34&&v<230;
-  p.highG=Math.abs(p.gLoad)>a.maxG;p.wingStress=clamp(p.wingStress+dt*(Math.abs(p.gLoad)>10?.3:-.7),0,1);
+  p.highG=Math.abs(p.gLoad)>a.maxG;p.wingStress=clamp(p.wingStress+dt*(Math.abs(p.gLoad)>a.wingLimit?.32+.84*(Math.abs(p.gLoad)-a.wingLimit):-.53),0,1);
   const machLimit=1.03+(a.maxMach-1.03)*clamp(h/18000,0,1);
   const cd=a.cd0+a.k*cl*cl+.022*Math.exp(-((mach-1.02)**2)/.085)+.20*Math.max(0,mach-machLimit)**2+(p.braking?.065:0);
   const drag=qs*cd;
@@ -192,7 +192,7 @@ export function advanceInterceptor(p,dt,side,elevator,aileron=0){
   const speedCommand=desiredMach*sound;
   const throttleCommand=!p.enginePowered?0:p.braking?.12:p.boost?1:clamp(.45+(speedCommand-v)*.012,.12,.96);
   p.engineFraction=approach(p.engineFraction??.65,throttleCommand,.8,dt);
-  const lapse=.19+.81*Math.sqrt(rho/1.225);
+  const lapse=.28+.72*Math.sqrt(rho/1.225);
   const thrust=a.maxThrust*lapse*p.engineFraction*(p.engineFire?.48:1);
   p.throttle=p.engineFraction*756;p.thrust=thrust/1000;
   const axial=(thrust-drag)/a.mass-G*Math.sin(p.pathPitch);
