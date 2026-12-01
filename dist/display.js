@@ -1,6 +1,6 @@
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=panel-6';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=hud-5';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=camera-4';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=airframes-7';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
 import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=hud-5';

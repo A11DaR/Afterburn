@@ -8,20 +8,30 @@ const cap=(x,low,high)=>Math.max(low,Math.min(x,high));
 const lerp=(a,b,t)=>a+(b-a)*t;
 
 const designs={
-  mig25:{skin:'a5b1ad',shadow:'63767a',light:'d0d1bf',accent:'be5b49',nose:'465753',
-    body:[[1.71,.014,.017,.025],[1.40,.065,.078,.025],[1.08,.111,.126,.041],[.78,.139,.149,.046],
-      [.32,.234,.123,.028],[-.46,.262,.134,.009],[-.91,.198,.103,-.012],[-1.11,.112,.068,-.018]],
-    wing:[[.22,.56],[.46,.40],[.99,-.20],[.99,-.49],[.25,-.65]],
-    tail:[[.20,-.68],[.37,-.75],[.69,-1.08],[.65,-1.24],[.20,-1.10]],
-    fin:[.237,.19,-.43,.57,-.88,-1.11,-1.18],motor:[.207,.184,.68,-1.21],
-    canopy:[.70,1.10,.101,.135],gear:{nose:[-.074,.86],main:[-.088,-.21]}},
-  f15c:{skin:'758ca0',shadow:'4b6076',light:'b5c5ce',accent:'d2a561',nose:'929fa8',
-    body:[[1.58,.012,.014,.032],[1.33,.063,.078,.037],[.94,.104,.119,.052],[.55,.133,.139,.066],
-      [.15,.191,.121,.046],[-.40,.194,.099,.011],[-.83,.117,.077,-.005],[-1.01,.047,.044,-.016]],
-    wing:[[.17,.72],[.43,.46],[.92,.025],[1.01,-.14],[.99,-.47],[.157,-.51]],
-    tail:[[.16,-.58],[.32,-.59],[.62,-.80],[.61,-.87],[.68,-.91],[.59,-1.23],[.18,-1.09]],
-    fin:[.215,.065,-.44,.55,-.77,-1.02,-1.05],motor:[.181,.144,.70,-1.15],
-    canopy:[.36,1.065,.128,.173],gear:{nose:[-.062,.74],main:[-.088,-.21]}},
+  mig25:{skin:'a6b2b1',shadow:'65777a',light:'c3cbc5',accent:'be5b49',nose:'465753',
+    body:[[1.86,.006,.009,.030],[1.76,.023,.025,.030],[1.51,.056,.055,.031],[1.26,.081,.083,.034],
+      [1.10,.097,.096,.037],[.82,.121,.112,.037],[.53,.137,.104,.027],[.18,.172,.092,.015],
+      [-.40,.177,.094,.006],[-.86,.140,.077,-.004],[-1.13,.071,.047,-.017]],
+    radomeRings:5,wingLift:.076,wingThickness:.024,
+    wing:[[.256,.54],[.37,.46],[.996,-.135],[1.003,-.407],[.225,-.59]],
+    tail:[[.18,-.70],[.31,-.69],[.635,-.956],[.61,-1.16],[.173,-1.10]],
+    fin:[.228,.19,-.39,.535,-.80,-1.045,-1.17],finBase:.076,motor:[.177,.157,.745,-1.22],
+    shoulder:[[.755,.099,.101,.153,.120,.291,.124],[.565,.118,.117,.181,.139,.337,.116],
+      [.20,.140,.107,.188,.138,.322,.106],[-.31,.133,.095,.186,.126,.320,.090],
+      [-.71,.112,.079,.180,.112,.300,.071],[-.90,.099,.064,.177,.105,.279,.052]],
+    canopy:[.692,1.133,.090,.106],canopySill:.118,gear:{nose:[-.069,.88],main:[-.078,-.21]}},
+  f15c:{skin:'899ca9',shadow:'536575',light:'b9c7cd',accent:'d2a561',nose:'9ba8ad',
+    body:[[1.67,.006,.009,.029],[1.51,.031,.037,.033],[1.32,.060,.062,.036],[1.10,.084,.083,.045],
+      [.96,.097,.096,.052],[.66,.122,.107,.051],[.42,.130,.102,.049],
+      [.04,.167,.107,.037],[-.44,.162,.084,.014],[-.83,.102,.062,-.001],[-1.05,.038,.038,-.011]],
+    radomeRings:5,wingLift:.017,wingThickness:.027,
+    wing:[[.208,.607],[.355,.531],[.996,-.115],[.987,-.396],[.188,-.530]],
+    tail:[[.153,-.595],[.286,-.593],[.620,-.842],[.610,-.900],[.662,-.942],[.596,-1.197],[.15,-1.076]],
+    fin:[.193,.054,-.435,.522,-.769,-1.007,-1.103],motor:[.156,.124,.678,-1.153],
+    shoulder:[[.709,.108,.099,.159,.125,.263,.106],[.53,.116,.129,.173,.149,.293,.089],
+      [.16,.126,.120,.176,.145,.293,.066],[-.36,.116,.099,.164,.130,.279,.063],
+      [-.74,.100,.066,.158,.111,.255,.044],[-.90,.094,.055,.156,.100,.240,.039]],
+    canopy:[.40,1.052,.105,.139],canopySill:.132,gear:{nose:[-.051,.77],main:[-.073,-.21]}},
   escort:{skin:'7e9faf',shadow:'3e5a72',light:'b3cacd',accent:'537e91',nose:'dbd8c6',
     body:[[1.52,.012,.014,0],[1.22,.053,.064,.016],[.91,.089,.096,.038],[.54,.125,.130,.061],
       [.12,.179,.124,.053],[-.40,.175,.094,.035],[-.83,.094,.068,.025],[-1.35,.032,.039,.037]],
@@ -42,23 +52,25 @@ designs.su27={...flanker,skin:'899eac',shadow:'4d617b',nose:'a5ab9b',accent:'be6
 designs.su35={...flanker,skin:'77858d',shadow:'485868',light:'adc2c0',nose:'667783',accent:'cc9e75',
   wing:[[.16,.65],[.40,.43],[1.019,-.26],[.955,-.43],[.19,-.56]],
   fin:[.246,.118,-.42,.51,-.82,-1.10,-1.02],canopy:[.51,1.075,.122,.136]};
-designs.f18={...designs.f15c,skin:'919d9e',light:'c4ceca',shadow:'576b74',accent:'d2a357',nose:'899a9c',gear:null,
+designs.f18={skin:'919d9e',light:'c4ceca',shadow:'576b74',accent:'d2a357',nose:'899a9c',
+  body:[[1.58,.012,.014,.032],[1.33,.063,.078,.037],[.94,.104,.119,.052],[.55,.133,.139,.066],
+    [.15,.191,.121,.046],[-.40,.194,.099,.011],[-.83,.117,.077,-.005],[-1.01,.047,.044,-.016]],
   wing:[[.13,.77],[.36,.48],[1.025,-.091],[1,-.19],[.96,-.41],[.18,-.51]],
   tail:[[.20,-.59],[.65,-.87],[.67,-1.16],[.27,-1.14]],fin:[.245,.34,-.51,.49,-.80,-1.08,-1.03],
   motor:[.171,.116,.49,-1.17],canopy:[.43,1.075,.120,.15]};
-designs.f16={...designs.f15c,skin:'8e9ba1',shadow:'4d6270',light:'c2cccb',accent:'d5a176',nose:'57636c',gear:null,
+designs.f16={skin:'8e9ba1',shadow:'4d6270',light:'c2cccb',accent:'d5a176',nose:'57636c',
   body:[[1.67,.008,.012,.014],[1.46,.052,.059,.02],[1.18,.096,.116,.059],[.81,.121,.136,.082],
     [.33,.158,.144,.048],[-.32,.161,.115,.014],[-.81,.133,.090,0],[-1.09,.104,.082,-.01]],
   wing:[[.126,.70],[.392,.38],[.935,-.17],[.907,-.47],[.16,-.51]],
   tail:[[.105,-.57],[.31,-.64],[.565,-.96],[.51,-1.12],[.13,-1.07]],
   fin:[0,0,-.37,.57,-.81,-1.08,-1.03],motor:[0,.149,.56,-1.23],canopy:[.35,1.15,.122,.18]};
-designs.f22={...designs.f15c,skin:'858f96',light:'c5cdcb',shadow:'485b69',accent:'b9ac89',nose:'9bacae',gear:null,
+designs.f22={skin:'858f96',light:'c5cdcb',shadow:'485b69',accent:'b9ac89',nose:'9bacae',
   body:[[1.66,.018,.012,.025],[1.37,.081,.069,.032],[1.06,.146,.107,.041],[.73,.178,.134,.042],
     [.46,.244,.124,.028],[.08,.295,.118,.008],[-.52,.245,.097,.012],[-1.08,.135,.060,.031]],
   wing:[[.19,.67],[.50,.38],[1.04,-.10],[.975,-.26],[.62,-.52],[.19,-.57]],
   tail:[[.20,-.62],[.43,-.65],[.77,-.98],[.57,-1.21],[.21,-1.15]],fin:[.243,.57,-.46,.48,-.80,-1.01,-1.04],
   motor:[.174,.134,.68,-1.18],canopy:[.39,1.16,.122,.15]};
-const bodyLength={mig25:1.21,f15c:1.21,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23};
+const bodyLength={mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23};
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -84,13 +96,14 @@ function makeMesh(id){
     return seen.get(key);
   };
   const tailFinPart=TAIL;
-  const tipRise={mig25:-.066,f15c:.040,escort:-.038,bomber:.105}[id]??(isFlanker?-.038:.025);
+  const tipRise={mig25:-.072,f15c:.017,escort:-.038,bomber:.105}[id]??(isFlanker?-.038:.025);
+  const wingLift=design.wingLift??0,wingThickness=design.wingThickness??.035;
   function face(points,hex,part=BODY,out=[0,1,0]){
     if(Math.abs(part)===WING||Math.abs(part)===FLAP){
       points=points.map(([x,y,z])=>{
         const span=cap((Math.abs(x)-.22)/(id==='bomber'?.97:.78),0,1);
         const rootArch=isFlanker?.042*4*span*(1-span):0;
-        return [x,y+tipRise*span+rootArch,z];
+        return [x,y+wingLift+tipRise*span+rootArch,z];
       });
     }
     const [a,b,c]=points,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
@@ -129,7 +142,7 @@ function makeMesh(id){
       };
       const mark=(shape,color)=>face(shape.map(([h,ch])=>finMark(h,ch)),color,tailFinPart,[hand,0,0]);
       const band=id==='bomber'?.75:.86;
-      mark([[band,0],[1,0],[1,1],[band,1]],design.accent);
+      mark([[band,0],[1,0],[1,1],[band,1]],id==='f15c'?design.shadow:design.accent);
       // A recessed rudder catches light independently of the fixed fin.
       mark([[.095,.69],[.78,.65],[.84,.96],[.12,.98]],isFlanker?'68899d':design.shadow);
       mark([[.065,.66],[.74,.61],[.785,.627],[.080,.686]],design.light);
@@ -153,6 +166,12 @@ function makeMesh(id){
           const j=(i+1)%surface.length;face([surface[i],surface[j],other[j],other[i]],design.light,TAIL);
         }
       }
+    }
+    if(id==='f15c'){
+      const [y,z]=shape[1],aft=shape[2][1],cx=x+Math.sign(x)*cant*y;
+      const radius=x<0?.023:.013,front=z+(x<0?.048:.022);
+      loft([ring(cx,y,front,radius*.38,radius*.38),ring(cx,y,z-.008,radius,radius),
+        ring(cx,y,aft+.036,radius,radius),ring(cx,y,aft-.018,radius*.44,radius*.44)],'586873',TAIL);
     }
   }
   function pod(cx,cy,front,back,width,tall,rectangular){
@@ -250,8 +269,13 @@ function makeMesh(id){
   }
 
   const hull=design.body.map(([z,rx,ry,y])=>ring(0,y,z,rx,ry,id==='f22'?round:smoothRound));
-  loft(hull.slice(0,3),design.nose);loft(hull.slice(2),design.skin);
+  const radomeRings=design.radomeRings??3;
+  loft(hull.slice(0,radomeRings),design.nose);loft(hull.slice(radomeRings-1),design.skin);
   face(hull.at(-1),design.shadow,BODY,[0,0,-1]);
+  if(id==='mig25'){
+    const [tip,rx,ry,y]=design.body[0];
+    loft([ring(0,y,tip+.115,.002,.002),ring(0,y,tip+.051,.005,.005),ring(0,y,tip,rx,ry)],'a1aead');
+  }
   // Follow the faceted top of the hull so the access panels and spine stay in place in a roll.
   function hullTop(fraction,z){
     const stations=design.body;let front=stations[0],back=stations.at(-1);
@@ -290,15 +314,15 @@ function makeMesh(id){
     }else{
       const wing=design.wing,root=wing.at(-1),tip=wing.at(-2);
       const hingeRoot=[root[0],root[1]+.135],hingeTip=[tip[0],tip[1]+.082];
-      plate(s,[...wing.slice(0,-2),hingeTip,hingeRoot],.035,.035,design.skin,s*WING);
-      plate(s,[hingeRoot,hingeTip,tip,root],.034,.023,design.shadow,s*FLAP);
+      plate(s,[...wing.slice(0,-2),hingeTip,hingeRoot],.035,wingThickness,design.skin,s*WING);
+      plate(s,[hingeRoot,hingeTip,tip,root],.034,wingThickness-.012,design.shadow,s*FLAP);
       const [rx,rz]=wing[0],leadingTip=wing.at(-3);
       const front=(t,offset)=>[lerp(rx,leadingTip[0],t),lerp(rz,leadingTip[1],t)-offset];
       panel(s,[front(.05,.022),front(.98,.010),front(.92,.032),front(.06,.060)],.039,design.light,s*WING);
       const wingPlan=([t,chord])=>[lerp(rx,leadingTip[0],t),lerp(lerp(rz,leadingTip[1],t),lerp(hingeRoot[1],hingeTip[1],t),chord)];
       const wingPanel=(coords,hex,layer=.041)=>panel(s,coords.map(wingPlan),layer,hex,s*WING);
       const underside=[[.12,.66],[.73,.65],[.78,.74],[.51,.76],[.41,.84],[.18,.83]].map(wingPlan);
-      face(underside.map(([x,z])=>[s*x,-.003,z]),isFlanker?'91acb3':'81929a',s*WING,[0,-1,0]);
+      face(underside.map(([x,z])=>[s*x,.032-wingThickness,z]),isFlanker?'91acb3':'81929a',s*WING,[0,-1,0]);
       if(id==='mig25'){
         wingPanel([[.11,.34],[.61,.345],[.66,.405],[.14,.36]],'73878b');
         wingPanel([[.39,.31],[.40,.33],[.41,.94],[.397,.95]],'839599');
@@ -328,27 +352,22 @@ function makeMesh(id){
       const nav=wing.at(-3),back=wing.at(-2);
       const tipShape=[[nav[0]-.028,nav[1]+.010],[nav[0]+.008,nav[1]],
         [lerp(nav[0],back[0],.25)+.006,lerp(nav[1],back[1],.25)],[nav[0]-.031,nav[1]-.055]];
-      plate(s,tipShape,.041,.037,s<0?'bd594d':'92b5a3',s*WING);
+      plate(s,tipShape,.041,wingThickness+.002,s<0?'bd594d':'92b5a3',s*WING);
       if(isFlanker){
         // Canards sit clear of the main wing in profile. The serpentine shoulder blends into the fuselage behind them.
         if(tandem)plate(s,[[.125,.78],[.24,.72],[.49,.47],[.46,.394],[.185,.49],[.14,.55]],.111,.028,design.light);
         fairing(s,[[.76,.10,.079,.13,.120,.18,.076],[.47,.10,.128,.21,.156,.32,.067],
           [.16,.11,.149,.22,.175,.42,.049],[-.34,.12,.128,.22,.158,.36,.056],[-.68,.105,.094,.224,.140,.30,.080]],'7798ad');
         plate(s,[[.105,-.80],[.22,-.74],[.21,-.97],[.12,-1.11]],-.11,.034,design.shadow);
-      }else if(id==='f15c'||id==='f18'||id==='f22'){
-        // The Eagle's hard shoulder breaks into two raised engine backs with a low channel between them.
+      }else if(design.shoulder){
+        fairing(s,design.shoulder,id==='mig25'?'8d9c99':'6e8191');
+      }else if(!single){
         fairing(s,[[.805,.13,.086,.16,.149,.25,.125],[.54,.124,.130,.19,.177,.34,.116],
           [.20,.118,.145,.195,.182,.345,.092],[-.35,.116,.112,.187,.178,.319,.082],
           [-.70,.117,.088,.186,.157,.306,.054],[-.89,.129,.072,.186,.133,.281,.052]],'586e84');
         if(id==='f18')plate(s,[[.10,.99],[.23,.69],[.43,.48],[.38,.40],[.15,.55]],.095,.035,design.skin);
         const ramp=[[.137,.804],[.25,.78],[.344,.553],[.266,.578],[.152,.655]];
         panel(s,ramp,.157,'a2afb1');
-      }else if(!single){
-        // Slanted lips and a shallow box section make the Foxbat's intakes readable head-on and from above.
-        fairing(s,[[.80,.12,.077,.165,.178,.322,.158],[.49,.135,.145,.17,.184,.383,.146],
-          [.08,.14,.133,.173,.175,.382,.121],[-.54,.135,.116,.195,.158,.365,.096],
-          [-.82,.129,.087,.194,.144,.329,.082]],'87958f');
-        panel(s,[[.162,.774],[.303,.754],[.367,.518],[.18,.54]],.178,'c5c6b6');
       }
       const [cx,width,frontZ,backZ]=design.motor;
       if(!single||s===1){
@@ -371,7 +390,15 @@ function makeMesh(id){
         }
       }
       const [x,cant,rootZ,topY,topFront,topBack,rearZ]=design.fin;
-      if(!single||s===1)fin(s*x,cant,[[.055,rootZ],[topY,topFront],[topY*.99,topBack],[.055,rearZ]]);
+      const finBase=design.finBase??.055;
+      if(!single||s===1)fin(s*x,cant,[[finBase,rootZ],[topY,topFront],[topY*.99,topBack],[finBase,rearZ]]);
+      if(id==='mig25'){
+        const strake=[[.194,-.127,-.67],[.224,-.224,-.98],[.230,-.216,-1.094],[.202,-.123,-1.084]];
+        for(const side of [-1,1]){
+          const skin=strake.map(([x,y,z])=>[s*x+side*.005,y,z]);
+          face(skin,side===s?design.skin:design.shadow,TAIL,[side,0,0]);
+        }
+      }
     }
     const tailHeight=id==='bomber'?.102:.034;
     plate(s,design.tail,tailHeight,.033,design.skin,TAIL);
@@ -401,7 +428,7 @@ function makeMesh(id){
     }
   }else{
     const [rear,front,width,tall]=design.canopy;
-    const floor=tandem?.135:id==='f15c'?.145:.139;
+    const floor=design.canopySill??(tandem?.135:.139);
     const shape=tandem?[[1,.24,.12],[.86,.75,.70],[.72,.92,.92],[.62,.95,.93],[.57,.96,.96],
       [.43,1,1.18],[.21,.85,.98],[0,.44,.28]]:
       [[1,.25,.17],[.78,.78,.81],[.71,.89,.92],[.66,.94,.98],[.48,1,1],[.21,.79,.69],[0,.34,.10]];
