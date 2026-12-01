@@ -1,15 +1,15 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=intercept-3-physics';
-import {drawAircraftCard} from './intercept-art.js?v=intercept-3-physics';
-import {Flight,LOCK_SECONDS} from './flight.js?v=intercept-3-physics';
-import {loadArt} from './scenery.js?v=intercept-3-physics';
-import {Display} from './display.js?v=intercept-3-physics';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=climb-2';
+import {drawAircraftCard} from './intercept-art.js?v=climb-2';
+import {Flight,LOCK_SECONDS} from './flight.js?v=climb-2';
+import {loadArt} from './scenery.js?v=climb-2';
+import {Display} from './display.js?v=climb-2';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=intercept-3-physics';
-import {LESSONS} from './flight-school.js?v=intercept-3-physics';
+import {WING_LIMIT} from './aerodynamics.js?v=climb-2';
+import {LESSONS} from './flight-school.js?v=intercept-1';
 import {bindPointControls} from './pilot-input.js';
 
 const el=id=>document.getElementById(id);
@@ -360,7 +360,7 @@ function screen(){
   if(!live){
     const m=menus[game.mode];setText(ui.kicker,game.mode==='ready'?'ЯНТАРНЫЙ ПРОЛИВ':m.tag);
     ui['mission-title'].innerHTML=game.mode==='ready'?'AFTER<span>BURN</span>':(game.deathCause==='escape'?'ПЕРЕХВАТ<br>СОРВАН':m.title);
-    const stats=game.raid?'Самолёт '+game.airframe.name+' · Время '+clock(game.raid.elapsed)+'.':'Сбито '+game.kills+' из '+game.goal+' · Время '+clock(game.time)+'.';
+    const stats=game.raid?'Самолёт '+game.airframe.name+' · Время '+clock(game.time)+'.':'Сбито '+game.kills+' из '+game.goal+' · Время '+clock(game.time)+'.';
     const wing=game.wingLoss;
     const causes={terrain:'Столкновение со склоном.',water:'Столкновение с водой.',missile:'Попадание ракеты.',fire:'Пожар двигателя вывел самолёт из строя.',runway:'Самолёт выкатился за пределы полосы.',escape:game.raid?'Бомбардировщик пересёк границу.':'Ведущий пересёк рубеж выхода.',
       wing:wing?'При '+wing.load.toFixed(1).replace('.',',')+' g оторвалось '+(wing.side<0?'левое':'правое')+' крыло.':''};

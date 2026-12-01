@@ -70,7 +70,7 @@ export class SteepTerrain{
     this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.clock=-Infinity;
   }
-  paint(cam,v,time){
+  paint(cam,v,time,extended){
     const w=Math.ceil(v.w/3),h=Math.ceil(v.h/3),field=this.scene;
     if(this.canvas.width!==w||this.canvas.height!==h||!this.image){
       this.canvas.width=w;this.canvas.height=h;this.image=this.ctx.createImageData(w,h);
@@ -79,6 +79,7 @@ export class SteepTerrain{
     const {forward,right,up}=cameraAxes(cam);
     const u0=(v.w/(2*w)-v.cx)/v.f,du=v.w/(w*v.f),ax=right.x*du,ay=right.y*du,az=right.z*du;
     const driftX=time*windX,driftZ=time*windZ,fog=field.shadedFog,maps=field.paintMap;
+    this.extended=extended;
     const aerial=Math.floor(clamp((cam.alt-110)/200,0,3));
     for(let row=0,k=0;row<h;row++){
       const b=(v.cy-(row+.5)*v.h/h)/v.f;
@@ -86,6 +87,14 @@ export class SteepTerrain{
       for(let col=0;col<w;col++,k++,dx+=ax,dy+=ay,dz+=az){
         const d=traceTerrain(field,cam,dx,dy,dz);
         if(!Number.isFinite(d)){
+          // Beyond the local mesh the wide-area coast stays visible through a layer of haze.
+          if(extended&&dy<-.022){
+            const depth=-cam.alt/dy,wx=cam.x+dx*depth,wz=cam.z+dz*depth;
+            const pigment=maps.far[((Math.floor(wz/96)&255)<<8)+(Math.floor(wx/96)&255)];
+            const haze=clamp(Math.round(12+18*Math.exp(dy*2.7)+4*Math.max(0,1-cam.alt/1500)),12,31);
+            this.colors[k]=field.art.fog[haze*96+pigment];
+            continue;
+          }
           const sy=Math.round(471-panoramaScale*Math.atan2(dy,Math.hypot(dx,dz)));
           if(sy<0)this.colors[k]=skyTop;
           else if(sy>=this.skyHeight)this.colors[k]=skyBottom;
@@ -106,8 +115,8 @@ export class SteepTerrain{
     }
     this.ctx.putImageData(this.image,0,0);this.clock=time;
   }
-  draw(c,cam,v,time){
-    if(time<this.clock||time-this.clock>=1/35||this.canvas.width!==Math.ceil(v.w/3)||this.canvas.height!==Math.ceil(v.h/3))this.paint(cam,v,time);
+  draw(c,cam,v,time,extended=false){
+    if(this.extended!==extended||time<this.clock||time-this.clock>=1/35||this.canvas.width!==Math.ceil(v.w/3)||this.canvas.height!==Math.ceil(v.h/3))this.paint(cam,v,time,extended);
     c.drawImage(this.canvas,0,0,v.w,v.h);
   }
 }

@@ -1,12 +1,12 @@
-import {localContact,sortieAltitude} from './intercept.js?v=intercept-3-physics';
-import {drawInterceptorJet,drawInterceptContact} from './intercept-art.js?v=intercept-3-physics';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=intercept-3-physics';
-import {viewFor,project,clamp,angleDiff,cameraFor,LOCK_SECONDS} from './flight.js?v=intercept-3-physics';
-import {Scenery} from './scenery.js?v=intercept-3-physics';
+import {localContact,sortieAltitude} from './intercept.js?v=climb-2';
+import {drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=climb-2';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=climb-2';
+import {viewFor,project,clamp,angleDiff,cameraFor,LOCK_SECONDS} from './flight.js?v=climb-2';
+import {Scenery} from './scenery.js?v=climb-2';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js';
 import {drawWingBreak} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=intercept-3-physics';
+import {WING_LIMIT} from './aerodynamics.js?v=climb-2';
 import {chaseView,chaseSight} from './chase-camera.js';
 import {drawChaseJet} from './chase-jet.js';
 import {drawSupportF35} from './support-f35.js';
@@ -147,7 +147,7 @@ export class Display {
     if(game.mode==='live'&&!this.reduce&&game.stalled&&!game.wingLoss){
       c.translate(Math.round(Math.sin(game.time*35)*1.1),Math.round(Math.sin(game.time*43)*1.5));
     }
-    this.scenery.draw(c,cam,v,this.clock);
+    this.scenery.draw(c,cam,v,this.clock,Boolean(game.raid));
     this.coast.surface(c,cam,v,this.clock);
     if(game.raid){
       drawStratosphere(c,v,cam,sortieAltitude(game));drawRunway(c,v,cam,game.raid.strip);
@@ -164,7 +164,8 @@ export class Display {
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
         const drawJet=game.airframe?drawInterceptorJet:drawChaseJet;
-        drawJet(c,{...chase.jet,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
+        const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
+        drawJet(c,{...chase.jet,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
           wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.interceptAircraft);
       }
       if(chase.sight && game.mode==='live'){
@@ -315,7 +316,7 @@ export class Display {
       }
     }
     if(b.role){
-      drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.role,Math.asin(viewHeight));
+      drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.role,Math.asin(viewHeight),{viewAxes:contactAxes(b,cam)});
     }else{
       c.save();c.translate(integer(p.x),integer(p.y));c.rotate(tilt);
       c.drawImage(this.art.jets,frame*112,(row+(b.slot%2)*5)*112,112,112,-size/2,-size/2,size,size);

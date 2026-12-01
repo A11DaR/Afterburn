@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Flight,viewFor,relativeTo,LOCK_SECONDS} from '../dist/flight.js';
-import {FIELD,levelAirfield,sortieAltitude,localContact} from '../dist/intercept.js';
+import {FIELD,BORDER_SECONDS,levelAirfield,sortieAltitude,sortieClimbRate,localContact} from '../dist/intercept.js';
+
+import {KNOT,densityRatio} from '../dist/interceptor-physics.js';
 
 const view=viewFor(896,430),terrain=new Uint8Array(1024**2);
 if(process.argv[2])terrain.set(readFileSync(process.argv[2]));
@@ -14,6 +16,15 @@ const game=(id,profile,emit)=>{
 function fly(p,seconds,keys=idle,hz=60){
   for(let i=0;i<Math.round(seconds*hz)&&p.mode==='live';i++)p.step(1/hz,keys,view);
 }
+const step=1/60;
+function liftOff(p){
+  const start=p.time;
+  while(p.raid.onGround&&p.mode==='live'&&p.time-start<55)p.step(step,takeoff,view);
+  assert.ok(!p.raid.onGround&&p.mode==='live'&&p.time-start>20);
+  assert.ok(p.z<FIELD.z+FIELD.length);
+}
+assert.ok(densityRatio(25000)<densityRatio(10000)&&densityRatio(10000)<densityRatio(0));
+const times={};
 for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   const events=[];const p=game(id,profile,(key,data)=>events.push([key,data])),r=p.raid,b=r.bomber;
   assert.equal(p.speed,0);assert.equal(p.airframe.name,id==='mig25'?'МиГ-25':'F-15C');
@@ -22,19 +33,26 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(!localContact(p,b)&&b.decoys===2);
   const z=p.z;fly(p,1.5);assert.equal(p.z,z);assert.equal(r.bomber.z,p.exit.z-p.exit.remaining);
   p.pause();const clock=p.time,remaining=p.exit.remaining;fly(p,2);assert.equal(p.time,clock);assert.equal(p.exit.remaining,remaining);p.resume();
-  for(let i=0;i<6000&&r.onGround;i++)p.step(1/60,takeoff,view);
-  assert.equal(r.onGround,false);assert.equal(r.stage,1);assert.ok(p.z<FIELD.z+FIELD.length);
+  const start=p.time;liftOff(p);assert.equal(r.stage,1);
   if(!r.director)assert.ok(p.toggleClimb());
-  for(let i=0;i<60000&&!r.qualified&&p.mode==='live';i++)p.step(1/60,power,view);
-  assert.equal(r.qualified,true);assert.ok(sortieAltitude(p)>=25000);
-  assert.ok(Math.abs(p.time-r.elapsed)<.00001,'world and game clocks must match');
-  assert.ok(Number.isFinite(p.speed)&&Number.isFinite(p.gLoad));
-  assert.ok(r.elapsed>300&&r.elapsed<550,'25 km climb should take several real minutes');
-  console.log(id,profile,'25 km at',r.elapsed.toFixed(1),'real seconds');
+  const marks=[];
+  while(!r.qualified&&p.mode==='live'&&p.time-start<650){
+    const previous=sortieAltitude(p);
+    p.step(step,power,view);
+    const altitude=sortieAltitude(p),vertical=sortieClimbRate(p);
+    assert.ok(Math.abs((altitude-previous)/step-vertical)<1e-5,'altimeter and variometer must agree');
+    assert.ok(Math.abs(vertical)<=p.speed*KNOT+1e-6,'vertical speed exceeds true airspeed');
+    if(altitude>=(marks.length+1)*5000)marks.push(p.time-start);
+  }
+  assert.ok(r.qualified&&sortieAltitude(p)>=25000);assert.equal(marks.length,5);
+  assert.ok(marks[4]>360&&marks[4]<600);
+  assert.ok(marks[4]-marks[3]>(marks[1]-marks[0])*1.8,'last 5 km must take longer');
+  assert.ok(p.exit.remaining/b.speed>240&&b.z>p.z);
+  times[id]=marks[4];
   assert.ok(r.transmission>=4);assert.ok(!localContact(p,b));
   // A normal approach from the runway using the available flight controls.
   let passedFlares=0;
-  for(let i=0;i<60000&&p.mode==='live';i++){
+  for(let i=0;i<120*60&&p.mode==='live';i++){
     const keys=new Set();
     if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
     const aim=relativeTo(b,p);
@@ -54,12 +72,34 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Су-30СМ')));
   assert.equal(p.mode,'won',id+' '+profile+' '+p.mode+' '+p.deathCause+' '+p.launches+' launches '+passedFlares+' flares');
   assert.ok(passedFlares>=1&&p.launches>=2&&p.missileHits>=1);
-  console.log(id,profile,'intercepted at',r.elapsed.toFixed(1),'s;',passedFlares,'decoys;',r.transmission,'AWACS calls');
+  assert.ok(p.time-start>=marks[4]+25&&p.time<BORDER_SECONDS);
+  console.log(id,profile,'25 km at',marks[4].toFixed(1),'s, completed at',(p.time-start).toFixed(1),'s');
   p.startTraining();assert.equal(p.airframe,null);assert.equal(p.raid,null);
   p.start('dogfight');assert.equal(p.airframe,null);assert.equal(p.rockets,2);
 }
-const parked=game('mig25','arcade',()=>{});fly(parked,1000);
+assert.ok(times.f15c>times.mig25+20);
+for(const id of ['mig25','f15c']){
+  const p=game(id,'arcade',()=>{});liftOff(p);
+  while(sortieAltitude(p)<10000&&p.mode==='live')p.step(step,idle,view);
+  const height=sortieAltitude(p),speed=p.speed;
+  assert.ok(p.cutThrust());
+  fly(p,100);
+  assert.ok(p.mode==='live'&&sortieAltitude(p)<height-700&&p.speed<speed-150&&sortieClimbRate(p)<0);
+  assert.equal(p.raid.qualified,false);
+
+  const pull=game(id,'arcade',()=>{});liftOff(pull);
+  while(sortieAltitude(pull)<800&&pull.mode==='live')pull.step(step,idle,view);
+  const initial=pull.speed;let minimum=initial,descended=false;
+  for(let i=0;i<30*60&&pull.mode==='live';i++){
+    pull.step(step,takeoff,view);
+    minimum=Math.min(minimum,pull.speed);
+    descended||=sortieClimbRate(pull)<-5;
+  }
+  assert.ok(initial-minimum>75&&descended&&!pull.raid.qualified,'full-stick climb must run out of energy or turn back down');
+}
+const parked=game('mig25','arcade',()=>{});fly(parked,BORDER_SECONDS-2);
+assert.equal(parked.mode,'live');fly(parked,4);
 assert.equal(parked.deathCause,'escape');assert.equal(parked.raid.qualified,false);
-const overrun=game('f15c','arcade',()=>{});fly(overrun,90,power);
+const overrun=game('f15c','arcade',()=>{});fly(overrun,62,power);
 assert.equal(overrun.deathCause,'runway');
 console.log('Runway overrun, missed border, training and dogfight transitions passed.');

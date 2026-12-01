@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {Flight,LOCK_SECONDS,angleDiff,project,viewFor} from '../dist/flight.js';
 import {cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
+import {contactAxes} from '../dist/intercept-art.js';
 import {chaseView,chaseSight} from '../dist/chase-camera.js';
 
 const close=(a,b,tolerance=.00001)=>assert.ok(Math.abs(a-b)<tolerance,`${a} differs from ${b}`);
@@ -59,3 +60,14 @@ for(const rear of [false,true]){
   close(project(p,blocked.camera,v).y,blocked.jet.y);
 }
 console.log('Chase and look-back framing, terrain obstruction, bank and banked sight parallax passed.');
+
+// A real bank rotates the aircraft around its own nose, including when viewed broadside.
+const observer={x:0,alt:0,z:0,pitch:0,yaw:0,bank:0};
+const contact={x:0,alt:0,z:100,pitch:0,heading:Math.PI/2,bank:0};
+let axes=contactAxes(contact,observer);
+close(axes[2][0],1);close(axes[0][2],1);close(axes[1][1],-1);
+contact.bank=Math.PI/2;axes=contactAxes(contact,observer);
+close(axes[2][0],1);close(axes[0][1],1);close(axes[1][2],1);
+observer.bank=Math.PI/2;axes=contactAxes(contact,observer);
+close(axes[2][1],-1);close(axes[0][0],1);
+console.log('Side-on, banked and rolled-camera silhouettes passed.');

@@ -1,0 +1,52 @@
+import {approach,clamp} from './geometry.js';
+
+// True airspeed is stored in knots; the shared movement integrator advances V / 9 map units/s.
+export const KNOT=1852/3600;
+export const METRES_PER_MAP_UNIT=9*KNOT;
+export const GRAVITY_KNOTS=9.80665/KNOT;
+export function sortieAltitude(p){
+  return Math.max(0,(p.alt-p.raid.groundEye)*METRES_PER_MAP_UNIT);
+}
+export function sortieClimbRate(p){
+  return p.speed*KNOT*Math.sin(p.pathPitch);
+}
+
+// A continuous standard-atmosphere approximation for the game. Ratio to runway air density.
+export function densityRatio(h){
+  if(h<11000)return (1-2.25577e-5*h)**4.25588;
+  return .29708*Math.exp(-(h-11000)/6600);
+}
+export function climbAirspeed(p,h){
+  // Build airspeed gradually as the wing needs more true airspeed in thin air.
+  return p.airframe.climbSpeed+Math.min(h,25000)*p.airframe.speedGain;
+}
+export function climbPath(p,altitudeError){
+  const h=sortieAltitude(p),a=p.airframe;
+  if(!p.enginePowered){
+    const glideSpeed=a.rotate*1.45/Math.sqrt(densityRatio(h));
+    return clamp((p.speed-glideSpeed)*.0004-.095,-.26,.04);
+  }
+  const reserve=clamp((p.speed-climbAirspeed(p,h)+160)/180,.14,1);
+  const fraction=clamp(h/25000,0,1);
+  const rate=clamp(altitudeError*.075,-35,(a.climbLow+(a.climbHigh-a.climbLow)*fraction)*reserve);
+  return Math.asin(clamp(rate/Math.max(1,p.speed*KNOT),-.22,.28));
+}
+export function interceptorForces(p,dt,q,density){
+  const a=p.airframe,load=p.gLoad;
+  // Profile drag rises with dynamic pressure. Induced drag rises with the square of lift.
+  const profile=q*(a.profileDrag+18*p.separation+3*Math.abs(p.slip));
+  const induced=a.inducedDrag*load*load/Math.max(.04,q);
+  const wave=.00011*Math.max(0,p.speed-(630+310*(1-density))*a.speedScale)**2;
+  const drag=profile+induced+wave+(p.braking?5+9*q:0);
+  if(!p.enginePowered){p.throttle=0;p.thrust=0;return -drag;}
+  if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
+  else if(p.braking)p.throttle=Math.max(210,p.throttle-115*dt);
+  else if(p.profile==='arcade'&&!p.raid.director){
+    const cruise=climbAirspeed(p,sortieAltitude(p));
+    p.throttle=approach(p.throttle,clamp(550+(cruise-p.speed)*1.1,360,745),.27,dt);
+  }
+  const lapse=.11+.89*density**.65;
+  const demand=a.maxThrust*lapse*(.13+.55*clamp((p.throttle-210)/546,0,1)+(p.boost?.32:0));
+  p.thrust=approach(p.thrust,demand*(p.engineFire?.48:1),.68,dt);
+  return p.thrust*Math.cos((p.aoa-3.4)*Math.PI/180)-drag;
+}

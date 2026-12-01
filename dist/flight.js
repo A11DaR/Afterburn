@@ -1,10 +1,11 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js';
-import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=intercept-3-physics';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=intercept-3-physics';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector,advanceInterceptor,sortieAltitude,layerHeight,MAP_METRES,KNOT} from './intercept.js?v=intercept-3-physics';
-import {MISSIONS} from './missions.js?v=intercept-3-physics';
+import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=intercept-1';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=climb-2';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=climb-2';
+import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=climb-2';
+import {MISSIONS} from './missions.js?v=climb-2';
 import {arcadeAxes} from './pilot-assist.js';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=intercept-3-physics';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=intercept-1';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo} from './geometry.js';
 
@@ -47,7 +48,7 @@ export class Flight {
   clear() {
     this.releasePilot();
     Object.assign(this,{
-      raid:null,airframe:null,flightCL:null,engineFraction:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
+      raid:null,airframe:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
@@ -175,32 +176,30 @@ export class Flight {
     if(side||vertical||aileron)this.pointerAim=null;
     const manualPitch=vertical;
     if(this.profile==='arcade')({side,vertical}=arcadeAxes(this,dt,side,vertical));
-    if(this.raid){
-      if(this.profile==='arcade'&&this.pointerAim){side=clamp(angleDiff(this.pointerAim.yaw,this.trackYaw)*4.5-this.yawRate*2,-1,1);vertical=clamp((this.pointerAim.pitch-this.pitch)*6-(this.pitch-this.pathPitch)*.5,-.65,.65);}
-      vertical=directorPitch(this,manualPitch,vertical);
-    }
+    if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
     this.rear=keys.has('KeyC');
     const wasBoosting=this.boost,wasBraking=this.braking;
-    this.boost=this.engineState==='running'&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||(this.raid?.director&&!this.raid.qualified&&!keys.has('KeyX')));
+    const climbPower=this.raid?.director&&!keys.has('KeyX')&&
+      (!this.raid.qualified||this.speed<climbAirspeed(this,sortieAltitude(this))+(wasBoosting?90:40));
+    this.boost=this.engineState==='running'&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||climbPower);
     this.braking=keys.has('KeyX');
     if(this.boost&&!wasBoosting)this.emit('boost');
     if(this.braking&&!wasBraking)this.emit('brake');
     if(keys.has('KeyQ')&&!aileron&&!this.roll)this.startRoll();
-    if(this.raid){advanceInterceptor(this,dt,side,vertical,aileron);this.visionShade=nextVisionShade(this.visionShade,this.gLoad,dt);}
-    else advanceAirframe(this,dt,side,vertical,aileron);
+    advanceAirframe(this,dt,side,vertical,aileron);
     if(!this.flapsExtended&&this.flapAngle>=8){this.flapsExtended=true;this.emit('flapDown');}
     if(this.flapsExtended&&this.flapAngle<=3){this.flapsExtended=false;this.emit('flapUp');}
-    if(Math.abs(this.gLoad)>(this.airframe?.wingLimit??WING_LIMIT) && this.wingStress>=1){
+    if(Math.abs(this.gLoad)>WING_LIMIT && this.wingStress>=1){
       this.wingLoss={side:this.lastSide,age:0,load:this.gLoad};this.roll=null;this.rear=false;
       this.boost=false;this.braking=false;this.threats=[];this.resetLock();this.damageFlash=.52;
       this.emit('wingBreak',this.wingLoss);return;
     }
-    const airSpeed=this.raid?this.speed*KNOT/MAP_METRES:this.speed/9,travel=airSpeed*Math.cos(this.pathPitch);
+    const airSpeed=this.speed/9,travel=airSpeed*Math.cos(this.pathPitch);
     const sn=Math.sin(this.trackYaw),cs=Math.cos(this.trackYaw);
     const ox=this.x,oz=this.z,oh=this.alt;
     this.x+=travel*sn*dt;this.z+=travel*cs*dt;
-    this.alt=this.raid?this.raid.groundEye+layerHeight(Math.max(0,sortieAltitude(this)+this.speed*KNOT*Math.sin(this.pathPitch)*dt)):Math.max(-3,this.alt+airSpeed*Math.sin(this.pathPitch)*dt);
+    this.alt=Math.max(-3,this.alt+airSpeed*Math.sin(this.pathPitch)*dt);
     this.clearance=this.alt-this.heightAt(this.x,this.z);
     const descent=dt>0?(oh-this.alt)/dt:0;
     this.sinkWarning=descent>(this.sinkWarning?9:15) && this.clearance<(this.sinkWarning?105:86);
@@ -243,7 +242,6 @@ export class Flight {
       const radius=forGun?1:(following?(this.profile==='arcade'?3.27:FOLLOW_RADIUS):this.searchRadius);
       if(!p.visible || p.range>700 || distance>radius)continue;
       const sight={bot:b,dx,dy,distance};
-      if(this.raid?.qualified&&b.role==='bomber'&&!forGun)return sight;
       if(following)return sight;
       if(distance<best){best=distance;result=sight;}
     }
@@ -379,7 +377,7 @@ export class Flight {
       const old=relativeTo(this,t);
       t.ttl-=dt;
       // The remaining warning time is an arcade countdown; the projectile exists in world space.
-      t.speed=clamp(old.range/Math.max(.13,t.ttl)+(this.raid?this.speed*KNOT/MAP_METRES:this.speed/9)*Math.cos(this.yaw-old.bearing),45,290);
+      t.speed=clamp(old.range/Math.max(.13,t.ttl)+this.speed/9*Math.cos(this.yaw-old.bearing),45,290);
       const dy=angleDiff(old.bearing,t.heading);
       t.heading+=clamp(dy,-2.8*dt,2.8*dt);
       t.pitch+=clamp(old.elev-t.pitch,-2.1*dt,2.1*dt);
@@ -421,7 +419,6 @@ export class Flight {
   }
   step(dt,keys,v){
     if(this.mode!=='live')return;
-    if(this.raid)this.raid.elapsed+=dt;
     this.time+=dt;this.waveTime+=dt;
     if(this.wingLoss){this.fallWithoutWing(dt);return;}
     this.advanceEngine(dt);

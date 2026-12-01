@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=intercept-3-physics">
+<link rel="stylesheet" href="style.css?v=climb-2">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -39,15 +39,15 @@
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">ЯНТАРНЫЙ ПРОЛИВ</span></div>
         <h1 id="mission-title">AFTER<span>BURN</span></h1>
-        <p id="brief">Взлети с аэродрома, набери 25 км и сбей бомбардировщик до границы. Его прикрывают два Су-30СМ.</p>
+        <p id="brief">Набери 25 км и сбей бомбардировщик под охраной двух Су-30СМ. От разбега до границы — 15 минут.</p>
         <fieldset id="sortie-options" class="sortie-options"><legend>Режим вылета</legend>
           <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b>Перехват</b><small>Эшелон 25 км</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b>Догфайт</b><small>Дуэли 1 × 1</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><span><b>Патруль</b><small>Три волны</small></span></span></label>
         </fieldset>
         <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
-          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="72" height="38" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
-          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="72" height="38" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
@@ -128,6 +128,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=intercept-3-physics"></script>
+<script type="module" src="main.js?v=climb-2"></script>
 </body>
 </html>

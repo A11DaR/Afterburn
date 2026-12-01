@@ -1,6 +1,8 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js';
 
-// Forces use game knots per second. Flight integrates map position at nine knots per unit/s.
+import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=climb-2';
+
+// Patrol, school and dogfight use their original arcade force scale.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
 export const WING_LIMIT=10;
 
@@ -40,20 +42,22 @@ function engineThrust(p,dt){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
   p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
   if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
-    const cruiseSpeed=410*(p.airframe?.speedScale??1);
+    const cruiseSpeed=410;
     const cruise=clamp(410+(cruiseSpeed-p.speed)*2.8,268,680);
     p.throttle=approach(p.throttle,cruise,.86,dt);
   }
-  const speedScale=p.airframe?.speedScale??1;
-  const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed/speedScale)/125,0,1):0);
-  p.thrust=approach(p.thrust,powered*(p.airframe?.power??1)*(p.engineFire ? .48 : 1),p.boost?4.8:3.1,dt);
+  const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed)/125,0,1):0);
+  p.thrust=approach(p.thrust,powered*(p.engineFire ? .48 : 1),p.boost?4.8:3.1,dt);
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0){
-  const speedScale=p.airframe?.speedScale??1,handling=p.airframe?.handling??1;
-  const density=clamp(1-p.alt*.00019,.82,1),q=density*(p.speed/(400*Math.sqrt(speedScale)))**2;
-  const control=clamp((p.speed-42)/225,.11,1)*(1-.42*p.separation)*handling;
+  const handling=p.airframe?.handling??1;
+  const a=p.airframe,gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
+  const q=density*(p.speed/(a?.liftSpeed??400))**2;
+  const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
+  const control=clamp((controlSpeed-42)/225,.11,1)*(1-.42*p.separation)*handling;
   const {bank,rollPull}=rollControls(p,dt,side,aileron,control);
   const {forward,right,up}=axesFor(p.trackYaw,p.pathPitch,bank);
   const cb=p.roll?Math.cos(p.roll.entryBank):Math.cos(bank);
@@ -93,22 +97,27 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   p.slip=approach(p.slip,rudder*clamp((2.9-p.gLoad)*.057,0,.23),6,dt);
   // A/D is the coordinated-turn control. Its yaw assistance fades approaching vertical.
   const horizontal=Math.cos(p.pathPitch),sideX=Math.cos(p.trackYaw)*horizontal,sideZ=-Math.sin(p.trackYaw)*horizontal;
-  const speedDrag=.0045*Math.max(0,p.speed-720*speedScale)**2;
-  const turnDrag=(p.airframe?.turnDrag??0)*Math.max(0,load-2)**2*Math.abs(Math.sin(bank));
-  const drag=turnDrag+speedDrag+q*(16+.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip))+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
-  const thrust=engineThrust(p,dt),axial=Math.max(0,p.speed+(thrust-drag)*dt);
+  let acceleration;
+  if(a){
+    acceleration=interceptorForces(p,dt,q,density);
+  }else{
+    const speedDrag=.0045*Math.max(0,p.speed-720)**2;
+    const drag=speedDrag+q*(16+.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip))+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
+    acceleration=engineThrust(p,dt)-drag;
+  }
+  const axial=Math.max(0,p.speed+acceleration*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.
   // Integrating momentum lets a vertical climb run out of speed and fall back.
-  const liftStep=GRAVITY*p.gLoad*dt,sideStep=GRAVITY*sideForce*dt;
+  const liftStep=gravity*p.gLoad*dt,sideStep=gravity*sideForce*dt;
   const velocity={x:forward.x*axial+up.x*liftStep+sideX*sideStep,
-    y:forward.y*axial+up.y*liftStep-GRAVITY*dt,
+    y:forward.y*axial+up.y*liftStep-gravity*dt,
     z:forward.z*axial+up.z*liftStep+sideZ*sideStep};
   const speed=Math.hypot(velocity.x,velocity.y,velocity.z);
   const course=speed>1e-8?unit(velocity):forward;
   const nextUp=unit(cross(course,right)),nextRight=cross(nextUp,course);
   const path=anglesFor(course,nextRight,p.trackYaw);
   // Suppress the coordinate heading flip at vertical in turn-rate consumers.
-  p.yawRate=GRAVITY*(p.gLoad*Math.sin(bank)+sideForce*horizontal)/
+  p.yawRate=gravity*(p.gLoad*Math.sin(bank)+sideForce*horizontal)/
     (Math.max(60,p.speed)*Math.max(.38,Math.cos(p.pathPitch)));
   p.trackYaw=path.yaw;p.pathPitch=path.pitch;p.baseBank=path.bank;
   p.speed=speed;
@@ -118,5 +127,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const bodyRight=unit(cross(cross(nose,nextRight),nose));
   const attitude=anglesFor(nose,bodyRight,p.yaw);
   p.pitch=attitude.pitch;p.yaw=attitude.yaw;p.bank=attitude.bank;
-  p.lowSpeed=p.speed<(p.lowSpeed?292:265);p.overspeed=p.speed>(p.overspeed?653:688)*speedScale;
+  const indicated=a?p.speed*Math.sqrt(density):p.speed;
+  p.lowSpeed=indicated<(a?a.rotate*(p.lowSpeed?1.02:.93):(p.lowSpeed?292:265));
+  p.overspeed=a?p.speed>(p.overspeed?.97:1)*a.speedScale*(790+370*(1-density)):p.speed>(p.overspeed?653:688);
 }

@@ -1,34 +1,38 @@
+import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js';
+
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
-const BODY=0,WING=1,FLAP=2,BURNER=3,ENGINE_FIRE=4,CORE=5;
+const BODY=0,WING=1,FLAP=2,BURNER=3,ENGINE_FIRE=4,CORE=5,NOSE_GEAR=6,MAIN_GEAR=7;
 const round=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const box=[[1,.48],[.78,1],[-.78,1],[-1,.48],[-1,-.63],[-.67,-1],[.67,-1],[1,-.63]];
 const cap=(x,low,high)=>Math.max(low,Math.min(x,high));
 const lerp=(a,b,t)=>a+(b-a)*t;
 
 const designs={
-  mig25:{skin:'adc0bf',shadow:'697f8a',light:'d4d7c8',accent:'be6658',nose:'5c6e73',
-    body:[[1.73,.012,.014,.025],[1.45,.063,.078,.026],[1.14,.097,.115,.033],[.79,.139,.135,.032],
-      [.35,.242,.132,.025],[-.43,.27,.15,.014],[-.92,.24,.135,0],[-1.11,.20,.10,0]],
-    wing:[[.20,.62],[.40,.49],[1,-.24],[.985,-.49],[.20,-.61]],
-    tail:[[.20,-.69],[.33,-.74],[.63,-1.11],[.61,-1.24],[.20,-1.07]],
-    fin:[.21,.13,-.57,.51,-1.01,-1.18,-1.10],motor:[.19,.166,.68,-1.18],canopy:[.72,1.08,.091,.109]},
-  f15c:{skin:'859ba9',shadow:'566e83',light:'c4cbd0',accent:'d7ac69',nose:'aab8bc',
-    body:[[1.57,.012,.016,.027],[1.29,.061,.084,.027],[.96,.104,.123,.039],[.54,.129,.135,.056],
-      [.16,.219,.124,.045],[-.43,.24,.122,.019],[-.91,.191,.097,.012],[-1.05,.146,.069,0]],
-    wing:[[.155,.73],[.42,.41],[.98,-.11],[1,-.18],[.96,-.48],[.155,-.50]],
-    tail:[[.15,-.59],[.28,-.67],[.635,-.96],[.58,-1.225],[.18,-1.10]],
-    fin:[.18,.14,-.50,.49,-.80,-1.07,-1.02],motor:[.146,.121,.70,-1.12],canopy:[.42,1.05,.115,.133]},
-  escort:{skin:'8fa8b4',shadow:'536e84',light:'c9d2ce',accent:'638aa0',nose:'d9d4c1',
-    body:[[1.48,.013,.016,0],[1.21,.055,.076,.013],[.89,.089,.10,.040],[.52,.118,.123,.054],
-      [.16,.193,.13,.040],[-.42,.203,.108,.024],[-.82,.133,.084,.014],[-1.28,.032,.043,0]],
-    wing:[[.15,.62],[.37,.35],[.98,-.19],[1,-.36],[.16,-.51]],
-    tail:[[.14,-.56],[.39,-.66],[.65,-.91],[.59,-1.10],[.15,-.95]],
-    fin:[.245,.19,-.47,.47,-.81,-1.06,-.95],motor:[.211,.107,.30,-1.04],canopy:[.39,.97,.11,.14]},
-  bomber:{skin:'a39e90',shadow:'666a6a',light:'d4c9ac',accent:'d3a26b',nose:'bcb8a9',
-    body:[[1.03,.024,.038,.024],[.86,.072,.10,.043],[.64,.11,.135,.043],[.28,.124,.143,.045],
-      [-.36,.121,.135,.045],[-.72,.083,.093,.05],[-1.02,.025,.048,.048]],
-    wing:[[.09,.39],[.45,.24],[.80,-.025],[1,-.16],[.99,-.235],[.55,-.24],[.09,-.18]],
-    tail:[[.045,-.66],[.16,-.70],[.41,-.89],[.40,-.98],[.06,-.88]]}
+  mig25:{skin:'a5b1ad',shadow:'63767a',light:'d0d1bf',accent:'be5b49',nose:'465753',
+    body:[[1.71,.014,.017,.025],[1.40,.065,.078,.025],[1.08,.111,.126,.041],[.78,.139,.149,.046],
+      [.32,.234,.123,.028],[-.46,.262,.134,.009],[-.91,.198,.103,-.012],[-1.11,.112,.068,-.018]],
+    wing:[[.22,.56],[.46,.40],[.99,-.20],[.99,-.49],[.25,-.65]],
+    tail:[[.20,-.68],[.37,-.75],[.69,-1.08],[.65,-1.24],[.20,-1.10]],
+    fin:[.237,.19,-.43,.57,-.88,-1.11,-1.18],motor:[.207,.184,.68,-1.21],
+    canopy:[.70,1.10,.101,.135],gear:{nose:[-.074,.86],main:[-.088,-.21]}},
+  f15c:{skin:'758ca0',shadow:'4b6076',light:'b5c5ce',accent:'d2a561',nose:'929fa8',
+    body:[[1.58,.012,.014,.032],[1.33,.063,.078,.037],[.94,.104,.119,.052],[.55,.133,.139,.066],
+      [.15,.191,.121,.046],[-.40,.194,.099,.011],[-.83,.117,.077,-.005],[-1.01,.047,.044,-.016]],
+    wing:[[.17,.72],[.43,.46],[.92,.025],[1.01,-.14],[.99,-.47],[.157,-.51]],
+    tail:[[.16,-.58],[.32,-.59],[.62,-.80],[.61,-.87],[.68,-.91],[.59,-1.23],[.18,-1.09]],
+    fin:[.215,.065,-.44,.55,-.77,-1.02,-1.05],motor:[.181,.144,.70,-1.15],
+    canopy:[.36,1.065,.128,.173],gear:{nose:[-.062,.74],main:[-.088,-.21]}},
+  escort:{skin:'7e9faf',shadow:'3e5a72',light:'b3cacd',accent:'537e91',nose:'dbd8c6',
+    body:[[1.52,.012,.014,0],[1.22,.053,.064,.016],[.91,.089,.096,.038],[.54,.125,.130,.061],
+      [.12,.179,.124,.053],[-.40,.175,.094,.035],[-.83,.094,.068,.025],[-1.35,.032,.039,.037]],
+    wing:[[.18,.53],[.44,.31],[1.018,-.23],[.99,-.37],[.18,-.54]],
+    tail:[[.16,-.51],[.38,-.57],[.69,-.88],[.63,-1.08],[.17,-.97]],
+    fin:[.25,.18,-.43,.49,-.80,-1.04,-.99],motor:[.236,.134,.34,-1.07],canopy:[.245,1.025,.126,.16]},
+  bomber:{skin:'9e9d8d',shadow:'535e62',light:'cdc9ab',accent:'c1925e',nose:'a5aa9d',
+    body:[[1.22,.017,.03,-.008],[1.06,.08,.102,.018],[.87,.125,.152,.036],[.62,.147,.165,.045],
+      [.10,.15,.166,.043],[-.43,.128,.128,.050],[-.85,.075,.09,.068],[-1.11,.025,.040,.072]],
+    wing:[[.10,.43],[.38,.35],[.75,.13],[1.19,-.20],[1.18,-.29],[.65,-.19],[.11,-.20]],
+    tail:[[.055,-.66],[.18,-.68],[.47,-.91],[.44,-1.04],[.06,-.93]]}
 };
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -51,7 +55,15 @@ function makeMesh(id){
     if(!seen.has(key)){seen.set(key,verts.length);verts.push([...p,part]);}
     return seen.get(key);
   };
+  const tipRise={mig25:-.066,f15c:.040,escort:-.038,bomber:.105}[id];
   function face(points,hex,part=BODY,out=[0,1,0]){
+    if(Math.abs(part)===WING||Math.abs(part)===FLAP){
+      points=points.map(([x,y,z])=>{
+        const span=cap((Math.abs(x)-.22)/(id==='bomber'?.97:.78),0,1);
+        const rootArch=id==='escort'?.042*4*span*(1-span):0;
+        return [x,y+tipRise*span+rootArch,z];
+      });
+    }
     const [a,b,c]=points,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
     const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -65,7 +77,7 @@ function makeMesh(id){
       const a=rings[n-1],b=rings[n];
       for(let i=0;i<a.length;i++){
         const j=(i+1)%a.length,angle=(i+.5)*Math.PI*2/a.length;
-        face([a[i],a[j],b[j],b[i]],hex,part,[Math.cos(angle),Math.sin(angle),0]);
+        face([a[i],a[j],b[j],b[i]],Array.isArray(hex)?hex[i%hex.length]:hex,part,[Math.cos(angle),Math.sin(angle),0]);
       }
     }
   }
@@ -82,14 +94,27 @@ function makeMesh(id){
     for(const hand of [-1,1]){
       const skin=hand=>shape.map(([y,z])=>[x+(Math.sign(x)||1)*cant*y+hand*.009,y,z]);
       const surface=skin(hand);face(surface,hand>0?design.skin:design.shadow,BODY,[hand,0,0]);
-      const tip=shape.slice(1,3),band=[[lerp(shape[0][0],tip[0][0],.72),lerp(shape[0][1],tip[0][1],.72)],...tip,
-        [lerp(shape[3][0],tip[1][0],.72),lerp(shape[3][1],tip[1][1],.72)]];
-      face(band.map(([y,z])=>[x+(Math.sign(x)||1)*cant*y+hand*.011,y,z]),design.accent,BODY,[hand,0,0]);
-      const finMark=(height,chord)=>{
+      const finMark=(height,chord,offset=.003)=>{
         const [y0,z0]=shape[0],[y1,z1]=shape[1],front=lerp(z0,z1,height),back=lerp(shape[3][1],shape[2][1],height);
-        const h=lerp(y0,y1,height);return [x+(Math.sign(x)||1)*cant*h+hand*.012,h,lerp(front,back,chord)];
+        const h=lerp(y0,y1,height);return [x+(Math.sign(x)||1)*cant*h+hand*(.009+offset),h,lerp(front,back,chord)];
       };
-      face([[.38,.26],[.54,.18],[.50,.48],[.64,.40],[.38,.77],[.43,.51]].map(([h,ch])=>finMark(h,ch)),design.light,BODY,[hand,0,0]);
+      const mark=(shape,color)=>face(shape.map(([h,ch])=>finMark(h,ch)),color,BODY,[hand,0,0]);
+      const band=id==='bomber'?.75:.86;
+      mark([[band,0],[1,0],[1,1],[band,1]],design.accent);
+      // A recessed rudder catches light independently of the fixed fin.
+      mark([[.095,.69],[.78,.65],[.84,.96],[.12,.98]],id==='escort'?'68899d':design.shadow);
+      if(id==='mig25'||id==='escort'){
+        const center=finMark(.54,.42,.0045);
+        const corners=Array.from({length:10},(_,i)=>{
+          const a=Math.PI/2+i*Math.PI/5,r=i%2?.46:1;
+          return finMark(.54+Math.sin(a)*r*.17,.42+Math.cos(a)*r*.23,.0045);
+        });
+        for(let i=0;i<10;i++)face([center,corners[i],corners[(i+1)%10]],id==='mig25'?design.accent:'a56155',BODY,[hand,0,0]);
+      }else if(id==='f15c'){
+        mark([[.37,.19],[.62,.26],[.59,.48],[.54,.40],[.42,.51],[.41,.63],[.34,.57]],design.light);
+      }else{
+        mark([[.45,.08],[.65,.04],[.58,.63],[.44,.68]],design.light);
+      }
       if(hand===1){
         const other=skin(-1);
         for(let i=0;i<surface.length;i++){
@@ -99,21 +124,95 @@ function makeMesh(id){
     }
   }
   function pod(cx,cy,front,back,width,tall,rectangular){
-    const intake=ring(cx,cy,front,width,tall,rectangular?box:round);
-    const aft=ring(cx,cy,back,width*.86,tall*.86);
-    loft([intake,ring(cx,cy,front-.11,width*1.04,tall*1.06,rectangular?box:round),
-      ring(cx,cy,back+.20,width,tall),aft],design.skin);
-    face(intake,design.light,BODY,[0,0,1]);face(ring(cx,cy,front+.003,width*.83,tall*.76,rectangular?box:round),'293b47',BODY,[0,0,1]);
-    const casing=(z,f)=>ring(cx,cy,back+z,width*f,tall*f);
-    if(id!=='bomber'){
-      const steel=id==='mig25'?'879390':'687d89';
-      loft([casing(.355,1.04),casing(.27,1.022),casing(.188,1.003)],steel);
-      loft([casing(.274,1.032),casing(.241,1.029)],'596b74');
+    const hand=Math.sign(cx),section=rectangular?box:round;
+    const lipTravel=id==='mig25'?.13:id==='f15c'?.085:0;
+    const mouth=(inset,factor)=>section.map(([x,y])=>[
+      cx+x*width*factor,cy+y*tall*factor,front-inset+lipTravel*(y+.35*hand*x)
+    ]);
+    const shell=(z,wx,hy,centre=cy,shape=round)=>ring(cx,centre,z,width*wx,tall*hy,shape);
+    const lip=mouth(0,1.02),throat=mouth(.006,.84);
+    if(id==='bomber'){
+      const collar=shell(front-.068,1.082,1.07),widest=shell(front-.14,1.10,1.08);
+      const exhaust=shell(back+.10,.78,.76);
+      loft([lip,collar],'858e91');
+      loft([collar,widest,exhaust],['999d94','a9aa99','9da295','89928c','7e8987','737f7d','7e8885','90978e']);
+      loft([exhaust,shell(back,.60,.59)],'637177');
+    }else{
+      const wellBelowCockpit=id==='escort'?-.032:.005;
+      loft([lip,shell(front-.26,1.04,1.05,cy+wellBelowCockpit,section),
+        shell(back+.51,1.07,1.22,cy+.027),shell(back+.28,1.02,1.03)],design.skin);
     }
-    loft([casing(.188,1.003),casing(.065,.918),aft],'6a7378');
-    loft([casing(.058,.917),casing(.033,.899)],'9da29a');
-    face(aft,'35424c',BODY,[0,0,-1]);face(ring(cx,cy,back-.006,width*.64,tall*.61),'6e625d',BODY,[0,0,-1]);
-    face(ring(cx,cy,back-.009,width*.33,tall*.31),'d38964',CORE,[0,0,-1]);
+    loft([lip,throat],design.light);
+    const dark=mouth(id==='bomber'?.035:.078,.76);
+    loft([throat,dark],rectangular?'53646b':'445660');
+    face(dark,'233039',BODY,[0,0,1]);
+    if(id==='bomber'){
+      face(shell(front-.024,.22,.22),'879399',BODY,[0,0,1]);
+      face(shell(back-.002,.60,.59),'47525a',BODY,[0,0,-1]);
+      face(shell(back-.004,.40,.39),'26343b',BODY,[0,0,-1]);
+      return;
+    }
+    // A cold metal collar and the individual nozzle petals remain visible with the engine off.
+    const petals=id==='mig25'?['87938f','657673','818983','687a7b']:
+      ['687782','879099','576775','89949a'];
+    const collar=shell(back+.28,1.025,1.04),join=shell(back+.19,1.03,1.025);
+    const rim=shell(back,.87,.85);
+    loft([collar,join],id==='mig25'?'84928c':'788793');
+    loft([join,shell(back+.125,1.005,.98),rim],petals);
+    const inside=shell(back-.0015,.70,.68),recess=shell(back+.042,.55,.53);
+    loft([rim,inside],'b0aea0');loft([inside,recess],'48535b');
+    face(recess,'343b42',BODY,[0,0,-1]);
+    face(shell(back+.036,.34,.32),'a16d52',CORE,[0,0,-1]);
+    face(shell(back+.032,.16,.15),'f6b373',CORE,[0,0,-1]);
+  }
+
+  // Raised fairings describe the different paths from the wing root into each nacelle.
+  // Stations run along Z; each has the inboard seam, a high ridge, and the outer shoulder.
+  function fairing(side,stations,outerMaterial){
+    const strips=stations.map(([z,inner,iy,ridge,ry,outer,oy])=>[
+      [side*inner,iy,z],[side*ridge,ry,z],[side*outer,oy,z]
+    ]);
+    for(let i=1;i<strips.length;i++){
+      const a=strips[i-1],b=strips[i];
+      face([a[0],a[1],b[1],b[0]],design.skin);
+      face([a[1],a[2],b[2],b[1]],outerMaterial,BODY,[side,1,0]);
+    }
+  }
+
+  function gearWheel(x,y,z,radius,halfWidth,part){
+    const wheel=(offset,r)=>round.map(([v,w])=>[x+offset,y+v*r,z+w*r]);
+    const inner=wheel(-halfWidth,radius),outer=wheel(halfWidth,radius);
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8;
+      face([inner[i],inner[j],outer[j],outer[i]],'293036',part,[0,round[i][0]+round[j][0],round[i][1]+round[j][1]]);
+    }
+    for(const hand of [-1,1]){
+      const normal=[hand,0,0];
+      face(hand<0?inner:outer,'273037',part,normal);
+      face(wheel(hand*(halfWidth+.001),radius*.55),'94a3a0',part,normal);
+    }
+  }
+  function strut(a,b,halfWidth,part){
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+    const ends=[a,b].map(([x,y,z])=>corners.map(([u,w])=>[x+halfWidth*u,y,z+halfWidth*w]));
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      face([ends[0][i],ends[0][j],ends[1][j],ends[1][i]],i%2?'9daaa8':'75848a',part,
+        [corners[i][0]+corners[j][0],0,corners[i][1]+corners[j][1]]);
+    }
+  }
+  function undercarriage(){
+    const {nose,main}=design.gear,noseAxle=nose[1]+.045,mainAxle=main[1]+.070;
+    strut([0,nose[0],nose[1]],[0,-.353,noseAxle],.022,NOSE_GEAR);
+    strut([0,nose[0],nose[1]-.12],[0,-.272,noseAxle-.005],.011,NOSE_GEAR);
+    if(id==='mig25'){
+      for(const side of [-1,1])gearWheel(side*.034,-.362,noseAxle,.070,.020,NOSE_GEAR);
+    }else gearWheel(0,-.362,noseAxle,.070,.027,NOSE_GEAR);
+    for(const side of [-1,1]){
+      strut([side*.205,main[0],main[1]],[side*.303,-.348,mainAxle],.025,MAIN_GEAR);
+      strut([side*.15,main[0],main[1]+.085],[side*.285,-.294,mainAxle],.014,MAIN_GEAR);
+      gearWheel(side*.325,-.350,mainAxle,.082,.027,MAIN_GEAR);
+    }
   }
 
   const hull=design.body.map(([z,rx,ry,y])=>ring(0,y,z,rx,ry));
@@ -137,12 +236,16 @@ function makeMesh(id){
   }
   for(const s of [-1,1]){
     if(id==='bomber'){
-      plate(s,design.wing,.041,.045,design.skin);
-      panel(s,[[.13,.345],[.43,.215],[.77,-.046],[.95,-.165],[.90,-.16],[.42,.185],[.13,.304]],.045,design.light);
-      panel(s,[[.22,-.09],[.75,-.126],[.91,-.181],[.55,-.217],[.22,-.16]],.046,design.shadow);
-      for(const [x,z] of [[.33,.26],[.59,.102]]){
-        plate(s,[[x-.032,z+.01],[x+.026,z+.01],[x+.026,z-.27],[x-.025,z-.28]],-.015,.08,design.shadow);
-        pod(s*x,-.13,z,z-.39,.055,.058,false);
+      plate(s,design.wing,.074,.050,design.skin,s*WING);
+      panel(s,[[.13,.409],[.377,.328],[.748,.109],[1.14,-.193],[1.09,-.176],[.735,.087],[.365,.29],[.13,.366]],.078,design.light,s*WING);
+      panel(s,[[.19,-.072],[.65,-.072],[1.08,-.212],[1.12,-.252],[.64,-.159],[.19,-.134]],.080,design.shadow,s*WING);
+      for(const [x,z,r] of [[.375,.53,.077],[.763,.285,.068]]){
+        const high=.060+.105*Math.max(0,(x-.22)/.97);
+        const pylon=[[high,z-.22],[high,z-.36],[-.103,z-.32],[-.099,z-.09],[-.06,z-.12]];
+        for(const outer of [-1,1]){
+          face(pylon.map(([y,depth])=>[s*x+outer*.019,y,depth]),outer===s?'798486':design.shadow,BODY,[outer,0,0]);
+        }
+        pod(s*x,-.142,z,z-.50,r,r*1.04,false);
       }
     }else{
       const wing=design.wing,root=wing.at(-1),tip=wing.at(-2);
@@ -152,27 +255,47 @@ function makeMesh(id){
       const [rx,rz]=wing[0],leadingTip=wing.at(-3);
       const front=(t,offset)=>[lerp(rx,leadingTip[0],t),lerp(rz,leadingTip[1],t)-offset];
       panel(s,[front(.05,.022),front(.98,.010),front(.92,.032),front(.06,.060)],.039,design.light,s*WING);
-      const wingPanel=(coords,hex)=>{
-        panel(s,coords.map(([t,chord])=>[lerp(rx,leadingTip[0],t),lerp(lerp(rz,leadingTip[1],t),lerp(hingeRoot[1],hingeTip[1],t),chord)]),.041,hex,s*WING);
-      };
+      const wingPlan=([t,chord])=>[lerp(rx,leadingTip[0],t),lerp(lerp(rz,leadingTip[1],t),lerp(hingeRoot[1],hingeTip[1],t),chord)];
+      const wingPanel=(coords,hex)=>panel(s,coords.map(wingPlan),.041,hex,s*WING);
+      const underside=[[.12,.66],[.73,.65],[.78,.74],[.51,.76],[.41,.84],[.18,.83]].map(wingPlan);
+      face(underside.map(([x,z])=>[s*x,-.003,z]),id==='escort'?'91acb3':'81929a',s*WING,[0,-1,0]);
       if(id==='mig25'){
         wingPanel([[.11,.34],[.61,.345],[.66,.405],[.14,.36]],'73878b');
         wingPanel([[.39,.31],[.40,.33],[.41,.94],[.397,.95]],'839599');
         const stencil=[[0,-.089],[.021,-.021],[.075,-.018],[.033,.017],[.047,.063],[0,.033],[-.046,.063],[-.031,.017],[-.073,-.018],[-.020,-.022]];
-        wingPanel(stencil.map(([u,v])=>[.60+u,.59+v]),design.accent);
+        const star=stencil.map(([u,v])=>[.60+u,.59+v]);
+        for(let i=0;i<star.length;i++)wingPanel([[.60,.59],star[i],star[(i+1)%star.length]],design.accent);
       }else{
-        wingPanel([[.04,.45],[.30,.26],[.46,.39],[.57,.36],[.69,.55],[.51,.59],[.38,.51],[.22,.70],[.07,.65]],
-          id==='escort'?'61879c':'728a9c');
-        wingPanel([[.33,.79],[.52,.68],[.65,.71],[.75,.65],[.72,.80],[.51,.87]],id==='escort'?'a9bdc2':'a2b3bb');
+        const offset=s<0?.08:0;
+        wingPanel([[.03,.44],[.28,.19+offset],[.47,.36],[.60,.32+offset],[.77,.57],[.52,.60],[.37,.52],[.20,.74],[.05,.68]],
+          id==='escort'?'4c738c':'5d7186');
+        wingPanel([[.30,.80],[.51,.65],[.65,.70],[.79,.61],[.71,.86],[.48,.91]],id==='escort'?'aac5c8':'99acb7');
       }
       const markZ=lerp(rz,leadingTip[1],.86)-.09;
       panel(s,[[.855,markZ+.043],[.925,markZ-.020],[.926,markZ-.079],[.854,markZ-.015]],.043,design.accent,s*WING);
+      const nav=wing.at(-3),back=wing.at(-2);
+      const tipShape=[[nav[0]-.028,nav[1]+.010],[nav[0]+.008,nav[1]],
+        [lerp(nav[0],back[0],.25)+.006,lerp(nav[1],back[1],.25)],[nav[0]-.031,nav[1]-.055]];
+      plate(s,tipShape,.041,.037,s<0?'bd594d':'92b5a3',s*WING);
       if(id==='escort'){
-        plate(s,[[.10,.74],[.23,.69],[.43,.47],[.42,.40],[.13,.42]],.065,.024,design.light);
-        plate(s,[[.12,.72],[.23,.46],[.34,.27],[.30,-.37],[.14,-.38]],.067,.045,design.skin);
-      }
-      if(id==='f15c'){
-        panel(s,[[.14,.77],[.32,.56],[.35,.46],[.18,.56]],.154,'b4bfbe');
+        // Canards sit clear of the main wing in profile. The serpentine shoulder blends into the fuselage behind them.
+        plate(s,[[.125,.78],[.24,.72],[.49,.47],[.46,.394],[.185,.49],[.14,.55]],.111,.028,design.light);
+        fairing(s,[[.76,.10,.079,.13,.120,.18,.076],[.47,.10,.128,.21,.156,.32,.067],
+          [.16,.11,.149,.22,.175,.42,.049],[-.34,.12,.128,.22,.158,.36,.056],[-.68,.105,.094,.224,.140,.30,.080]],'7798ad');
+        plate(s,[[.105,-.80],[.22,-.74],[.21,-.97],[.12,-1.11]],-.11,.034,design.shadow);
+      }else if(id==='f15c'){
+        // The Eagle's hard shoulder breaks into two raised engine backs with a low channel between them.
+        fairing(s,[[.805,.13,.086,.16,.149,.25,.125],[.54,.124,.130,.19,.177,.34,.116],
+          [.20,.118,.145,.195,.182,.345,.092],[-.35,.116,.112,.187,.178,.319,.082],
+          [-.70,.117,.088,.186,.157,.306,.054],[-.89,.129,.072,.186,.133,.281,.052]],'586e84');
+        const ramp=[[.137,.804],[.25,.78],[.344,.553],[.266,.578],[.152,.655]];
+        panel(s,ramp,.157,'a2afb1');
+      }else{
+        // Slanted lips and a shallow box section make the Foxbat's intakes readable head-on and from above.
+        fairing(s,[[.80,.12,.077,.165,.178,.322,.158],[.49,.135,.145,.17,.184,.383,.146],
+          [.08,.14,.133,.173,.175,.382,.121],[-.54,.135,.116,.195,.158,.365,.096],
+          [-.82,.129,.087,.194,.144,.329,.082]],'87958f');
+        panel(s,[[.162,.774],[.303,.754],[.367,.518],[.18,.54]],.178,'c5c6b6');
       }
       const [cx,width,frontZ,backZ]=design.motor;
       pod(s*cx,-.033,frontZ,backZ,width,width*.92,id!=='escort');
@@ -187,24 +310,54 @@ function makeMesh(id){
       const [x,cant,rootZ,topY,topFront,topBack,rearZ]=design.fin;
       fin(s*x,cant,[[.055,rootZ],[topY,topFront],[topY*.99,topBack],[.055,rearZ]]);
     }
-    plate(s,design.tail,id==='bomber'?.075:.028,.033,design.skin);
+    const tailHeight=id==='bomber'?.102:.034;
+    plate(s,design.tail,tailHeight,.033,design.skin);
+    const tail=design.tail;
+    const seam=tail.slice(-3).map(([x,z])=>[x,z+.045]);
+    panel(s,[...seam,...tail.slice(-3).reverse()],tailHeight+.003,design.shadow);
   }
   if(id==='bomber'){
-    fin(0,0,[[.073,-.42],[.46,-.81],[.45,-.985],[.065,-.96]]);
-    lofthouse(.655,.882,.115,.064,.11);
+    fin(0,0,[[.076,-.355],[.55,-.804],[.52,-1.014],[.069,-1.025]]);
+    // A broad deck with four flat windscreen lights and two side windows.
+    const windows=[[0,.141,1.024],[.054,.133,1.018],[.101,.102,.951],[.126,.089,.820]];
+    const roof=[[0,.194,.889],[.054,.190,.879],[.110,.161,.840],[.139,.140,.715]];
+    const base=[[0,.114,1.065],[.05,.098,1.050],[.093,.055,.970],[.138,.045,.810]];
+    const back=[[0,.213,.685],[.055,.186,.655],[.108,.145,.635],[.140,.083,.614]];
+    for(const side of [-1,1]){
+      const corner=p=>[side*p[0],p[1],p[2]];
+      const frame=windows.map(corner),top=roof.map(corner);
+      for(let i=0;i<3;i++){
+        const a=frame[i],b=frame[i+1],c=top[i+1],d=top[i];
+        face([a,b,c,d],'535e61');
+        face([corner(base[i]),corner(base[i+1]),b,a],design.nose);
+        face([d,c,corner(back[i+1]),corner(back[i])],design.light);
+        const inset=(u,v)=>[0,1,2].map(k=>lerp(lerp(a[k],b[k],u),lerp(d[k],c[k],u),v)+[side*.001,.002,.001][k]);
+        face([inset(.07,.08),inset(.93,.08),inset(.93,.88),inset(.07,.88)],
+          ['314b58','476773','344957'][i],BODY,[side*.6,1,1]);
+      }
+    }
   }else{
     const [rear,front,width,tall]=design.canopy;
-    lofthouse(rear,front,width,tall,.115);
-  }
-  function lofthouse(rear,front,width,tall,floor){
-    const stations=[[front,.31,.16],[lerp(rear,front,.78),.82,.83],[lerp(rear,front,.50),1,1],
-      [lerp(rear,front,.46),1,.99],[lerp(rear,front,.18),.81,.80],[rear,.39,.20]];
-    const arc=([z,rx,ry],i)=>{const a=i*Math.PI/5;return [width*rx*Math.cos(a),floor+tall*ry*Math.sin(a),z];};
-    const glass=['435b70','708c9a','a4bec0','577a8e','334f65'];
-    for(let j=1;j<stations.length;j++)for(let i=0;i<5;i++){
-      face([arc(stations[j-1],i),arc(stations[j-1],i+1),arc(stations[j],i+1),arc(stations[j],i)],
-        j===3?design.shadow:glass[i],BODY,[Math.cos((i+.5)*Math.PI/5),Math.sin((i+.5)*Math.PI/5),0]);
+    const tandem=id==='escort',floor=tandem?.135:id==='f15c'?.145:.139;
+    const shape=tandem?[[1,.24,.12],[.86,.75,.70],[.72,.92,.92],[.62,.95,.93],[.57,.96,.96],
+      [.43,1,1.18],[.21,.85,.98],[0,.44,.28]]:
+      [[1,.25,.17],[.78,.78,.81],[.71,.89,.92],[.66,.94,.98],[.48,1,1],[.21,.79,.69],[0,.34,.10]];
+    const arc=([t,rx,ry],i)=>{const a=i*Math.PI/5;return [width*rx*Math.cos(a),floor+tall*ry*Math.sin(a),lerp(rear,front,t)];};
+    const glass=id==='f15c'?['364858','756f68','bab498','7a8584','35485a']:
+      id==='mig25'?['344a55','547482','a7b9b4','6d868c','324c5a']:['30495e','547b8d','acc1bf','668f9e','334f65'];
+    for(let j=1;j<shape.length;j++)for(let i=0;i<5;i++){
+      const frame=tandem?j===4:j===3;
+      face([arc(shape[j-1],i),arc(shape[j-1],i+1),arc(shape[j],i+1),arc(shape[j],i)],
+        frame?design.shadow:glass[i],BODY,[Math.cos((i+.5)*Math.PI/5),Math.sin((i+.5)*Math.PI/5),0]);
     }
+    if(id==='f15c'){
+      dorsal([[-.72,.25],[.72,.25],[.66,-.16],[.27,-.32],[-.27,-.32],[-.66,-.16]],design.shadow);
+      dorsal([[-.63,.222],[.63,.222],[.56,-.133],[.22,-.273],[-.22,-.273],[-.56,-.133]],'879caa');
+    }else if(tandem){
+      const boom=(z,wx,hy)=>ring(0,.042,z,wx,hy);
+      loft([boom(-.77,.102,.069),boom(-.98,.081,.070),boom(-1.30,.041,.052),boom(-1.39,.015,.022)],'7192a1');
+    }
+    if(design.gear)undercarriage();
   }
   return {design,verts,faces};
 }
@@ -242,22 +395,48 @@ function triangle(buf,a,b,c,colour){
   }
 }
 const edgeInk=palette('344650')[3];
-function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false){
-  if(!(span>0))return;
-  const unit=span<26?14:span<55?29:span<95?42:66,buf=surface(ctx,unit),center=buf.size/2;
+// Each column maps one local model axis to screen X, screen Y, depth and directional light.
+function previewAxes(aspect,elevation,screenBank,opts){
   const ca=Math.cos(aspect),sa=Math.sin(aspect),ce=Math.cos(elevation),se=Math.sin(elevation);
   const cr=Math.cos(opts.bank||0),sr=Math.sin(opts.bank||0),cp=Math.cos(opts.attitude||0),sp=Math.sin(opts.attitude||0);
-  const cs=Math.cos(screenBank),sn=Math.sin(screenBank),wing=model.design.wing;
+  const cs=Math.cos(screenBank),sn=Math.sin(screenBank);
+  return [[1,0,0],[0,1,0],[0,0,1]].map(([u,h,z])=>{
+    const lateral=cr*u+sr*h,up=cr*h-sr*u;
+    const height=up*cp+z*sp,forward=z*cp-up*sp,across=lateral*ca+forward*sa,along=forward*ca-lateral*sa;
+    const vertical=-height*ce-along*se;
+    return [cs*across-sn*vertical,sn*across+cs*vertical,height*se-along*ce,-across*.39+height*.82-along*.24];
+  });
+}
+const projectedMeshes=new WeakMap();
+function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false){
+  if(!(span>0))return;
+  const unit=span<27?14:span<58?29:span<101?46:span<153?70:94;
+  const buf=surface(ctx,unit),center=buf.size/2,wing=model.design.wing;
+  const [ax,ay,az]=opts.viewAxes||previewAxes(aspect,elevation,screenBank,opts);
   const lost=opts.wingLoss?.side,age=opts.wingLoss?.age||0;
   const bend=(opts.flapAngle||0)*Math.PI/180,cb=Math.cos(bend),sb=Math.sin(bend);
+  const gear=cap(opts.gear||0,0,1),retraction=(1-gear)*Math.PI*.50;
+  const cg=Math.cos(retraction),sg=Math.sin(retraction);
   const power=cap(((opts.throttle??400)-210)/546,0,1);
   const flicker=opts.reduced?0:Math.sin(Math.floor((opts.time||0)*12)*2.1);
   const flame=.80+power*.33+flicker*.087,tailZ=model.design.motor?.[3];
   const hide=part=>(part===BURNER&&!opts.boost)||(part===ENGINE_FIRE&&!opts.onFire)||
-    (part===CORE&&opts.powered===false)||(lost&&age>1.3&&(part===lost*WING||part===lost*FLAP));
+    (part===CORE&&opts.powered===false)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
+    (lost&&age>1.3&&(part===lost*WING||part===lost*FLAP));
   let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
-  const points=model.verts.map(([u,h,z,part])=>{
-    if(hide(part))return null;
+  let points=projectedMeshes.get(model);
+  if(!points){
+    points=Array.from({length:model.verts.length},()=>[0,0,0]);
+    projectedMeshes.set(model,points);
+  }
+  for(let i=0;i<model.verts.length;i++){
+    let [u,h,z,part]=model.verts[i];
+    if(hide(part))continue;
+    if((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<1){
+      const nose=part===NOSE_GEAR,[py,pz]=nose?model.design.gear.nose:model.design.gear.main;
+      const dh=h-py,dz=z-pz,sine=nose?sg:-sg;
+      h=py+dh*cg-dz*sine;z=pz+dh*sine+dz*cg;
+    }
     if(Math.abs(part)===FLAP&&bend){
       const root=wing.at(-1),tip=wing.at(-2);
       const hinge=lerp(root[1]+.135,tip[1]+.082,(Math.abs(u)-root[0])/(tip[0]-root[0]));
@@ -269,19 +448,20 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
       h=h*Math.cos(twist)-off*Math.sin(twist)+.10*tm-.56*tm*tm;z-=tm*.63;
     }
     if(part===BURNER||part===ENGINE_FIRE)z=tailZ+(z-tailZ)*flame;
-    const lateral=cr*u+sr*h,up=cr*h-sr*u;
-    const height=up*cp+z*sp,forward=z*cp-up*sp,across=lateral*ca+forward*sa,along=forward*ca-lateral*sa;
-    const vertical=-height*ce-along*se;
-    const px=center+unit*(cs*across-sn*vertical),py=center+unit*(sn*across+cs*vertical);
+    const px=center+unit*(u*ax[0]+h*ay[0]+z*az[0]),py=center+unit*(u*ax[1]+h*ay[1]+z*az[1]);
     l=Math.min(l,px);r=Math.max(r,px);t=Math.min(t,py);b=Math.max(b,py);
-    return [px,py,height*se-along*ce];
-  });
-  buf.depth.fill(-Infinity);buf.rgba.fill(0);
+    const point=points[i];point[0]=px;point[1]=py;point[2]=u*ax[2]+h*ay[2]+z*az[2];
+  }
+  if(buf.bounds){
+    const [left,top,right,bottom]=buf.bounds;
+    for(let row=top;row<=bottom;row++){
+      const lo=row*buf.size+left,hi=row*buf.size+right+1;
+      buf.rgba.fill(0,lo,hi);buf.depth.fill(-Infinity,lo,hi);
+    }
+  }else buf.depth.fill(-Infinity);
   for(const face of model.faces){
     if(hide(face.part))continue;
-    const [nx,ny,nz]=face.normal,side=nx*cr+ny*sr,up=ny*cr-nx*sr;
-    const vertical=up*cp+nz*sp,along=nz*cp-up*sp;
-    const light=-(side*ca+along*sa)*.39+vertical*.82-(along*ca-side*sa)*.24;
+    const [nx,ny,nz]=face.normal,light=ax[3]*nx+ay[3]*ny+az[3]*nz;
     const shade=face.part===BURNER||face.part===ENGINE_FIRE||face.part===CORE?6:cap(Math.round(3.6+3.4*light),0,7);
     const ids=face.points;
     for(let i=2;i<ids.length;i++)triangle(buf,points[ids[0]],points[ids[i-1]],points[ids[i]],face.ramp[shade]);
@@ -292,6 +472,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     if(!buf.rgba[index]&&(Number.isFinite(buf.depth[index-1])||Number.isFinite(buf.depth[index+1])||
       Number.isFinite(buf.depth[index-buf.size])||Number.isFinite(buf.depth[index+buf.size])))buf.rgba[index]=edgeInk;
   }
+  buf.bounds=[l-1,t-1,r+1,b+1];
   const w=r-l+1,h=b-t+1;
   buf.context.putImageData(buf.image,0,0,l,t,w,h);
   const factor=fit?Math.min(span/w,(ctx.canvas.height-4)/h):span/(unit*2);
@@ -301,14 +482,22 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   ctx.restore();
 }
 
+const sunlight={x:-.39,y:.84,z:-.37};
+export function contactAxes(aircraft,camera){
+  const sight=unit({x:aircraft.x-camera.x,y:aircraft.alt-camera.alt,z:aircraft.z-camera.z});
+  const right=unit(cross(cameraAxes(camera).up,sight)),up=cross(sight,right);
+  const local=axesFor(aircraft.heading,aircraft.pitch,aircraft.bank);
+  return [local.right,local.up,local.forward].map(axis=>[dot(axis,right),-dot(axis,up),-dot(axis,sight),dot(axis,sunlight)]);
+}
+
 export function drawInterceptorJet(ctx,opts,aircraftId){
-  const aspect=(opts.rear?Math.PI:0)+(opts.slip||0);
-  paint(ctx,mesh(aircraftId==='f15c'?'f15c':'mig25'),opts.x,opts.y,opts.span,aspect,.50,0,opts);
+  const aspect=(opts.rear?Math.PI:0)+(opts.slip||0),elevation=.50-.21*(opts.gear||0);
+  paint(ctx,mesh(aircraftId==='f15c'?'f15c':'mig25'),opts.x,opts.y,opts.span,aspect,elevation,0,opts);
 }
 
 // Aspect zero shows the tail. Elevation is positive when looking down on the wings.
-export function drawInterceptContact(ctx,x,y,size,aspect,bank,role,elevation=0){
-  paint(ctx,mesh(role==='bomber'?'bomber':'escort'),x,y,size,aspect,elevation,bank);
+export function drawInterceptContact(ctx,x,y,size,aspect,bank,role,elevation=0,opts={}){
+  paint(ctx,mesh(role==='bomber'?'bomber':'escort'),x,y,size,aspect,elevation,bank,opts);
 }
 
 export function drawAircraftCard(ctx,aircraftId){

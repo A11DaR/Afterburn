@@ -1,5 +1,5 @@
-import {levelAirfield} from './intercept.js?v=intercept-1';
-import {SteepTerrain} from './steep-terrain.js';
+import {levelAirfield} from './intercept.js?v=climb-2';
+import {SteepTerrain} from './steep-terrain.js?v=climb-2';
 import {angleDiff,clamp} from './geometry.js';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
@@ -149,10 +149,11 @@ export class Scenery {
     c.drawImage(this.land,0,0);
     if(this.cloudLayer)this.cloudLayer(c,{...cam,bank:0},{...v,w,h,cx,cy,occluders:this.occluders},clock);
   }
-  draw(c,cam,v,clock) {
-    const blend=clamp((Math.abs(cam.pitch)-.27)/.18,0,1);
+  draw(c,cam,v,clock,extendedHorizon=false) {
+    const distant=extendedHorizon?clamp((cam.alt-370)/440,0,1):0;
+    const blend=Math.max(distant,clamp((Math.abs(cam.pitch)-.27)/.18,0,1));
     if(blend>=1){
-      this.steep.draw(c,cam,v,clock);
+      this.steep.draw(c,cam,v,clock,distant>0);
       if(this.cloudLayer)this.cloudLayer(c,cam,v,clock);
       return;
     }
@@ -163,7 +164,7 @@ export class Scenery {
     c.drawImage(this.world,Math.round(-v.cx-this.padX),Math.round(-v.cy-this.padY));c.restore();
     if(blend>0){
       c.save();c.globalAlpha=blend*blend*(3-2*blend);
-      this.steep.draw(c,cam,v,clock);
+      this.steep.draw(c,cam,v,clock,distant>0);
       if(this.cloudLayer)this.cloudLayer(c,cam,v,clock);
       c.restore();
     }

@@ -1,6 +1,6 @@
 export const MISSIONS={
   intercept:{name:'Перехват',stages:[1],stageName:'Задание',title:'ВЫСОТНЫЙ<br>ПЕРЕХВАТ',
-    briefing:'Взлети с аэродрома, набери 25 км и сбей бомбардировщик до границы. Его прикрывают два Су-30СМ.',rockets:4,flares:6},
+    briefing:'Набери 25 км и сбей бомбардировщик под охраной двух Су-30СМ. От разбега до границы — 15 минут.',rockets:4,flares:6},
   patrol:{name:'Патруль',stages:[3,4,5],stageName:'Волна',title:'ЯНТАРНЫЙ<br>ПРОЛИВ',
     briefing:'Сбей отмеченного ведущего до рубежа выхода, затем уничтожь его сопровождение.',rockets:4,flares:6},
   dogfight:{name:'Догфайт',stages:[1,1,1],stageName:'Раунд',title:'БЛИЖНИЙ<br>БОЙ',

@@ -257,7 +257,7 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .aircraft-options label>span{display:flex;align-items:center;gap:7px;min-height:37px;padding:3px 8px;border:1px solid #728084;border-radius:3px;background:#17232ded;color:#e8e8d9}
 .aircraft-options input:checked+span{background:#263b3b;border-color:#a1dfc5;box-shadow:inset 3px 0 #a1dfc5}
 .aircraft-options input:focus-visible+span{outline:2px solid #ffbd7e;outline-offset:2px}
-.aircraft-options canvas{width:53px;height:auto;image-rendering:pixelated}
+.aircraft-options canvas{width:64px;height:auto;image-rendering:pixelated}
 .aircraft-options b,.aircraft-options small{display:block;white-space:nowrap}
 .aircraft-options b{font:700 .93rem var(--sans)}.aircraft-options small{font:.68rem var(--sans);color:#c6d3ce}
 .at-home .sortie-options{grid-template-columns:repeat(3,minmax(0,1fr));max-width:435px}
@@ -267,7 +267,7 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .awacs-panel>div span,.awacs-panel small{font:600 .63rem var(--mono);letter-spacing:.02em;color:#9ebcb9}
 .awacs-panel p{margin:4px 0;font:500 clamp(.74rem,1.04vw,.95rem)/1.22 var(--sans)}
 .awacs-panel small{color:#ffcb90}.aircraft-options[hidden],.awacs-panel[hidden],#climb-binding[hidden]{display:none}
-@media(max-width:600px){.aircraft-options{margin-top:7px;gap:4px}.aircraft-options canvas{width:39px}.awacs-panel{width:56%;max-width:250px;top:2%;left:2%;padding:4px 6px}.awacs-panel>div span,.awacs-panel small{font-size:.54rem}.at-home .menu-actions{margin-top:9px}}
+@media(max-width:600px){.aircraft-options{margin-top:7px;gap:4px}.aircraft-options canvas{width:clamp(39px,10.5vw,47px)}.aircraft-options label>span{gap:4px;padding-inline:5px}.awacs-panel{width:56%;max-width:250px;top:2%;left:2%;padding:4px 6px}.awacs-panel>div span,.awacs-panel small{font-size:.54rem}.at-home .menu-actions{margin-top:9px}}
 @media(max-height:650px){.at-home .viewport .menu{overflow-y:auto;scrollbar-width:thin}.aircraft-options{margin-top:5px}}
 .shell,.console{grid-template-columns:minmax(0,1fr)}
 .mast,.rail,.annunciators,.controls{min-width:0}
