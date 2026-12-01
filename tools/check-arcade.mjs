@@ -20,7 +20,7 @@ function fly(g,seconds,keys=idle){
 }
 const g=new Flight(()=>{},()=>.29);
 assert.equal(g.profile,'arcade');assert.ok(!g.setProfile('other'));
-g.start('intercept');const leader=g.exit.leader;
+g.start('patrol');const leader=g.exit.leader;
 assert.ok(!g.inSight(v,true));fly(g,.4,new Set(['KeyE']));assert.equal(leader.hp,100);
 assert.equal(g.setProfile('classic'),false);
 g.pause();assert.ok(g.setProfile('classic'));g.briefing();assert.ok(g.setProfile('arcade'));
@@ -149,5 +149,5 @@ function flyMission(id,seed){
   return id+' '+p.kills+'/'+p.goal+' in '+p.time.toFixed(1)+' s';
 }
 console.log('Arcade flight, both camera pointers, training retries, continuous lock, flare and roll graduations passed.');
-console.log(flyMission('intercept',.29),flyMission('dogfight',.29));
+console.log(flyMission('patrol',.29),flyMission('dogfight',.29));
 

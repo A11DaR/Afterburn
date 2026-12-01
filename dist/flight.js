@@ -1,15 +1,16 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js';
-import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=lock-05s-20261125';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js';
-import {MISSIONS} from './missions.js';
+import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=intercept-1';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=intercept-1';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=intercept-1';
+import {MISSIONS} from './missions.js?v=intercept-1';
 import {arcadeAxes} from './pilot-assist.js';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=lock-05s-20261125';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=intercept-1';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo} from './geometry.js';
 
 export const LOCK_SECONDS=.5;
 const PLAYER_MISSILE_SPEED=.8;
-export const WAVES=MISSIONS.intercept.stages;
+export const WAVES=MISSIONS.patrol.stages;
 export const TOTAL=WAVES.reduce((sum,n)=>sum+n,0);
 export const ASSIST_RADIUS=2.53; // All three distances are measured in HUD ring radii.
 const FOLLOW_RADIUS=2.88;
@@ -28,7 +29,7 @@ export class Flight {
   constructor(emit=()=>{},random=Math.random) {
     this.emit=emit;this.random=random;
     this.heightAt=()=>0;
-    this.missionId='intercept';this.profile='arcade';this.mode='ready';this.clear();
+    this.missionId='intercept';this.interceptAircraft='mig25';this.profile='arcade';this.mode='ready';this.clear();
   }
   get mission(){return MISSIONS[this.missionId];}
   get goal(){return this.mission.stages.reduce((sum,n)=>sum+n,0);}
@@ -46,7 +47,7 @@ export class Flight {
   clear() {
     this.releasePilot();
     Object.assign(this,{
-      lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
+      raid:null,airframe:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
@@ -61,6 +62,11 @@ export class Flight {
       fireWait:6.8,between:0,damageFlash:0
     });
   }
+  selectInterceptor(id){
+    if(this.mode!=='ready'||!Object.hasOwn(INTERCEPTORS,id))return false;
+    this.interceptAircraft=id;return true;
+  }
+  toggleClimb(){return toggleDirector(this);}
   selectMission(id){
     if(this.mode!=='ready'||!Object.hasOwn(MISSIONS,id))return false;
     this.missionId=id;this.clear();return true;
@@ -74,7 +80,9 @@ export class Flight {
     this.missionId=id;
     this.clear();this.alt=Math.max(this.alt,this.heightAt(this.x,this.z)+40);
     this.clearance=this.alt-this.heightAt(this.x,this.z);
-    this.mode='live';this.spawnWave();this.emit('start');
+    this.mode='live';
+    if(id==='intercept')beginIntercept(this);else this.spawnWave();
+    this.emit('start');
   }
   startTraining(){
     this.clear();this.mode='live';beginLesson(this);this.emit('start');
@@ -117,7 +125,7 @@ export class Flight {
     return false;
   }
   startRoll(side=this.lastSide) {
-    if(this.mode!=='live' || this.wingLoss || this.roll)return false;
+    if(this.mode!=='live' || this.wingLoss || this.roll || this.raid?.onGround)return false;
     this.lastSide=side<0?-1:1;this.roll={side:this.lastSide,t:0,entryBank:this.baseBank};
     this.emit('roll',this.lastSide);return true;
   }
@@ -161,14 +169,17 @@ export class Flight {
     }
   }
   movePlayer(dt,keys){
+    if(this.raid?.onGround){rollOnRunway(this,dt,keys);return;}
     let side=leftRight(keys),vertical=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
     const aileron=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     if(side||vertical||aileron)this.pointerAim=null;
+    const manualPitch=vertical;
     if(this.profile==='arcade')({side,vertical}=arcadeAxes(this,dt,side,vertical));
+    if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
     this.rear=keys.has('KeyC');
     const wasBoosting=this.boost,wasBraking=this.braking;
-    this.boost=this.engineState==='running'&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
+    this.boost=this.engineState==='running'&&(keys.has('ShiftLeft')||keys.has('ShiftRight')||(this.raid?.director&&!this.raid.qualified&&!keys.has('KeyX')));
     this.braking=keys.has('KeyX');
     if(this.boost&&!wasBoosting)this.emit('boost');
     if(this.braking&&!wasBraking)this.emit('brake');
@@ -222,7 +233,7 @@ export class Flight {
     if(this.rear)return null;
     let best=Infinity,result=null;
     for(const b of this.bots){
-      if(b.occluded || (!forGun&&b.claimed) || b.range>700)continue;
+      if(!availableTarget(this,b)||b.occluded || (!forGun&&b.claimed) || b.range>700)continue;
       const p=project(b,this,v),dx=(p.x-v.cx)/v.r,dy=(p.y-v.cy)/v.r;
       const distance=Math.hypot(dx,dy),following=!forGun&&b.id===this.lockId;
       const radius=forGun?1:(following?(this.profile==='arcade'?3.27:FOLLOW_RADIUS):this.searchRadius);
@@ -261,6 +272,8 @@ export class Flight {
   }
   missile(v){
     if(this.mode!=='live' || this.wingLoss || this.rear)return false;
+    if(this.raid?.onGround){this.emit('info','Сначала выполни взлёт.');return false;}
+    if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info','Сначала набери 25 км.');return false;}
     if(!this.rockets){this.emit('denied');this.emit('info','Ракеты закончились · E — пулемёт');return false;}
     const b=this.inSight(v);
     if(!b || this.lockId!==b.id || this.lock<LOCK_SECONDS || this.terrainBetween(this,b)){
@@ -269,8 +282,8 @@ export class Flight {
     this.rockets--;this.launches++;b.claimed=true;
     const side=this.rockets%2?1:-1, cs=Math.cos(this.yaw),sn=Math.sin(this.yaw);
     this.missiles.push({target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
-      heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED,age:0,life:4.6,free:false,history:[],sampleIn:0});
-    if(!b.training)markIncoming(this,b);
+      heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*(this.airframe?.missileSpeed??1),age:0,life:this.airframe?.missileLife??4.6,free:false,history:[],sampleIn:0});
+    if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.85;}else if(!b.training)markIncoming(this,b);
     this.resetLock();this.emit('missile',b);return true;
   }
   shedPursuer(b){
@@ -278,7 +291,7 @@ export class Flight {
     b.claimed=false;
   }
   gun(v){
-    if(this.mode!=='live'||this.wingLoss||this.rear||this.gunWait>0||this.reload>0||!this.rounds)return;
+    if(this.mode!=='live'||this.wingLoss||this.rear||this.gunWait>0||this.reload>0||!this.rounds||this.raid?.onGround)return;
     this.gunWait=.087;this.rounds--;this.roundsFired++;
     const b=this.inSight(v,true);this.emit('gun',b);
     if(b && b.range<590){
@@ -297,11 +310,12 @@ export class Flight {
     this.emit('flares',threats.length);return true;
   }
   destroy(b,weapon='gun'){
-    if(!this.bots.includes(b))return;
+    if(!this.bots.includes(b)||(b.role==='bomber'&&!this.raid?.qualified))return;
     this.bots=this.bots.filter(other=>other!==b);this.kills++;this.shedPursuer(b);
-    if(b.runner)this.exit=null;
+    if(b.runner&&!this.raid)this.exit=null;
     if(this.lockId===b.id)this.resetLock();
     this.emit('kill',{x:b.x,z:b.z,alt:b.alt,range:b.range,id:b.id,weapon});
+    if(b.role==='bomber'){this.finish(true);return;}
     if(!this.bots.length){this.between=1.7;this.threats=[];}
   }
   moveShots(dt){
@@ -318,11 +332,11 @@ export class Flight {
         if(m.age>.35 && (Math.abs(yaw)>1.52 || crossing) && this.bots.includes(target)){
           target.claimed=false;m.free=true;m.target=null;m.life=m.age+.8;this.emit('miss',target);
         }else{
-          const turn=target.state==='evade'?1.18:2.55;
+          const turn=(target.state==='evade'?1.18:2.55)*(this.airframe?.missileTurn??1);
           m.heading+=clamp(yaw,-turn*dt,turn*dt);m.pitch+=clamp(up,-turn*dt,turn*dt);
         }
       }
-      m.speed=approach(m.speed,218*PLAYER_MISSILE_SPEED,1.7,dt);moveMarker(m,dt);
+      m.speed=approach(m.speed,218*PLAYER_MISSILE_SPEED*(this.airframe?.missileSpeed??1),1.7,dt);moveMarker(m,dt);
       if(m.alt<this.heightAt(m.x,m.z)+1) {
         if(m.target){m.target.claimed=false;this.emit('miss',m.target);}continue;
       }
@@ -409,8 +423,9 @@ export class Flight {
     this.movePlayer(dt,keys);
     if(this.mode!=='live'||this.wingLoss)return;
     if(this.lesson)moveDrone(this,dt);
+    else if(this.raid){advanceIntercept(this,dt);if(this.mode!=='live')return;}
     else for(const b of this.bots)flyOpponent(this,b,dt);
-    if(this.exit){
+    if(this.exit&&!this.raid){
       const leader=this.exit.leader;
       this.exit.remaining=Math.hypot(this.exit.x-leader.x,this.exit.z-leader.z);
       if(this.exit.remaining<35){this.finish(false,'escape');return;}
@@ -421,7 +436,9 @@ export class Flight {
     if(this.reload>0){this.reload=Math.max(0,this.reload-dt);if(!this.reload){this.rounds=240;this.emit('rearmed');}}
     this.updateLock(dt,v);if(keys.has('KeyE')||this.mouseGun)this.gun(v);
     this.moveShots(dt);
+    if(this.mode!=='live')return;
     if(this.lesson){advanceLesson(this,dt);return;}
+    if(this.raid){if(!this.raid.onGround)this.incoming(dt);return;}
     if(this.between>0){
       this.between-=dt;
       if(this.between<=0){

@@ -1,3 +1,4 @@
+import {levelAirfield} from './intercept.js?v=intercept-1';
 import {SteepTerrain} from './steep-terrain.js';
 import {angleDiff,clamp} from './geometry.js';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
@@ -36,6 +37,7 @@ export async function loadArt() {
   const pixels=ctx.getImageData(0,0,MAP,MAP).data;
   const heights=new Uint8Array(MAP*MAP), terrain=new Uint8Array(MAP*MAP), ripple=new Uint8Array(MAP*MAP);
   for(let i=0,p=0;i<heights.length;i++,p+=4){heights[i]=pixels[p];terrain[i]=pixels[p+1];ripple[i]=pixels[p+2];}
+  levelAirfield(heights);
   for(let i=0;i<16;i++) {
     const k=i/15;palette.push([144+Math.round(k*90),137+Math.round(k*43),141+Math.round(k*3)]);
   }

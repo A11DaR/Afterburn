@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111719">
-<meta name="description" content="Пиксельная авиааркада на F/A-18E с видом из кабины и от третьего лица. Перехват над Янтарным проливом и ближние воздушные дуэли.">
+<meta name="description" content="Пиксельные вылеты над Янтарным проливом. Высотный перехват на МиГ-25 или F-15C и воздушные дуэли на F/A-18E.">
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=intercept-1">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -16,7 +16,7 @@
     <div class="identity">
       <canvas class="wing" data-icon="emblem" width="45" height="26" aria-hidden="true"></canvas>
       <span class="wordmark" aria-label="Afterburn">AFTERBURN</span>
-      <span class="airframe"><strong>F/A-18E</strong><span>SUPER HORNET</span></span>
+      <span class="airframe"><strong id="plane-name">МиГ-25</strong><span id="plane-call">FOXBAT</span></span>
     </div>
     <nav class="utilities" aria-label="Настройки игры">
       <button id="camera" class="tool" type="button" aria-label="Вид от третьего лица" aria-pressed="false" aria-keyshortcuts="V" title="Вид от третьего лица (V)"><canvas data-icon="camera" width="16" height="16" aria-hidden="true"></canvas><span>Вид</span><kbd aria-hidden="true">V</kbd></button>
@@ -32,17 +32,22 @@
       <div class="mission-data"><span id="exit-readout" hidden></span><span><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count">СБИТО <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
     </div>
     <div class="viewport" id="viewport">
-      <canvas id="world" tabindex="0" aria-label="Вид из кабины F/A-18E" aria-describedby="flight-help"></canvas>
+      <canvas id="world" tabindex="0" aria-label="Вид из кабины МиГ-25" aria-describedby="flight-help"></canvas>
       <img class="briefing-art" src="art/briefing.png" width="720" height="400" alt="" fetchpriority="high">
-      <span id="flight-help" class="sr-only">WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
+      <span id="flight-help" class="sr-only">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">ЯНТАРНЫЙ ПРОЛИВ</span></div>
         <h1 id="mission-title">AFTER<span>BURN</span></h1>
-        <p id="brief">Сбей отмеченного ведущего до рубежа выхода, затем уничтожь его сопровождение.</p>
+        <p id="brief">Взлети с аэродрома, набери 25 км и сбей бомбардировщик до границы. Его прикрывают два Су-30СМ.</p>
         <fieldset id="sortie-options" class="sortie-options"><legend>Режим вылета</legend>
-          <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b>Перехват</b><small>Три волны</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b>Перехват</b><small>Эшелон 25 км</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b>Догфайт</b><small>Дуэли 1 × 1</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><span><b>Патруль</b><small>Три волны</small></span></span></label>
+        </fieldset>
+        <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
+          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="72" height="38" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="72" height="38" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
@@ -53,6 +58,9 @@
           <button type="button" id="school" class="secondary school" disabled>Лётная школа</button>
           <button type="button" id="restart" class="secondary" hidden>Начать заново</button><button type="button" id="briefing" class="secondary" hidden>Выбор режима</button></div>
       </div>
+      <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" hidden>
+        <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small>
+      </aside>
       <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
@@ -109,6 +117,7 @@
       <div class="binding"><button type="button" data-code="KeyC" aria-label="Смотреть назад" title="Удерживать для обзора назад">C</button><span>Назад</span></div>
       <div class="binding"><button type="button" data-code="KeyQ" aria-label="Выполнить бочку" title="Q или двойное нажатие A / D">Q</button><span>Бочка</span></div>
       <div class="binding roll-keys"><button type="button" data-code="ArrowLeft" aria-label="Крен влево" title="Удерживать для свободного вращения влево">←</button><button type="button" data-code="ArrowRight" aria-label="Крен вправо" title="Удерживать для свободного вращения вправо">→</button><span>Крен</span></div>
+      <div class="binding" id="climb-binding" hidden><button type="button" data-code="KeyH" aria-label="Помощь набора 25 км" aria-pressed="false">H</button><span>Эшелон</span></div>
       <div class="binding engine-keys"><button type="button" data-code="KeyO" aria-label="Выключить тягу" title="Выключить тягу">O</button><button type="button" data-code="KeyP" aria-label="Потушить пожар" title="Потушить пожар после отключения тяги">P</button><span>Двигатель</span></div>
     </div>
     <div class="weapons">
@@ -119,6 +128,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=lock-05s-20261125"></script>
+<script type="module" src="main.js?v=intercept-1"></script>
 </body>
 </html>

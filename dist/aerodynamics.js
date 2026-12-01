@@ -40,17 +40,20 @@ function engineThrust(p,dt){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
   p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
   if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
-    const cruise=clamp(410+(410-p.speed)*2.8,268,680);
+    const cruiseSpeed=410*(p.airframe?.speedScale??1);
+    const cruise=clamp(410+(cruiseSpeed-p.speed)*2.8,268,680);
     p.throttle=approach(p.throttle,cruise,.86,dt);
   }
-  const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed)/125,0,1):0);
-  p.thrust=approach(p.thrust,p.engineFire?powered*.48:powered,p.boost?4.8:3.1,dt);
+  const speedScale=p.airframe?.speedScale??1;
+  const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed/speedScale)/125,0,1):0);
+  p.thrust=approach(p.thrust,powered*(p.airframe?.power??1)*(p.engineFire ? .48 : 1),p.boost?4.8:3.1,dt);
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0){
-  const density=clamp(1-p.alt*.00019,.82,1),q=density*(p.speed/400)**2;
-  const control=clamp((p.speed-42)/225,.11,1)*(1-.42*p.separation);
+  const speedScale=p.airframe?.speedScale??1,handling=p.airframe?.handling??1;
+  const density=clamp(1-p.alt*.00019,.82,1),q=density*(p.speed/(400*Math.sqrt(speedScale)))**2;
+  const control=clamp((p.speed-42)/225,.11,1)*(1-.42*p.separation)*handling;
   const {bank,rollPull}=rollControls(p,dt,side,aileron,control);
   const {forward,right,up}=axesFor(p.trackYaw,p.pathPitch,bank);
   const cb=p.roll?Math.cos(p.roll.entryBank):Math.cos(bank);
@@ -59,7 +62,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const trim=clamp(trimG/(LIFT_SLOPE*Math.max(.05,q)),-trimLimit,trimLimit);
   // Elevator effectiveness rises with airspeed, while gearing softens a full-stick input.
   const gearing=q>1&&p.profile==='classic' ? .62 : .34;
-  const input=elevator*(elevator>=0?18.4:15.4)/Math.pow(Math.max(.22,q),gearing);
+  const input=elevator*handling*(elevator>=0?18.4:15.4)/Math.pow(Math.max(.22,q),gearing);
   let targetAlpha=clamp(trim+input+rollPull,-34,38);
   if(p.profile==='arcade'){
     if(p.pointerAim)targetAlpha=clamp(targetAlpha,-19,20);
@@ -68,7 +71,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
       targetAlpha=(7.5+1.6*(1-Math.exp(-(requested-7.5)/1.6)))/(q*LIFT_SLOPE);
     }
   }
-  p.aoa=approach(p.aoa,targetAlpha,elevator?3.7:5.4,dt);
+  p.aoa=approach(p.aoa,targetAlpha,(elevator?3.7:5.4)*handling,dt);
   const angle=Math.abs(p.aoa);
   const split=clamp((angle-18)/10,0,1);
   p.separation=approach(p.separation,split*split*(3-2*split),split>p.separation?2.6:3.7,dt);
@@ -90,8 +93,9 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   p.slip=approach(p.slip,rudder*clamp((2.9-p.gLoad)*.057,0,.23),6,dt);
   // A/D is the coordinated-turn control. Its yaw assistance fades approaching vertical.
   const horizontal=Math.cos(p.pathPitch),sideX=Math.cos(p.trackYaw)*horizontal,sideZ=-Math.sin(p.trackYaw)*horizontal;
-  const speedDrag=.0045*Math.max(0,p.speed-720)**2;
-  const drag=speedDrag+q*(16+.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip))+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
+  const speedDrag=.0045*Math.max(0,p.speed-720*speedScale)**2;
+  const turnDrag=(p.airframe?.turnDrag??0)*Math.max(0,load-2)**2*Math.abs(Math.sin(bank));
+  const drag=turnDrag+speedDrag+q*(16+.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip))+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
   const thrust=engineThrust(p,dt),axial=Math.max(0,p.speed+(thrust-drag)*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.
   // Integrating momentum lets a vertical climb run out of speed and fall back.
@@ -114,5 +118,5 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const bodyRight=unit(cross(cross(nose,nextRight),nose));
   const attitude=anglesFor(nose,bodyRight,p.yaw);
   p.pitch=attitude.pitch;p.yaw=attitude.yaw;p.bank=attitude.bank;
-  p.lowSpeed=p.speed<(p.lowSpeed?292:265);p.overspeed=p.speed>(p.overspeed?653:688);
+  p.lowSpeed=p.speed<(p.lowSpeed?292:265);p.overspeed=p.speed>(p.overspeed?653:688)*speedScale;
 }

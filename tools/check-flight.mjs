@@ -19,7 +19,7 @@ function track(b,seconds){
     game.trackYaw=game.yaw=b.bearing;game.pathPitch=game.pitch=b.elev;game.step(dt,idle,v);
   }
 }
-function reset(height=()=>0,mission='intercept'){
+function reset(height=()=>0,mission='patrol'){
   game.heightAt=height;game.start(mission);events.length=0;
 }
 function was(name){return events.some(e=>e.name===name);}
@@ -38,15 +38,15 @@ assert.equal(game.yaw,heading);
 assert.equal(game.missile(v),false);
 game.gun(v);assert.equal(game.rounds,240);
 game.setRear(false);
-track(first,1.49);
-assert.ok(game.lock>1.45 && game.lock<LOCK_SECONDS);
+track(first,LOCK_SECONDS-.02);
+assert.ok(game.lock>LOCK_SECONDS-.05 && game.lock<LOCK_SECONDS);
 assert.equal(game.missile(v),false);assert.equal(game.rockets,4);
 game.trackYaw+=.43;game.step(dt,idle,v);assert.equal(game.lock,0);
 track(first,.8);track(game.bots[1],dt);assert.equal(game.lock,0);
 track(first,1.55);assert.equal(game.lock,LOCK_SECONDS);
 game.setRear(true);assert.equal(game.lock,0);game.setRear(false);
-reset();stepFor(1.6);assert.equal(game.missile(v),true);
-assert.equal(game.missile(v),false);stepFor(1.65);
+reset();game.bots[0].defenseWait=8;stepFor(1.6);assert.equal(game.missile(v),true);
+assert.equal(game.missile(v),false);stepFor(2.5);
 assert.equal(game.kills,1);assert.equal(game.rockets,3);
 const rocketKill=events.find(e=>e.name==='kill').data;
 assert.equal(rocketKill.weapon,'missile');
@@ -117,18 +117,18 @@ function place(b,radii){
   Object.assign(b,{x:game.x+200*v.r*radii/v.f,z:game.z+200,alt:game.alt,range:200,occluded:false,claimed:false});
 }
 function updateSight(n){for(let i=0;i<n;i++)game.updateLock(dt,v);}
-place(edge,2.47);assert.equal(game.inSight(v),null);updateSight(90);
+place(edge,2.47);assert.equal(game.inSight(v),null);updateSight(Math.round(LOCK_SECONDS*.65/dt));
 assert.equal(game.lockId,edge.id);assert.ok(game.seekX>1.90 && game.seekX<=2);
 assert.equal(game.inSight(v,true),null);assert.equal(game.missile(v),false);
 updateSight(125);assert.equal(game.lock,LOCK_SECONDS);
-assert.ok(was('acquire'));assert.deepEqual(events.filter(e=>e.name==='trackBeat').map(e=>e.data),[1,2]);
+assert.ok(was('acquire'));assert.deepEqual(events.filter(e=>e.name==='trackBeat').map(e=>e.data),Array.from({length:Math.ceil(LOCK_SECONDS*2)-1},(_,i)=>i+1));
 place(edge,2.81);place(other,.2);game.bots.push(other);updateSight(30);
 assert.equal(game.inSight(v),edge);assert.equal(game.lock,LOCK_SECONDS);assert.equal(game.inSight(v,true),other);
 game.bots=[edge];const lowRidge=(x,z)=>z>game.z+40&&z<game.z+80?120:0;
 game.heightAt=lowRidge;assert.equal(game.missile(v),false);game.heightAt=()=>0;
 edge.occluded=true;assert.equal(game.missile(v),false);updateSight(1);assert.equal(game.lock,0);
 place(edge,2.64);updateSight(250);assert.equal(game.lockId,null);
-place(edge,1.72);updateSight(140);assert.ok(game.lock>0 && game.lock<LOCK_SECONDS);
+place(edge,1.72);updateSight(Math.round(LOCK_SECONDS*.65/dt));assert.ok(game.lock>0 && game.lock<LOCK_SECONDS);
 edge.occluded=true;place(other,-.2);game.bots.push(other);updateSight(1);
 assert.equal(game.lock,0);updateSight(24);assert.equal(game.lockId,other.id);assert.ok(game.lock<.2);
 game.setRear(true);updateSight(20);assert.equal(game.seekX,0);assert.equal(game.lock,0);
@@ -309,8 +309,8 @@ assert.ok(game.selectMission('dogfight'));assert.equal(game.goal,3);
 game.start();assert.equal(game.rockets,2);assert.equal(game.flares,3);
 assert.equal(game.wingLoss,null);assert.equal(game.wingStress,0);
 assert.equal(game.bots.length,1);assert.equal(game.exit,null);
-assert.equal(game.selectMission('intercept'),false);
-game.pause();game.briefing();assert.ok(game.selectMission('intercept'));game.start();
+assert.equal(game.selectMission('patrol'),false);
+game.pause();game.briefing();assert.ok(game.selectMission('patrol'));game.start();
 assert.equal(game.goal,TOTAL);assert.equal(game.exit.leader,game.bots[0]);
 game.fireWait=300;stepFor(58);
 assert.equal(game.mode,'lost');assert.equal(game.deathCause,'escape');
@@ -352,7 +352,7 @@ function completeSortie(mission){
   assert.equal(game.mode,'won',mission+' '+game.kills+'/'+game.goal+' reason '+game.deathCause);
   assert.equal(game.kills,game.goal);assert.equal(highestWave,2);assert.ok(shots>0&&usedGun);
 }
-completeSortie('intercept');
+completeSortie('patrol');
 completeSortie('dogfight');
 reset();stepFor(150);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'missile');
 reset();assert.equal(game.kills,0);assert.equal(game.rockets,4);assert.equal(game.flares,6);

@@ -28,7 +28,7 @@ for(const [w,h] of [[900,420],[320,485],[740,170]]){
 
 const v=viewFor(896,430),g=new Flight(()=>{},()=>.29);
 g.setProfile('classic');
-g.start('intercept');
+g.start('patrol');
 for(let i=0;i<196;i++)g.step(1/120,new Set(),v);
 assert.equal(g.lock,LOCK_SECONDS);
 const lockId=g.lockId,rocketCount=g.rockets;
