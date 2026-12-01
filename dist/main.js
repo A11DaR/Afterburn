@@ -1,15 +1,15 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=intercept-2-20261201';
-import {drawAircraftCard} from './intercept-art.js?v=intercept-2-20261201';
-import {Flight,LOCK_SECONDS} from './flight.js?v=intercept-2-20261201';
-import {loadArt} from './scenery.js?v=intercept-2-20261201';
-import {Display} from './display.js?v=intercept-2-20261201';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=intercept-3-physics';
+import {drawAircraftCard} from './intercept-art.js?v=intercept-3-physics';
+import {Flight,LOCK_SECONDS} from './flight.js?v=intercept-3-physics';
+import {loadArt} from './scenery.js?v=intercept-3-physics';
+import {Display} from './display.js?v=intercept-3-physics';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=intercept-2-20261201';
-import {LESSONS} from './flight-school.js?v=intercept-2-20261201';
+import {WING_LIMIT} from './aerodynamics.js?v=intercept-3-physics';
+import {LESSONS} from './flight-school.js?v=intercept-3-physics';
 import {bindPointControls} from './pilot-input.js';
 
 const el=id=>document.getElementById(id);
@@ -271,7 +271,7 @@ function refreshReadouts(){
   const exit=el('exit-readout');exit.hidden=Boolean(lesson)||game.mode!=='live'||(!pilot&&!game.exit&&(game.missionId!=='patrol'||!game.bots.length));
   if(!exit.hidden){
     const remaining=game.exit?Math.ceil(100*game.exit.remaining/game.exit.leg):0;
-    setText(exit,raid?'ДО ГРАНИЦЫ '+clock(Math.ceil(game.exit.remaining/(raid.bomber.speed*game.airframe.timeScale))):pilot?pilot.name.toUpperCase():game.exit?'ДО РУБЕЖА '+Math.min(100,remaining)+'%':'ЭСКОРТ · '+game.bots.length);
+    setText(exit,raid?'ДО ГРАНИЦЫ '+clock(Math.ceil(game.exit.remaining/raid.bomber.speed)):pilot?pilot.name.toUpperCase():game.exit?'ДО РУБЕЖА '+Math.min(100,remaining)+'%':'ЭСКОРТ · '+game.bots.length);
     exit.classList.toggle('near',Boolean(game.exit)&&remaining<25);
   }
   const guide=el('lesson-guide');guide.hidden=!lesson||game.mode!=='live';
