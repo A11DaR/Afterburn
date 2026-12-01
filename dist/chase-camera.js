@@ -44,29 +44,29 @@ function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
 export function chaseView(plane,v,heightAt,reduced=false){
   const rear=Boolean(plane.rear),dir=rear?-1:1;
   const horizontal=Math.cos(plane.pitch);
-  const turnLag=reduced?0:clamp((plane.yawRate??0)*.075+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.15,-.095,.095)*horizontal;
+  const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.12,-.072,.072)*horizontal;
   const heading=angleDiff(plane.yaw-turnLag+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
   // The horizon is an unreliable roll reference straight up or down. Hand the
   // camera over to the wings before crossing either pole, including in rear view.
   let blend=clamp((.83-horizontal)/.41,0,1);blend=blend*blend*(3-2*blend);
-  const stableBank=reduced?0:dir*.18*Math.sin(plane.bank);
+  const stableBank=reduced?0:dir*.11*Math.sin(plane.bank);
   const cameraBank=followBank(plane,heading,dir*plane.pitch,fullBank,stableBank,blend,rear,reduced);
   const base=axesFor(heading,dir*plane.pitch,cameraBank);
   const lag=reduced?0:clamp(plane.pitch-(plane.pathPitch??plane.pitch),-.5,.5)*.13*horizontal;
-  const tilt=.018+lag*dir*Math.cos(cameraBank),ct=Math.cos(tilt),st=Math.sin(tilt);
+  const tilt=.053+lag*dir*Math.cos(cameraBank),ct=Math.cos(tilt),st=Math.sin(tilt);
   const forward={x:base.forward.x*ct-base.up.x*st,y:base.forward.y*ct-base.up.y*st,z:base.forward.z*ct-base.up.z*st};
   const up={x:base.up.x*ct+base.forward.x*st,y:base.up.y*ct+base.forward.y*st,z:base.up.z*ct+base.forward.z*st};
   const attitude=anglesFor(forward,base.right,heading);
   const speed=plane.speed??398,extension=reduced?0:clamp((speed-398)/330,0,1);
-  const boom=29+extension*3,anchorY=v.h*.744,drop=(anchorY-v.cy)/v.f;
-  const anchorX=v.cx+Math.min(v.w*.040,v.f*.058),offset=(anchorX-v.cx)/v.f;
+  const boom=34+extension*3.5,anchorY=v.h*.706,drop=(anchorY-v.cy)/v.f;
+  const anchorX=v.cx+clamp(turnLag*v.f*.31,-v.w*.025,v.w*.025),offset=(anchorX-v.cx)/v.f;
   const dx=boom*(-forward.x+drop*up.x-offset*base.right.x);
   const dy=boom*(-forward.y+drop*up.y-offset*base.right.y);
   const dz=boom*(-forward.z+drop*up.z-offset*base.right.z);
   const fraction=clearBoom(plane,dx,dy,dz,boom,heightAt);
   const camera={x:plane.x+dx*fraction,z:plane.z+dz*fraction,alt:plane.alt+dy*fraction,...attitude};
   const modelCamera=fraction>0?camera:{x:plane.x+dx,z:plane.z+dz,alt:plane.alt+dy,...attitude};
-  const span=clamp(Math.min(v.w*.27,v.h*.49),Math.min(100,v.w*.33,v.h*.45),202)*(27/boom);
+  const span=clamp(Math.min(v.w*.27,v.h*.47),Math.min(100,v.w*.33,v.h*.45),200)*(30/boom);
   return {camera,modelCamera,jet:{x:anchorX,y:anchorY,span,bank:angleDiff(plane.bank,dir*cameraBank),
     attitude:dir*tilt,slip:turnLag,rear}};
 }

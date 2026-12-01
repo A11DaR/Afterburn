@@ -1,10 +1,10 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact} from './intercept.js?v=camera-4';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=hud-5';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
 import {drawAircraftCard} from './intercept-art.js?v=camera-4';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=camera-4';
-import {loadArt} from './scenery.js?v=camera-4';
-import {Display} from './display.js?v=camera-4';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=hud-5';
+import {loadArt} from './scenery.js?v=hud-5';
+import {Display} from './display.js?v=hud-5';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
@@ -196,6 +196,8 @@ shareButton.addEventListener('click',async()=>{
     setText(el('share-result'),'Ссылка скопирована');setTimeout(()=>setText(shareButton,'Поделиться игрой'),1800);
   }catch{window.prompt('Скопируй ссылку на игру',url);}
 });
+const combatHud=el('combat-hud'),combatAlert=el('combat-alert');
+const combatFields=Object.fromEntries(['speed','load','hull','rockets','rounds','flares'].map(id=>[id,el('hud-'+id)]));
 const lampGroup=el('warning-lamps'),lampHint=el('lamp-hint'),warningReadout=el('warning-readout');
 const enginePanel=el('engine-procedure'),engineAction=el('engine-action');
 const langButtons=[...el('warning-language').querySelectorAll('button')];
@@ -233,6 +235,9 @@ function paintWarnings(){
     if(active)names.push(copy.label);
   }
   const priority=live?WARNINGS.find(w=>mask&w.bit):null;
+  // Missile, ground and fire warnings already have dedicated overlays.
+  const alert=priority&&!['missile','pull-up','roll-left','roll-right','engine','low-altitude','flares','rockets','ammo'].includes(priority.id)?priority[lang].label:'';
+  combatAlert.hidden=!alert;combatAlert.lang=lang;setText(combatAlert,alert);
   let hint=priority?.[lang].action;
   if(priority?.id==='missile'&&!game.flares)hint=words.roll;
   if(priority?.id==='engine'){
@@ -281,8 +286,11 @@ function refreshReadouts(){
     const fix=localContact(game,raid.bomber)?raid.bomber:raid.fix;
     const dx=fix.x-game.x,dz=fix.z-game.z,distance=Math.hypot(dx,dz);
     const course=Math.round(headingDegrees(Math.atan2(dx,dz)))%360;
-    setText(el('awacs-fix'),raid.onGround?'':(distance*METRES_PER_MAP_UNIT/1000).toFixed(distance<2000?1:0).replace('.',',')+
-      ' км · курс '+String(course).padStart(3,'0')+'°');
+    const tracked=localContact(game,raid.bomber),inRange=availableTarget(game,raid.bomber);
+    const fixLabel=inRange?'В ЗОНЕ ПУСКА':tracked?'КОНТАКТ':'ОТМЕТКА';
+    const kilometres=(distance*METRES_PER_MAP_UNIT/1000).toFixed(distance<2000?1:0).replace('.',',');
+    setText(el('awacs-fix'),raid.onGround?'':fixLabel+' · '+kilometres+' км · '+String(course).padStart(3,'0')+'°');
+    el('awacs-fix').classList.toggle('ready',inRange);
     const height=sortieAltitude(game),km=(height/1000).toFixed(1).replace('.',',');
     const climbLabel=!raid.director?'РУЧНОЙ НАБОР':!game.enginePowered?'ПЛАНИРОВАНИЕ':height<6500?'ФОРСАЖ · НАБОР':height<13500?'РАЗГОН В НАБОРЕ':'ВЫСОТНЫЙ НАБОР';
     setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.airframe.store.toUpperCase()+' × '+game.rockets:climbLabel+' · '+km+' / 25 КМ');
@@ -318,6 +326,19 @@ function refreshReadouts(){
   const lockMessage=!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.equipment.store:'Поиск цели.';
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
   setText(ui.speed,Math.round(game.speed));
+  combatHud.hidden=!live;
+  if(live){
+    setText(combatFields.speed,Math.round(game.speed)+' '+(lang==='ru'?'уз':'kt'));
+    setText(combatFields.load,game.gLoad.toFixed(1).replace('.',lang==='ru'?',':'.')+' g');
+    setText(combatFields.hull,game.hull+'%');
+    combatFields.load.classList.toggle('hot',game.highG);
+    combatFields.hull.classList.toggle('hot',game.hull<45);
+    setText(combatFields.rockets,pad(game.rockets));
+    setText(combatFields.rounds,game.reload>0?'···':pad(game.rounds));
+    setText(combatFields.flares,pad(game.flares));
+    combatFields.rockets.classList.toggle('hot',!game.rockets);
+    combatFields.flares.classList.toggle('hot',!game.flares);
+  }
   ui.powerbar.style.setProperty('--power',(Math.max(0,Math.min(1,(game.speed-116)/704))*100).toFixed(1)+'%');
   ui.powerbar.classList.toggle('boost',game.boost && game.mode==='live');
   ui['rear-label'].hidden=!game.rear || game.mode!=='live';
@@ -365,6 +386,7 @@ const menus={
 function screen(){
   const live=game.mode==='live';
   ui.shell.classList.toggle('at-home',game.mode==='ready');
+  ui.shell.classList.toggle('in-flight',live);
   ui.viewport.classList.toggle('playing',live);
   ui.viewport.classList.toggle('preflight',game.mode==='ready');
   ui.viewport.classList.toggle('missile-loss',game.mode==='lost'&&game.deathCause==='missile');

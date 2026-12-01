@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=camera-4">
+<link rel="stylesheet" href="style.css?v=hud-5">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -70,6 +70,16 @@
       <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" hidden>
         <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
       </aside>
+      <div class="combat-hud" id="combat-hud" role="group" aria-label="Состояние и боезапас" hidden>
+        <div class="combat-hud__flight"><b id="hud-speed">0 уз</b><span id="hud-load">1,0 g</span><span id="hud-hull">100%</span></div>
+        <div class="combat-hud__stores">
+          <span title="Ракеты"><kbd>R</kbd><b id="hud-rockets" aria-label="Ракеты">0</b></span>
+          <span title="Пулемёт"><kbd>E</kbd><b id="hud-rounds" aria-label="Патроны">0</b></span>
+          <span title="Ловушки"><kbd>F</kbd><b id="hud-flares" aria-label="Ловушки">0</b></span>
+        </div>
+      </div>
+      <div class="combat-alert" id="combat-alert" aria-hidden="true" hidden></div>
+      <div id="warning-readout" class="sr-only" role="status" aria-live="polite"></div>
       <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
@@ -96,7 +106,6 @@
         <small id="lamp-hint">Нажми на сигнал</small>
       </div>
       <div id="warning-lamps" class="warning-lamps" role="group" aria-label="Световые табло"></div>
-      <div id="warning-readout" class="sr-only" role="status" aria-live="polite"></div>
     </div>
     <div class="instruments" aria-label="Состояние самолёта и боекомплект">
       <div class="instrument speed"><div><span>СКОРОСТЬ</span><div class="reading"><b id="speed">398</b><small>уз</small><i id="powerbar"></i></div></div></div>
@@ -137,6 +146,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=camera-4"></script>
+<script type="module" src="main.js?v=hud-5"></script>
 </body>
 </html>

@@ -283,3 +283,36 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 
 .intercept-start{margin-top:7px}.intercept-start[hidden]{display:none}
 #awacs-fix:not(:empty){display:block;margin-top:3px;color:#a6e2d4}
+
+/* The viewport owns live telemetry. The full instrument and control strips
+   are available in pause; touch controls float without shrinking the view. */
+.shell.in-flight{position:relative;grid-template-rows:clamp(43px,6.8vh,64px) minmax(0,1fr)}
+.in-flight .console{grid-template-rows:clamp(24px,3.8vh,36px) minmax(0,1fr)}
+.in-flight .annunciators,.in-flight .instruments,.in-flight .controls{display:none}
+.combat-hud{position:absolute;z-index:2;top:3.3%;right:2.1%;display:grid;gap:4px;padding:5px 8px;
+  pointer-events:none;color:#edf1d9;background:#15242bdc;border:1px solid #8a9f909e;
+  font:650 clamp(.62rem,.94vw,.83rem)/1.15 var(--mono);font-variant-numeric:tabular-nums}
+.combat-hud__flight,.combat-hud__stores{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.combat-hud__stores{padding-top:4px;border-top:1px solid #758c8080}
+.combat-hud__stores span{display:inline-flex;align-items:center;gap:3px}
+.combat-hud__stores kbd{font:inherit;color:#b6c8b7}
+.combat-hud .hot{color:#ffb08d}
+.combat-alert{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:3;max-width:70%;
+  padding:4px 8px;background:#3e2525ec;border:1px solid #d28573;color:#ffe1ca;text-align:center;pointer-events:none;
+  font:700 clamp(.62rem,1vw,.89rem)/1.16 var(--mono)}
+#awacs-fix.ready{color:#dbed9d}
+@media(max-width:600px){
+  .combat-hud{top:2%;right:2%;padding:4px 5px}
+  .combat-hud__flight,.combat-hud__stores{gap:4px}
+  .combat-alert{top:23%}
+}
+@media(pointer:coarse){
+  .in-flight .controls{position:absolute;display:flex;justify-content:space-between;align-items:end;inset:auto 12px max(7px,env(safe-area-inset-bottom));
+    min-height:0;padding:0;gap:5px;z-index:4;pointer-events:none}
+  .in-flight .controls .control-title,.in-flight .controls .esc,.in-flight .controls .binding>span{display:none}
+  .in-flight .controls button{pointer-events:auto;background:#18282de6;min-height:32px}
+  .in-flight .flight-keys,.in-flight .weapons{display:flex;flex-wrap:wrap;justify-content:end;gap:4px}
+  .in-flight .weapons .binding{min-width:36px}
+  .in-flight .weapons .binding button{height:36px;min-height:36px;padding:4px 7px}
+  .in-flight .viewport .notice{bottom:15%}
+}

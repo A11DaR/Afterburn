@@ -81,7 +81,8 @@ for(const [mission,ids] of [['intercept',['mig25','f15c']],['dogfight',['f18','f
     flight.setRear(true);assert.equal(flight.modelId,id);
     const frame=chaseView(flight,v,flat),axes=contactAxes({...flight,heading:flight.yaw},frame.modelCamera);
     assert.ok(axes.flat().every(Number.isFinite));
-    assert.ok(frame.jet.x>v.cx&&frame.jet.x<v.cx+v.w*.06);
+    close(frame.jet.x,v.cx);
+    close(frame.jet.y,v.h*.706);
   }
 }
 assert.equal(styles.size,5);

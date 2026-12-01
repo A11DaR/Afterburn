@@ -1,7 +1,7 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=airframes-3';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=camera-4';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=hud-5';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=airframes-3';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
 import {MISSIONS} from './missions.js?v=airframes-3';
@@ -255,15 +255,16 @@ export class Flight {
   sightTarget(v,forGun=false){
     if(this.rear)return null;
     let best=Infinity,result=null,tracked=null,priority=null;
+    const range=!forGun&&this.raid?this.airframe.engagementRange:700;
     for(const b of this.bots){
-      if((!forGun&&!availableTarget(this,b))||(forGun&&b.role==='bomber'&&!this.raid?.qualified)||b.occluded || (!forGun&&b.claimed) || b.range>700)continue;
+      if((!forGun&&!availableTarget(this,b))||(forGun&&b.role==='bomber'&&!this.raid?.qualified)||b.occluded || (!forGun&&b.claimed) || b.range>range)continue;
       const p=project(b,this,v),dx=(p.x-v.cx)/v.r,dy=(p.y-v.cy)/v.r;
       const distance=Math.hypot(dx,dy),following=!forGun&&b.id===this.lockId;
       const radius=forGun?1:(following?(this.profile==='arcade'?3.27:FOLLOW_RADIUS):this.searchRadius);
-      if(!p.visible || p.range>700 || distance>radius)continue;
+      if(!p.visible || p.range>range || distance>radius)continue;
       const sight={bot:b,dx,dy,distance};
       if(following)tracked=sight;
-      if(!forGun&&b.role==='bomber'&&distance<1.10)priority=sight;
+      if(!forGun&&b.role==='bomber'&&distance<1.38)priority=sight;
       if(distance<best){best=distance;result=sight;}
     }
     return priority??tracked??result;
@@ -301,7 +302,10 @@ export class Flight {
     if(!this.rockets){this.emit('denied');this.emit('info','Ракеты закончились · E — пулемёт');return false;}
     const b=this.inSight(v);
     if(!b || this.lockId!==b.id || this.lock<this.lockSeconds || this.terrainBetween(this,b)){
-      this.emit('denied');this.emit('info','Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с');return false;
+      this.emit('denied');
+      const beyond=this.raid&&this.raid.bomber.range>this.airframe.engagementRange;
+      this.emit('info',beyond?'Цель вне зоны пуска · смотри отметку АВАКС':'Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с');
+      return false;
     }
     this.rockets--;this.launches++;b.claimed=true;
     const side=this.rockets%2?1:-1, cs=Math.cos(this.yaw),sn=Math.sin(this.yaw);

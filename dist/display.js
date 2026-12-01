@@ -1,14 +1,15 @@
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=camera-4';
-import {localContact,sortieAltitude} from './intercept.js?v=camera-4';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=hud-5';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=camera-4';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=camera-4';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=camera-4';
-import {Scenery} from './scenery.js?v=camera-4';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=hud-5';
+import {Scenery} from './scenery.js?v=hud-5';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js';
 import {drawWingBreak} from './flight-art.js';
 import {WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {chaseView,chaseSight} from './chase-camera.js?v=camera-4';
+import {chaseView,chaseSight} from './chase-camera.js?v=hud-5';
 import {drawSupportF35} from './support-f35.js';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
@@ -181,9 +182,11 @@ export class Display {
         drawCockpitAft(c,v,game.modelId);
       }else{
         this.glass(v,layout);this.hud(game,cam,v,menu);
-        const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
-        const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
-        drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock);
+        if(game.mode!=='live'){
+          const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
+          const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
+          drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock);
+        }
       }
     }
     if(game.pointerAim && !game.rear && game.mode==='live'){
@@ -287,9 +290,11 @@ export class Display {
   }
   drawBandit(b,cam,game,v,demo){
     const c=this.c,p=project(b,cam,v);
-    if(game.raid&&p.range>820)return;
+    const distant=game.raid&&p.range>820;
+    if(distant&&!localContact(game,b))return;
     if(b.occluded || !p.visible || p.x< -135 || p.x>v.w+135 || p.y< -100 || p.y>v.h+65)return;
     if(this.external && game.terrainBetween(cam,b))return;
+    if(distant){this.contactMark(game,b,p,8,v);return;}
     const sightline=this.external?cam.yaw+p.delta:b.bearing;
     const elevation=this.external?Math.asin(clamp((b.alt-cam.alt)/Math.max(.001,p.range),-1,1)):b.elev;
     const size=clamp(v.f*(b.role==='bomber'?57:demo?35:28)/Math.max(9,this.external?p.range:b.range)*(b.scale??1),8,demo?177:245);
@@ -335,9 +340,13 @@ export class Display {
       const h=size*.43;brackets(c,p.x,p.y,h,'rgba(253,205,144,.78)',Math.max(4,h*.19));
       label(c,'B–02',p.x+h,p.y-h-7,'#ffe0a9',8,'right');return;
     }
-    if(!localContact(game,b))return;
+    if(localContact(game,b))this.contactMark(game,b,p,size,v);
+  }
+  contactMark(game,b,p,size,v){
+    const c=this.c;
     const active=!game.rear && game.lockId===b.id && game.lock>0;
-    const col=b.claimed?'#ded5bc':active?(game.lock>=game.lockSeconds?'#c5f3a2':'#ffd082'):'#ffbf90';
+    const reachable=!game.raid||availableTarget(game,b);
+    const col=b.claimed?'#ded5bc':active?(game.lock>=game.lockSeconds?'#c5f3a2':'#ffd082'):reachable?'#ffbf90':'#98d7d3';
     const half=clamp(size*.36,7,45);
     brackets(c,p.x,p.y,half,col,active?5:3);
     if(b.hp<100){
@@ -347,8 +356,12 @@ export class Display {
     }
     if(b.runner){
       poly(c,[[p.x,p.y-half-4],[p.x-3,p.y-half-8],[p.x+3,p.y-half-8]],'#ffd088');
-      label(c,b.role==='bomber'?'БОМБАРДИРОВЩИК':'ВЕДУЩИЙ',p.x,p.y-half-14,'#ffe1a5',8);
-    }else if(v.w>415 || active || b.training)label(c,b.role==='escort'?'Су-30СМ':b.training?'МИШЕНЬ':b.pilot?.name.toUpperCase()??'B-'+String(b.id).padStart(2,'0'),p.x+half,p.y-half-5,col,7,'right');
+      const title=b.role==='bomber'?'БОМБАРДИРОВЩИК':'ВЕДУЩИЙ';
+      label(c,title,p.x,p.y-half-14,col,8);
+      if(game.raid&&p.range>250)label(c,(b.range*METRES_PER_MAP_UNIT/1000).toFixed(1)+' КМ',p.x,p.y+half+8,col,7);
+    }else if((!game.raid||p.range<1000||active)&&(v.w>415||active||b.training)){
+      label(c,b.role==='escort'?'Су-30СМ':b.training?'МИШЕНЬ':b.pilot?.name.toUpperCase()??'B-'+String(b.id).padStart(2,'0'),p.x+half,p.y-half-5,col,7,'right');
+    }
   }
   drawProjectiles(game,cam,v){
     const c=this.c;

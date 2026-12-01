@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Flight,viewFor,relativeTo,LOCK_SECONDS} from '../dist/flight.js';
-import {FIELD,BORDER_SECONDS,levelAirfield,sortieAltitude,sortieClimbRate,localContact} from '../dist/intercept.js';
+import {FIELD,BORDER_SECONDS,levelAirfield,sortieAltitude,sortieClimbRate,localContact,availableTarget} from '../dist/intercept.js';
 
 import {KNOT,densityRatio} from '../dist/interceptor-physics.js';
 
@@ -25,24 +25,28 @@ function liftOff(p){
 }
 assert.ok(densityRatio(25000)<densityRatio(10000)&&densityRatio(10000)<densityRatio(0));
 function engage(p,profile){
-  const b=p.raid.bomber;let passedFlares=0;
+  const b=p.raid.bomber;let passedFlares=0,contactAt=null,windowAt=null,firstLaunch=null;
   for(let i=0;i<175*60&&p.mode==='live';i++){
     const keys=new Set();
     if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
     const aim=relativeTo(b,p);
-    if(b.z<=p.z||aim.range<660){
+    if(contactAt===null&&localContact(p,b))contactAt=p.time;
+    if(windowAt===null&&availableTarget(p,b))windowAt=p.time;
+    if(b.z<=p.z||aim.range<p.airframe.radar){
       if(profile==='arcade'){p.pointerAim={yaw:aim.bearing,pitch:aim.elev,edge:0};}
       else{
         const relativeYaw=Math.atan2(Math.sin(aim.bearing-p.yaw),Math.cos(aim.bearing-p.yaw));
         if(Math.abs(relativeYaw)>.025)keys.add(relativeYaw>0?'KeyD':'KeyA');
         if(Math.abs(aim.elev-p.pitch)>.02)keys.add(aim.elev>p.pitch?'KeyW':'KeyS');
       }
-      if(p.lockId===b.id&&p.lock===LOCK_SECONDS){p.missile(view);}
+      if(p.lockId===b.id&&p.lock===LOCK_SECONDS&&p.missile(view))firstLaunch??=aim.range;
       if(p.speed>730&&aim.range<600)keys.add('KeyX');
     }
     p.step(1/60,keys,view);
     passedFlares=Math.max(passedFlares,2-b.decoys);
   }
+  assert.ok(contactAt!==null&&windowAt-contactAt>5,'contacts must appear before the firing window');
+  assert.ok(firstLaunch>1250,'the first launch should be possible before close range');
   return passedFlares;
 }
 const times={};
@@ -74,7 +78,8 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.equal(r.routeIndex,3);
   assert.ok(events.some(([key,msg])=>key==='awacs'&&msg.includes('меняет курс')));
   const passedFlares=engage(p,profile);
-  assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Су-30СМ')));
+  assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Группа на радаре')));
+  assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Цель в зоне пуска')));
   assert.equal(p.mode,'won',id+' '+profile+' '+p.mode+' '+p.deathCause+' '+p.launches+' launches '+passedFlares+' flares');
   assert.ok(passedFlares>=1&&p.launches>=2&&p.missileHits>=1);
   assert.ok(p.time-start>=marks[4]+25&&p.time<BORDER_SECONDS);
@@ -116,6 +121,15 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.equal(p.mode,'won');assert.ok(p.time<220);
   console.log(id,profile,'airborne start completed at',p.time.toFixed(1),'s');
 }
+const measuring=game('mig25','arcade',()=>{});liftOff(measuring);
+let releaseAt=null;
+const track=measuring.raid.bomber;
+while(measuring.mode==='live'&&measuring.z<track.z&&measuring.time<600){
+  measuring.step(step,measuring.raid.qualified?idle:power,view);
+  if(releaseAt===null&&availableTarget(measuring,track))releaseAt=measuring.time;
+  if(measuring.threats.some(t=>!t.free))measuring.deployFlares();
+}
+assert.ok(releaseAt!==null&&measuring.time-releaseAt>=17,'unbraked approach should give at least 17 seconds');
 const parked=game('mig25','arcade',()=>{});fly(parked,BORDER_SECONDS-2);
 assert.equal(parked.mode,'live');fly(parked,4);
 assert.equal(parked.deathCause,'escape');assert.equal(parked.raid.qualified,false);
