@@ -1,10 +1,10 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js';
-import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=intercept-1';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=intercept-1';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=intercept-1';
-import {MISSIONS} from './missions.js?v=intercept-1';
+import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=intercept-2-20261201';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=intercept-2-20261201';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=intercept-2-20261201';
+import {MISSIONS} from './missions.js?v=intercept-2-20261201';
 import {arcadeAxes} from './pilot-assist.js';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=intercept-1';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=intercept-2-20261201';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo} from './geometry.js';
 
@@ -416,6 +416,9 @@ export class Flight {
   }
   step(dt,keys,v){
     if(this.mode!=='live')return;
+    // The intercept sortie uses a consistent world-time scale; HUD and lock use wall-clock time.
+    const realDt=dt;
+    if(this.raid){this.raid.elapsed+=dt;dt*=this.airframe.timeScale;}
     this.time+=dt;this.waveTime+=dt;
     if(this.wingLoss){this.fallWithoutWing(dt);return;}
     this.advanceEngine(dt);
@@ -434,7 +437,7 @@ export class Flight {
     this.gunWait=Math.max(0,this.gunWait-dt);this.flareWait=Math.max(0,this.flareWait-dt);
     this.flareCover=Math.max(0,this.flareCover-dt);this.damageFlash=Math.max(0,this.damageFlash-dt*1.5);
     if(this.reload>0){this.reload=Math.max(0,this.reload-dt);if(!this.reload){this.rounds=240;this.emit('rearmed');}}
-    this.updateLock(dt,v);if(keys.has('KeyE')||this.mouseGun)this.gun(v);
+    this.updateLock(realDt,v);if(keys.has('KeyE')||this.mouseGun)this.gun(v);
     this.moveShots(dt);
     if(this.mode!=='live')return;
     if(this.lesson){advanceLesson(this,dt);return;}
