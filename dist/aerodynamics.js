@@ -1,8 +1,8 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js';
 
-import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=climb-2';
+import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=airframes-3';
 
-// Patrol, school and dogfight use their original arcade force scale.
+// Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
 export const WING_LIMIT=10;
 
@@ -15,7 +15,7 @@ export function nextVisionShade(previous,gLoad,dt){
 function rollControls(p,dt,side,aileron,control){
   let rollPull=0,delta=0;
   if(aileron){p.freeBank=true;p.roll=null;}
-  p.aileronRate=approach(p.aileronRate,aileron*3.15*control,aileron?5.4:11,dt);
+  p.aileronRate=approach(p.aileronRate,aileron*3.15*control*(p.duelFrame?.rollAuthority??1),aileron?5.4:11,dt);
   delta+=p.aileronRate*dt;
   if(p.roll){
     const start=p.roll.t,end=Math.min(1,start+dt*control/1.06);
@@ -42,20 +42,20 @@ function engineThrust(p,dt){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
   p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
   if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
-    const cruiseSpeed=410;
+    const cruiseSpeed=p.duelFrame?.cruise??410;
     const cruise=clamp(410+(cruiseSpeed-p.speed)*2.8,268,680);
     p.throttle=approach(p.throttle,cruise,.86,dt);
   }
   const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed)/125,0,1):0);
-  p.thrust=approach(p.thrust,powered*(p.engineFire ? .48 : 1),p.boost?4.8:3.1,dt);
+  p.thrust=approach(p.thrust,powered*(p.duelFrame?.enginePower??1)*(p.engineFire ? .48 : 1),(p.boost?4.8:3.1)*(p.duelFrame?.spool??1),dt);
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0){
-  const handling=p.airframe?.handling??1;
-  const a=p.airframe,gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const a=p.airframe,duel=p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const handling=(a??duel)?.handling??1, liftSlope=(a??duel)?.liftSlope??LIFT_SLOPE,stall=(a??duel)?.stall??18;
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
-  const q=density*(p.speed/(a?.liftSpeed??400))**2;
+  const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
   const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
   const control=clamp((controlSpeed-42)/225,.11,1)*(1-.42*p.separation)*handling;
   const {bank,rollPull}=rollControls(p,dt,side,aileron,control);
@@ -63,27 +63,28 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const cb=p.roll?Math.cos(p.roll.entryBank):Math.cos(bank);
   const trimG=Math.cos(p.pathPitch)*(p.freeBank?cb:Math.sign(cb)/Math.max(.24,Math.abs(cb)));
   const trimLimit=Math.abs(elevator)<.15&&p.speed<275?8:17;
-  const trim=clamp(trimG/(LIFT_SLOPE*Math.max(.05,q)),-trimLimit,trimLimit);
+  const trim=clamp(trimG/(liftSlope*Math.max(.05,q)),-trimLimit,trimLimit);
   // Elevator effectiveness rises with airspeed, while gearing softens a full-stick input.
   const gearing=q>1&&p.profile==='classic' ? .62 : .34;
   const input=elevator*handling*(elevator>=0?18.4:15.4)/Math.pow(Math.max(.22,q),gearing);
   let targetAlpha=clamp(trim+input+rollPull,-34,38);
   if(p.profile==='arcade'){
     if(p.pointerAim)targetAlpha=clamp(targetAlpha,-19,20);
-    const requested=targetAlpha*q*LIFT_SLOPE;
-    if(requested>7.5){
-      targetAlpha=(7.5+1.6*(1-Math.exp(-(requested-7.5)/1.6)))/(q*LIFT_SLOPE);
+    const requested=targetAlpha*q*liftSlope;
+    const magnitude=Math.abs(requested);
+    if(requested>7.5||(duel&&requested< -7.5)){
+      targetAlpha=Math.sign(requested)*(7.5+1.6*(1-Math.exp(-(magnitude-7.5)/1.6)))/(q*liftSlope);
     }
   }
   p.aoa=approach(p.aoa,targetAlpha,(elevator?3.7:5.4)*handling,dt);
   const angle=Math.abs(p.aoa);
-  const split=clamp((angle-18)/10,0,1);
+  const split=clamp((angle-stall)/10,0,1);
   p.separation=approach(p.separation,split*split*(3-2*split),split>p.separation?2.6:3.7,dt);
-  p.stalled=angle>(p.stalled?17.2:22.4)||p.separation>(p.stalled ? .28 : .65);
-  p.highAoa=angle>(p.highAoa?15.8:18.2);
-  const attached=Math.min(angle,18)+Math.min(4,Math.max(0,angle-18))*.18;
+  p.stalled=angle>(stall+(p.stalled?-.8:4.4))||p.separation>(p.stalled ? .28 : .65);
+  p.highAoa=angle>(stall+(p.highAoa?-2.2:.2));
+  const attached=Math.min(angle,stall)+Math.min(4,Math.max(0,angle-stall))*.18;
   const lift=Math.sign(p.aoa)*(attached*(1-p.separation)+2.1*p.separation);
-  p.gLoad=q*LIFT_SLOPE*lift;
+  p.gLoad=q*liftSlope*lift;
   p.visionShade=nextVisionShade(p.visionShade,p.gLoad,dt);
   const load=Math.abs(p.gLoad);
   p.peakG=Math.max(p.peakG,load);p.highG=load>(p.highG?7.7:8.5);
@@ -102,7 +103,9 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
     acceleration=interceptorForces(p,dt,q,density);
   }else{
     const speedDrag=.0045*Math.max(0,p.speed-720)**2;
-    const drag=speedDrag+q*(16+.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip))+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
+    const turnDrag=duel?duel.energyDrag*p.gLoad**2/Math.max(.18,q):0;
+    const profileDrag=q*(16+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
+    const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
     acceleration=engineThrust(p,dt)-drag;
   }
   const axial=Math.max(0,p.speed+acceleration*dt);

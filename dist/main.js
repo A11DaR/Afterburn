@@ -1,15 +1,16 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=climb-2';
-import {drawAircraftCard} from './intercept-art.js?v=climb-2';
-import {Flight,LOCK_SECONDS} from './flight.js?v=climb-2';
-import {loadArt} from './scenery.js?v=climb-2';
-import {Display} from './display.js?v=climb-2';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact} from './intercept.js?v=airframes-3';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
+import {drawAircraftCard} from './intercept-art.js?v=airframes-3';
+import {Flight,LOCK_SECONDS} from './flight.js?v=airframes-3';
+import {loadArt} from './scenery.js?v=airframes-3';
+import {Display} from './display.js?v=airframes-3';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=climb-2';
-import {LESSONS} from './flight-school.js?v=intercept-1';
+import {WING_LIMIT} from './aerodynamics.js?v=airframes-3';
+import {LESSONS} from './flight-school.js?v=airframes-3';
 import {bindPointControls} from './pilot-input.js';
 
 const el=id=>document.getElementById(id);
@@ -22,8 +23,12 @@ function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
 function setText(node,s){if(node.textContent!==String(s))node.textContent=String(s);}
 let display,loadError=false,noticeLife=0,lastFrame=performance.now(),readoutTimer=0;
 const game=new Flight(onEvent);
-try{game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));}catch{}
-const selectedPlane=()=>game.airframe??(game.mode==='ready'&&game.missionId==='intercept'?INTERCEPTORS[game.interceptAircraft]:null);
+try{
+  game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
+  game.selectDuelAircraft(localStorage.getItem('afterburn-duel-aircraft'));
+}catch{}
+const selectedPlane=()=>game.equipment??(game.mode!=='ready'?null:game.missionId==='intercept'
+  ?INTERCEPTORS[game.interceptAircraft]:game.missionId==='dogfight'?DUEL_AIRFRAMES[game.duelAircraft]:null);
 // Optional fictional arcade easter egg; no real payments or external services.
 const SUPPORT_PRICE=100,SUPPORT_COOLDOWN=120,SUPPORT_ATTACK=5.4,SUPPORT_DURATION=7;
 let supportCash=100,supportReady=0,supportRun=null;
@@ -154,13 +159,18 @@ for(const tile of sortieOptions.querySelectorAll('canvas'))paintModeTile(tile,ti
 for(const input of sortieInputs)input.addEventListener('change',()=>{
   if(input.checked&&game.selectMission(input.value)){radio.activate();radio.event('menuSelect');screen();}
 });
-const aircraftOptions=el('aircraft-options');
-for(const canvas of aircraftOptions.querySelectorAll('canvas'))drawAircraftCard(canvas.getContext('2d'),canvas.dataset.plane);
-for(const input of aircraftOptions.querySelectorAll('input'))input.addEventListener('change',()=>{
-  if(!input.checked||!game.selectInterceptor(input.value))return;
-  try{localStorage.setItem('afterburn-interceptor',input.value);}catch{}
-  radio.activate();radio.event('menuSelect');screen();
-});
+const aircraftChoices=[
+  {mode:'intercept',box:el('aircraft-options'),storage:'afterburn-interceptor',field:'interceptAircraft',select:id=>game.selectInterceptor(id)},
+  {mode:'dogfight',box:el('duel-aircraft-options'),storage:'afterburn-duel-aircraft',field:'duelAircraft',select:id=>game.selectDuelAircraft(id)}
+];
+for(const {box,storage,select} of aircraftChoices){
+  for(const canvas of box.querySelectorAll('canvas'))drawAircraftCard(canvas.getContext('2d'),canvas.dataset.plane);
+  for(const input of box.querySelectorAll('input'))input.addEventListener('change',()=>{
+    if(!input.checked||!select(input.value))return;
+    try{localStorage.setItem(storage,input.value);}catch{}
+    radio.activate();radio.event('menuSelect');screen();
+  });
+}
 const homeOptions=el('home-options'),shareButton=el('share-game');
 homeOptions.addEventListener('click',()=>{
   const open=ui.shell.classList.toggle('setup-open');
@@ -260,8 +270,9 @@ function refreshReadouts(){
   if(raid&&live){
     setText(el('awacs-time'),'КАНАЛ 04 · '+clock(raid.sentAt));
     setText(el('awacs-message'),raid.message);
-    const km=(sortieAltitude(game)/1000).toFixed(1).replace('.',',');
-    setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.airframe.store.toUpperCase()+' × '+game.rockets:(raid.director?'АВТОНАБОР':'РУЧНОЙ НАБОР')+' · '+km+' / 25 КМ');
+    const height=sortieAltitude(game),km=(height/1000).toFixed(1).replace('.',',');
+    const climbLabel=!raid.director?'РУЧНОЙ НАБОР':!game.enginePowered?'ПЛАНИРОВАНИЕ':height<6500?'ФОРСАЖ · НАБОР':height<13500?'РАЗГОН В НАБОРЕ':'ВЫСОТНЫЙ НАБОР';
+    setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.airframe.store.toUpperCase()+' × '+game.rockets:climbLabel+' · '+km+' / 25 КМ');
   }
   setText(ui.wave,pad((raid?.stage??lesson?.stage??game.wave)+1));setText(ui.kills,pad(game.kills));
   setText(el('stages'),pad(raid?3:game.mission.stages.length));setText(el('goal'),pad(game.goal));
@@ -291,7 +302,7 @@ function refreshReadouts(){
   ui.healthbar.style.setProperty('--hp',game.hull+'%');
   ui.hull.style.color=game.hull<35?'#ffac87':'';
   const tracking=game.lockId!==null;
-  const lockMessage=!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=LOCK_SECONDS?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':'Поиск цели.';
+  const lockMessage=!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.equipment.store:'Поиск цели.';
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
   setText(ui.speed,Math.round(game.speed));
   ui.powerbar.style.setProperty('--power',(Math.max(0,Math.min(1,(game.speed-116)/704))*100).toFixed(1)+'%');
@@ -350,8 +361,10 @@ function screen(){
   setText(ui.restart,game.lesson?'Повторить этап':'Начать заново');
   sortieOptions.hidden=game.mode!=='ready';el('briefing').hidden=live||game.mode==='ready';
   for(const input of sortieInputs)input.checked=input.value===game.missionId;
-  aircraftOptions.hidden=game.mode!=='ready'||game.missionId!=='intercept';
-  for(const input of aircraftOptions.querySelectorAll('input'))input.checked=input.value===game.interceptAircraft;
+  for(const {mode,box,field} of aircraftChoices){
+    box.hidden=game.mode!=='ready'||game.missionId!==mode;
+    for(const input of box.querySelectorAll('input'))input.checked=input.value===game[field];
+  }
   const plane=selectedPlane();setText(el('plane-name'),plane?.name??'F/A-18E');setText(el('plane-call'),plane?.call??'SUPER HORNET');
   cameraState();
   ui.menu.hidden=live;ui.pause.hidden=!live;ui.restart.hidden=game.mode!=='paused';

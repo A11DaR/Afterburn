@@ -52,11 +52,11 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(r.transmission>=4);assert.ok(!localContact(p,b));
   // A normal approach from the runway using the available flight controls.
   let passedFlares=0;
-  for(let i=0;i<120*60&&p.mode==='live';i++){
+  for(let i=0;i<175*60&&p.mode==='live';i++){
     const keys=new Set();
     if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
     const aim=relativeTo(b,p);
-    if(aim.range<650){
+    if(b.z<=p.z||aim.range<660){
       if(profile==='arcade'){p.pointerAim={yaw:aim.bearing,pitch:aim.elev,edge:0};}
       else{
         const relativeYaw=Math.atan2(Math.sin(aim.bearing-p.yaw),Math.cos(aim.bearing-p.yaw));
@@ -64,7 +64,7 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
         if(Math.abs(aim.elev-p.pitch)>.02)keys.add(aim.elev>p.pitch?'KeyW':'KeyS');
       }
       if(p.lockId===b.id&&p.lock===LOCK_SECONDS){p.missile(view);}
-      if(p.speed>505&&aim.range<450)keys.add('KeyX');
+      if(p.speed>730&&aim.range<600)keys.add('KeyX');
     }
     p.step(1/60,keys,view);
     passedFlares=Math.max(passedFlares,2-b.decoys);

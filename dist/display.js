@@ -1,12 +1,13 @@
-import {localContact,sortieAltitude} from './intercept.js?v=climb-2';
-import {drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=climb-2';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=climb-2';
-import {viewFor,project,clamp,angleDiff,cameraFor,LOCK_SECONDS} from './flight.js?v=climb-2';
-import {Scenery} from './scenery.js?v=climb-2';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=airframes-3';
+import {localContact,sortieAltitude} from './intercept.js?v=airframes-3';
+import {drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=airframes-3';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=airframes-3';
+import {viewFor,project,clamp,angleDiff,cameraFor} from './flight.js?v=airframes-3';
+import {Scenery} from './scenery.js?v=airframes-3';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js';
 import {drawWingBreak} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=climb-2';
+import {WING_LIMIT} from './aerodynamics.js?v=airframes-3';
 import {chaseView,chaseSight} from './chase-camera.js';
 import {drawChaseJet} from './chase-jet.js';
 import {drawSupportF35} from './support-f35.js';
@@ -163,10 +164,10 @@ export class Display {
     }
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
-        const drawJet=game.airframe?drawInterceptorJet:drawChaseJet;
+        const drawJet=game.equipment?drawInterceptorJet:drawChaseJet;
         const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
         drawJet(c,{...chase.jet,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
-          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.interceptAircraft);
+          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.airframe?game.interceptAircraft:game.duelAircraft);
       }
       if(chase.sight && game.mode==='live'){
         this.chaseHud(game,chase.sight);
@@ -174,13 +175,17 @@ export class Display {
       }
     }else{
       if(game.wingLoss)drawWingBreak(c,v,game.wingLoss.side,game.wingLoss.age,this.reduce);
-      this.canopy(v);
+      const layout=cockpitFor(game);
+      drawCockpitFrame(c,v,layout);
       if(game.lastHitSide&&game.hull<100)drawCanopyDamage(c,v,game.hull,game.rear?-game.lastHitSide:game.lastHitSide);
       if(game.rear && !menu){
         const ww=Math.max(v.w,Math.min(v.w*1.46,v.h*1.15)),hh=Math.min(v.h*.41,ww*.265);
         c.drawImage(this.art.aft,(v.w-ww)/2,v.h-hh,ww,hh);
       }else{
-        this.glass(cam,v,menu);this.hud(game,cam,v,menu);this.panel(game,cam,v,bots);
+        this.glass(v,layout);this.hud(game,cam,v,menu);
+        const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
+        const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
+        drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock);
       }
     }
     if(game.pointerAim && !game.rear && game.mode==='live'){
@@ -315,8 +320,9 @@ export class Display {
         last=pos;
       }
     }
-    if(b.role){
-      drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.role,Math.asin(viewHeight),{viewAxes:contactAxes(b,cam)});
+    if(b.role||b.model){
+      drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.model??b.role,Math.asin(viewHeight),
+        {viewAxes:contactAxes(b,cam),boost:b.model&&b.speed>65,time:this.clock,reduced:this.reduce});
     }else{
       c.save();c.translate(integer(p.x),integer(p.y));c.rotate(tilt);
       c.drawImage(this.art.jets,frame*112,(row+(b.slot%2)*5)*112,112,112,-size/2,-size/2,size,size);
@@ -333,7 +339,7 @@ export class Display {
     }
     if(!localContact(game,b))return;
     const active=!game.rear && game.lockId===b.id && game.lock>0;
-    const col=b.claimed?'#ded5bc':active?(game.lock>=LOCK_SECONDS?'#c5f3a2':'#ffd082'):'#ffbf90';
+    const col=b.claimed?'#ded5bc':active?(game.lock>=game.lockSeconds?'#c5f3a2':'#ffd082'):'#ffbf90';
     const half=clamp(size*.36,7,45);
     brackets(c,p.x,p.y,half,col,active?5:3);
     if(b.hp<100){
@@ -439,30 +445,9 @@ export class Display {
       }
     }
   }
-  canopy(v){
-    const c=this.c,w=v.w,h=v.h;
-    const inner=[[.039,-.02],[.016,.057],[-.003,.15],[-.020,.39],[-.010,.52],[.016,.62],[.047,.701],[.093,.788],[.157,.875],[.183,1.01]];
-    for(const s of [1,-1]){
-      const at=(xx,yy)=>[s===1?xx*w:(1-xx)*w,yy*h];
-      const edge=inner.map(([x,y])=>at(x,y));
-      const shell=[...edge,at(-.03,1.02),at(-.03,-.02)];
-      poly(c,shell,'#263136');path(c,edge,'#a29c8c',Math.max(2,w*.005));
-      path(c,inner.map(([x,y])=>at(x-.003,y)),'#535c5e',Math.max(2,w*.005));
-      path(c,inner.map(([x,y])=>at(x-.011,y)),'#172328',Math.max(2,w*.008));
-      const brace=[[0,.56],[.016,.656],[.057,.742],[.14,.862],[.146,.90],[.07,.819],[.016,.727],[0,.707]].map(p=>at(...p));
-      poly(c,brace,'#465254');path(c,brace.slice(1,5),'#7f8076',1.5);
-      for(const [x,y] of [[.009,.647],[.034,.698],[.065,.755],[.10,.805]]){
-        const p=at(x,y);rect(c,p[0]-1,p[1],3,2,'#182329');rect(c,p[0],p[1],1,1,'#909088');
-      }
-      for(const sh of [0,.013,.026]){
-        const p1=at(.046+sh,.757+sh*1.18),p2=at(.052+sh,.752+sh*1.18);
-        path(c,[p1,p2],'#b39c68',2);
-      }
-    }
-  }
-  glass(cam,v,demo){
+  glass(v,layout){
     const c=this.c,cx=v.cx,cy=v.cy;
-    const half=clamp(Math.min(v.w*.15,v.h*.34),46,145);
+    const half=clamp(Math.min(v.w*.15*layout.wide,v.h*.34*layout.wide),46,145);
     const top=cy-v.r*2.35,low=v.h*.816;
     const pts=[[cx-half*.73,low],[cx-half,top+v.r*.70],[cx-half*.78,top],[cx+half*.78,top],[cx+half,top+v.r*.70],[cx+half*.73,low]];
     poly(c,pts,'rgba(112,185,152,.041)');path(c,pts,'rgba(196,217,185,.38)',1.25);
@@ -476,13 +461,13 @@ export class Display {
   }
   chaseHud(game,sight){
     const c=this.c,{gun,bore,ring,r}=sight;
-    const tracking=game.lockId!==null,locked=game.lock>=LOCK_SECONDS;
+    const tracking=game.lockId!==null,locked=game.lock>=game.lockSeconds;
     if(game.rockets){
       for(let i=0;i<4;i++){
         const a=Math.PI*(.25+i*.5);
         circle(c,bore.x,bore.y,r*game.searchRadius,'rgba(209,237,206,.64)',1,a-.075,a+.075);
       }
-      drawSeeker(c,ring.x,ring.y,r,game.lock/LOCK_SECONDS,tracking,locked);
+      drawSeeker(c,ring.x,ring.y,r,game.lock/game.lockSeconds,tracking,locked);
     }
     drawGunPipper(c,gun.x,gun.y,r,Boolean(game.inSight(this.v,true)));
   }
@@ -537,7 +522,7 @@ export class Display {
       }
     }c.restore();
     const tracking=!demo && game.lockId!==null && game.lock>0;
-    const locked=tracking && game.lock>=LOCK_SECONDS;
+    const locked=tracking && game.lock>=game.lockSeconds;
     if(!demo && game.mode==='live'&&!game.wingLoss){
       const motion=project({bearing:game.trackYaw,elev:game.pathPitch,range:100},cam,v);
       const mx=motion.x,my=motion.y;
@@ -559,7 +544,7 @@ export class Display {
         c.restore();
       }
     }
-    if(demo || game.rockets)drawSeeker(c,cx+(demo?0:game.seekX*r),cy+(demo?0:game.seekY*r),r,game.lock/LOCK_SECONDS,tracking,locked);
+    if(demo || game.rockets)drawSeeker(c,cx+(demo?0:game.seekX*r),cy+(demo?0:game.seekY*r),r,game.lock/game.lockSeconds,tracking,locked);
     drawGunPipper(c,cx,cy,r,!demo&&Boolean(game.inSight(v,true)));
     if(v.w>390){
       const xgap=clamp(v.w*.202,72,180), y=cy+r*.3;
@@ -579,53 +564,6 @@ export class Display {
       }
     }
     if(!demo && game.mode==='live')this.targetArrow(game,cam,v);
-    c.restore();
-  }
-  panel(game,cam,v,bots){
-    const c=this.c,ww=Math.max(v.w,Math.min(v.h*1.28,v.w*1.8));
-    const hh=Math.min(v.h*.283,Math.max(v.w*.20,v.h*.21));
-    c.save();c.translate(integer((v.w-ww)/2),integer(v.h-hh+1));c.scale(ww/900,hh/156);
-    c.drawImage(this.art.panel,0,0);
-    const priority=this.warningLights && WARNINGS.find(w=>this.warningLights&w.bit);
-    const warningText=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
-    if(warningText){
-      rect(c,376,53,148,20,'#261c22');rect(c,380,55,140,15,'#a62831');
-      path(c,[[381,55],[518,55]],'#ff8878');
-      label(c,'!  '+warningText,450,63,'#fff2d9',warningText.length>17?9:11);
-    }
-    const rx=187,ry=82,cx=rx+59,cy=ry+35;
-    c.save();c.beginPath();c.rect(rx,ry,118,66);c.clip();
-    c.fillStyle='#17322d';c.fillRect(rx,ry,118,66);
-    const dark='#375649',bright='#9ab085',lime='#c2d490';
-    for(const radius of [10,20,30])circle(c,cx,cy,radius,dark);
-    path(c,[[cx,ry+5],[cx,ry+65]],dark);
-    path(c,[[cx-35,cy],[cx+35,cy]],dark);
-    const sweep=this.clock*1.65-Math.PI/2;
-    path(c,[[cx,cy],[cx+Math.cos(sweep)*31,cy+Math.sin(sweep)*31]],'#81a670');
-    for(const b of bots){
-      if(!localContact(game,b))continue;
-      const a=angleDiff(b.bearing,cam.yaw),dist=clamp(b.range*.092,4,29);
-      const dx=Math.sin(a)*dist,dy=-Math.cos(a)*dist;
-      if(b.runner){
-        poly(c,[[cx+dx,cy+dy-4],[cx+dx+4,cy+dy],[cx+dx,cy+dy+4],[cx+dx-4,cy+dy]],'#ffd088');
-      }else rect(c,cx+dx-1,cy+dy-1,3,3,Math.cos(a)<0?'#edaa72':lime);
-    }
-    label(c,game.raid?'LOCAL':'RDR',rx+4,ry+6,bright,7,'left');label(c,game.raid?'RDR':'360',rx+114,ry+6,bright,7,'right');
-    path(c,[[cx-3,cy+2],[cx,cy-3],[cx+3,cy+2]],'#cbd7af');c.restore();
-    // Artificial horizon, recessed in the central instrument.
-    c.save();c.beginPath();c.arc(450,115,28,0,TAU);c.clip();c.fillStyle='#597e86';c.fillRect(416,81,69,68);
-    c.translate(450,115);c.rotate(-cam.bank);const hy=cam.pitch*70-3;
-    rect(c,-37,hy,74,45,'#94775b');path(c,[[-34,hy],[34,hy]],'#d7c497',2);
-    for(let j=-2;j<=2;j++)if(j!==0)path(c,[[-6,hy+j*7],[6,hy+j*7]],'#c9c6ac');
-    c.restore();circle(c,450,115,28,'#838b79');
-    path(c,[[430,113],[441,113],[445,117],[450,113],[455,117],[459,113],[470,113]],'#e2bd78',2);
-    // Stores monitor, including an overhead aircraft silhouette and live stores.
-    const mx=595,my=82;rect(c,mx,my,118,66,'#18352f');
-    label(c,'STORES',mx+4,my+6,bright,7,'left');label(c,'A/A',mx+114,my+6,bright,7,'right');
-    const ax=mx+42,ay=my+32;
-    poly(c,[[ax,ay-16],[ax+2,ay-12],[ax+3,ay-3],[ax+14,ay+4],[ax+14,ay+6],[ax+3,ay+3],[ax+3,ay+10],[ax+7,ay+14],[ax+1,ay+12],[ax,ay+14],[ax-1,ay+12],[ax-7,ay+14],[ax-3,ay+10],[ax-3,ay+3],[ax-14,ay+6],[ax-14,ay+4],[ax-3,ay-3],[ax-2,ay-12]],'#97b284');
-    for(let i=0;i<3;i++){path(c,[[mx+72,my+20+9*i],[mx+107,my+20+9*i]],dark,2);path(c,[[mx+72,my+20+9*i],[mx+72+([game.rockets/(game.airframe?.rockets??6),game.rounds/240,game.flares/6][i])*35,my+20+9*i]],lime,2);}
-    label(c,game.airframe?.name??'F/A-18E',mx+4,my+59,bright,7,'left');
     c.restore();
   }
 }

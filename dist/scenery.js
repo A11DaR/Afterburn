@@ -1,4 +1,4 @@
-import {levelAirfield} from './intercept.js?v=climb-2';
+import {levelAirfield} from './intercept.js?v=airframes-3';
 import {SteepTerrain} from './steep-terrain.js?v=climb-2';
 import {angleDiff,clamp} from './geometry.js';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';

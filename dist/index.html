@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=climb-2">
+<link rel="stylesheet" href="style.css?v=airframes-3">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -48,6 +48,11 @@
         <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
           <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
+        </fieldset>
+        <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend>Самолёт для дуэли</legend>
+          <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small>Уверенный вираж</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>Быстрый крен</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>Дальний обзор</small></span></span></label>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
@@ -128,6 +133,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=climb-2"></script>
+<script type="module" src="main.js?v=airframes-3"></script>
 </body>
 </html>

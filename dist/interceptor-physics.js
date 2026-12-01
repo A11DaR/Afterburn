@@ -27,9 +27,12 @@ export function climbPath(p,altitudeError){
     return clamp((p.speed-glideSpeed)*.0004-.095,-.26,.04);
   }
   const reserve=clamp((p.speed-climbAirspeed(p,h)+160)/180,.14,1);
+  // The climb trades steep initial pitch for airspeed through the middle layer.
+  // Above the middle layer the available excess power falls progressively.
   const fraction=clamp(h/25000,0,1);
-  const rate=clamp(altitudeError*.075,-35,(a.climbLow+(a.climbHigh-a.climbLow)*fraction)*reserve);
-  return Math.asin(clamp(rate/Math.max(1,p.speed*KNOT),-.22,.28));
+  const accelerationBand=1-.19*Math.exp(-(((h-10800)/4300)**2));
+  const rate=clamp(altitudeError*.075,-35,(a.climbLow+(a.climbHigh-a.climbLow)*fraction)*reserve*accelerationBand);
+  return Math.asin(clamp(rate/Math.max(1,p.speed*KNOT),-.22,a.climbAngle));
 }
 export function interceptorForces(p,dt,q,density){
   const a=p.airframe,load=p.gLoad;
@@ -45,7 +48,8 @@ export function interceptorForces(p,dt,q,density){
     const cruise=climbAirspeed(p,sortieAltitude(p));
     p.throttle=approach(p.throttle,clamp(550+(cruise-p.speed)*1.1,360,745),.27,dt);
   }
-  const lapse=.11+.89*density**.65;
+  const floor=a.thrustFloor??.11;
+  const lapse=floor+(1-floor)*density**.65;
   const demand=a.maxThrust*lapse*(.13+.55*clamp((p.throttle-210)/546,0,1)+(p.boost?.32:0));
   p.thrust=approach(p.thrust,demand*(p.engineFire?.48:1),.68,dt);
   return p.thrust*Math.cos((p.aoa-3.4)*Math.PI/180)-drag;

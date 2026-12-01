@@ -1,10 +1,6 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js';
 
-const duelPilots=[
-  {name:'Искра',brief:'Держит длинные прямые',extendAt:92,extendTime:3.0,pace:0,turn:.84,breakTime:1.5},
-  {name:'Стриж',brief:'Разгоняется после виража',extendAt:86,extendTime:3.6,pace:9,turn:.96,breakTime:1.8},
-  {name:'Тень',brief:'Меняет курс и сбрасывает ловушки',extendAt:62,extendTime:1.9,pace:3,turn:1.10,breakTime:2.3}
-];
+import {DUEL_OPPONENTS} from './duel-airframes.js?v=airframes-3';
 
 export function newOpponent(game,slot) {
   const duel=game.missionId==='dogfight';
@@ -25,8 +21,8 @@ export function newOpponent(game,slot) {
   b.runner=!duel&&slot===0;b.duelist=duel;
   if(duel){
     b.slot=game.wave;b.state='pursue';b.timer=2.4;b.speed=48+game.wave*4;
-    b.attackWait=2.5-game.wave*.35;b.decoys=game.wave===2?2:game.wave;
-    if(arcade)b.pilot=duelPilots[game.wave];
+    b.pilot=DUEL_OPPONENTS[game.wave];b.model=b.pilot.id;
+    b.attackWait=b.pilot.attackDelay;b.decoys=b.pilot.decoys;b.enemyRockets=b.pilot.rounds;
   }
   Object.assign(b,relativeTo(b,game));
   return b;
@@ -95,20 +91,38 @@ export function flyOpponent(game,b,dt) {
   }else{
     speed=b.slot===0?38:51;desired=b.goalHeading+Math.sin(game.waveTime*.4+b.phase)*.012;
   }
-  if(b.pilot){speed+=b.pilot.pace;turn*=b.pilot.turn;}
-  else if(b.duelist){speed+=4+game.wave*2;turn*=1.1+game.wave*.07;}
+  const flight=b.pilot??(b.role==='escort'?DUEL_OPPONENTS[1]:null);
+  if(flight){speed+=flight.pace;turn*=flight.turn;}
+  if(b.model==='su27'&&b.state==='extend')speed+=5;
+  if(b.model==='su30'&&b.state==='flank')targetAlt+=21*Math.sin(game.waveTime*.63+b.phase);
+  if(b.model==='su35'&&b.state==='pursue')targetAlt+=12*Math.sin(game.waveTime*.97+b.phase);
   // Look ahead along the jet's own path. Climb before reaching the ridge.
   const sx=Math.sin(b.heading),cz=Math.cos(b.heading);
   const ahead=Math.max(game.heightAt(b.x+sx*32,b.z+cz*32),game.heightAt(b.x+sx*69,b.z+cz*69));
   const ground=game.heightAt(b.x,b.z);
   targetAlt=Math.max(targetAlt,ahead+24,ground+21);
   const delta=angleDiff(desired,b.heading);
-  b.lastTurn=clamp(delta*1.6,-turn,turn);
+  if(flight){
+    const airspeed=clamp((b.speed-flight.stall)/22,.16,1.28);
+    // Bank must build before the course changes. Loading the wing spends airspeed.
+    const demand=clamp(delta*2.15,-1.23,1.23);
+    b.bank+=clamp(demand-b.bank,-flight.bankRate*dt,flight.bankRate*dt);
+    const authority=airspeed*flight.lift;
+    b.lastTurn=clamp(Math.sin(b.bank)*turn*1.35*authority,-Math.abs(delta)/dt,Math.abs(delta)/dt);
+    const climbLimit=clamp(authority*.66,.14,.72);
+    const targetPitch=clamp((targetAlt-b.alt)/72,-.56,climbLimit);
+    b.pitch=approach(b.pitch,targetPitch,1.8*flight.lift,dt);
+    const drag=flight.drag*(Math.tan(b.bank)**2*4.5+17*Math.max(0,Math.sin(b.pitch)));
+    const drive=clamp((speed-b.speed)*1.30,-18,flight.accel);
+    b.speed=clamp(b.speed+dt*(drive-drag+6*Math.max(0,-Math.sin(b.pitch))),15,100);
+  }else{
+    b.lastTurn=clamp(delta*1.6,-turn,turn);
+    b.bank=approach(b.bank,clamp(b.lastTurn*.93,-1.19,1.19),3.1,dt);
+    if(game.profile==='arcade')speed-=clamp((Math.abs(b.bank)-.58)*18,0,11);
+    b.speed=approach(b.speed,speed,1.4,dt);
+    b.pitch=approach(b.pitch,clamp((targetAlt-b.alt)/76,-.54,.73),2.3,dt);
+  }
   b.heading=angleDiff(b.heading+b.lastTurn*dt,0);
-  b.bank=approach(b.bank,clamp(b.lastTurn*.93,-1.19,1.19),3.1,dt);
-  if(game.profile==='arcade')speed-=clamp((Math.abs(b.bank)-.58)*18,0,11);
-  b.speed=approach(b.speed,speed,1.4,dt);
-  b.pitch=approach(b.pitch,clamp((targetAlt-b.alt)/76,-.54,.73),2.3,dt);
   if (ground+12>b.alt)b.pitch=Math.max(b.pitch,.48);
   const step=b.speed*dt, travel=Math.cos(b.pitch)*step;
   b.x+=Math.sin(b.heading)*travel;b.z+=Math.cos(b.heading)*travel;
@@ -119,7 +133,7 @@ export function flyOpponent(game,b,dt) {
   recordTrail(b,dt,.105,21);
 }
 export function attackScore(game,b) {
-  if(b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
+  if(b.enemyRockets===0 || b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
   const towards=angleDiff(b.bearing+Math.PI,0);
   const error=Math.abs(angleDiff(towards,b.heading));
   if(error>.97 || Math.abs(b.pitch+b.elev)>.72)return -Infinity;

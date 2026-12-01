@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Flight,LOCK_SECONDS,angleDiff,project,relativeTo,viewFor} from '../dist/flight.js';
 import {pointFromScreen} from '../dist/pilot-assist.js';
 import {bindPointControls} from '../dist/pilot-input.js';
+import {localContact} from '../dist/intercept.js';
 import {beginLesson} from '../dist/flight-school.js';
 import {chaseView} from '../dist/chase-camera.js';
 
@@ -120,8 +121,29 @@ for(const defense of ['flare','roll']){
   p.start();assert.equal(p.lesson,null);assert.equal(p.missionId,'dogfight');assert.equal(p.kills,0);
 }
 
-function flyMission(id,seed){
-  const p=new Flight(()=>{},()=>seed);p.heightAt=terrain;p.start(id);let fired=false;
+const frames=['f18','f16','f22'].map(id=>{
+  const plane=new Flight();assert.ok(plane.selectDuelAircraft(id));plane.start('dogfight');
+  assert.equal(plane.equipment,plane.duelFrame);
+  assert.equal(plane.rockets,plane.duelFrame.rockets);
+  return plane;
+});
+const [hornet,viper,raptor]=frames;
+const contact={bearing:0,occluded:false,range:340};
+assert.deepEqual(frames.map(p=>localContact(p,contact)),[true,false,true]);
+contact.range=450;
+assert.deepEqual(frames.map(p=>localContact(p,contact)),[false,false,true]);
+contact.occluded=true;
+assert.ok(frames.every(p=>!localContact(p,contact)));
+assert.ok(viper.lockSeconds<hornet.lockSeconds&&hornet.lockSeconds<raptor.lockSeconds);
+assert.ok(viper.equipment.missileTurn>hornet.equipment.missileTurn);
+assert.ok(raptor.equipment.missileSpeed>hornet.equipment.missileSpeed);
+for(const plane of frames){
+  plane.alt=400;plane.bots=[];plane.speed=480;
+  for(let i=0;i<42;i++)plane.movePlayer(1/60,new Set(['ArrowRight']));
+}
+assert.ok(viper.baseBank>raptor.baseBank&&raptor.baseBank>hornet.baseBank);
+function flyMission(id,seed,aircraft='f18'){
+  const p=new Flight(()=>{},()=>seed);p.heightAt=terrain;assert.ok(p.selectDuelAircraft(aircraft));p.start(id);let fired=false;
   const pilots=new Set();
   for(let i=0;i<120*260 && p.mode==='live';i++){
     const keys=new Set();
@@ -136,18 +158,20 @@ function flyMission(id,seed){
       else if(pos.visible&&pos.x>=0&&pos.x<=v.w&&pos.y>=0&&pos.y<=v.h){
         p.pointerAim=point(p,target);p.pointerAim.edge=0;
       }else{if(Math.abs(yaw)>.03)keys.add(yaw<0?'KeyA':'KeyD');if(Math.abs(relative.elev-p.pitch)>.05)keys.add(relative.elev>p.pitch?'KeyW':'KeyS');}
-      if(p.lock===LOCK_SECONDS&&p.rockets&&!target.claimed)fired=p.missile(v)||fired;
+      if(p.lock===p.lockSeconds&&p.rockets&&!target.claimed)fired=p.missile(v)||fired;
       if(p.inSight(v,true)&&(fired||!p.rockets))keys.add('KeyE');
+      if(id==='dogfight'&&Math.abs(yaw)<.35&&relative.range>245&&p.speed<610)keys.add('ShiftLeft');
+      if(id==='dogfight'&&relative.range<135&&p.speed>485)keys.add('KeyX');
     }else p.pointerAim=null;
     if(p.threats.some(t=>!t.free)&&p.flares)p.deployFlares();
     manageEnergy(p,keys);
     p.step(dt,keys,v);
   }
-  assert.equal(p.mode,'won',id+' '+p.kills+'/'+p.goal+' '+p.deathCause+' at '+p.time.toFixed(1));
+  assert.equal(p.mode,'won',id+' '+aircraft+' '+p.kills+'/'+p.goal+' '+p.deathCause+' at '+p.time.toFixed(1));
   assert.ok(fired&&p.kills===p.goal);
-  if(id==='dogfight')assert.deepEqual([...pilots],['Искра','Стриж','Тень']);
-  return id+' '+p.kills+'/'+p.goal+' in '+p.time.toFixed(1)+' s';
+  if(id==='dogfight')assert.deepEqual([...pilots],['Су-27','Су-30СМ','Су-35']);
+  return id+(id==='dogfight'?' '+aircraft:'')+' '+p.kills+'/'+p.goal+' in '+p.time.toFixed(1)+' s';
 }
 console.log('Arcade flight, both camera pointers, training retries, continuous lock, flare and roll graduations passed.');
-console.log(flyMission('patrol',.29),flyMission('dogfight',.29));
+console.log(flyMission('patrol',.29),...['f18','f16','f22'].map(id=>flyMission('dogfight',.29,id)));
 

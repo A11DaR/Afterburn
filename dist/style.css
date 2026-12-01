@@ -275,3 +275,8 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .controls{align-content:center;justify-content:center;row-gap:5px}
 .flight-keys,.weapons{justify-content:center}
 @media(min-width:561px) and (max-width:1550px){.shell:not(.at-home){grid-template-rows:clamp(48px,8vh,78px) minmax(0,1fr) auto}.controls{padding:7px 0;min-height:44px}.controls .control-title{display:none}}
+
+.duel-aircraft-options{grid-template-columns:repeat(3,minmax(0,1fr));max-width:520px}
+.duel-aircraft-options label>span{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px;text-align:center;padding:3px 4px 5px}
+.duel-aircraft-options canvas{width:65px;max-width:98%}.duel-aircraft-options small{font-size:.61rem;white-space:normal}
+@media(max-height:650px){.duel-aircraft-options canvas{width:48px}}
