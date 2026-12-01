@@ -47,7 +47,7 @@ export class Flight {
   clear() {
     this.releasePilot();
     Object.assign(this,{
-      raid:null,airframe:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
+      raid:null,airframe:null,flightCL:null,engineFraction:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
@@ -175,7 +175,10 @@ export class Flight {
     if(side||vertical||aileron)this.pointerAim=null;
     const manualPitch=vertical;
     if(this.profile==='arcade')({side,vertical}=arcadeAxes(this,dt,side,vertical));
-    if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
+    if(this.raid){
+      if(this.profile==='arcade'&&this.pointerAim){side=clamp(angleDiff(this.pointerAim.yaw,this.trackYaw)*4.5-this.yawRate*2,-1,1);vertical=clamp((this.pointerAim.pitch-this.pitch)*6-(this.pitch-this.pathPitch)*.5,-.65,.65);}
+      vertical=directorPitch(this,manualPitch,vertical);
+    }
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
     this.rear=keys.has('KeyC');
     const wasBoosting=this.boost,wasBraking=this.braking;
@@ -188,7 +191,7 @@ export class Flight {
     else advanceAirframe(this,dt,side,vertical,aileron);
     if(!this.flapsExtended&&this.flapAngle>=8){this.flapsExtended=true;this.emit('flapDown');}
     if(this.flapsExtended&&this.flapAngle<=3){this.flapsExtended=false;this.emit('flapUp');}
-    if(Math.abs(this.gLoad)>WING_LIMIT && this.wingStress>=1){
+    if(Math.abs(this.gLoad)>(this.airframe?.wingLimit??WING_LIMIT) && this.wingStress>=1){
       this.wingLoss={side:this.lastSide,age:0,load:this.gLoad};this.roll=null;this.rear=false;
       this.boost=false;this.braking=false;this.threats=[];this.resetLock();this.damageFlash=.52;
       this.emit('wingBreak',this.wingLoss);return;
@@ -240,6 +243,7 @@ export class Flight {
       const radius=forGun?1:(following?(this.profile==='arcade'?3.27:FOLLOW_RADIUS):this.searchRadius);
       if(!p.visible || p.range>700 || distance>radius)continue;
       const sight={bot:b,dx,dy,distance};
+      if(this.raid?.qualified&&b.role==='bomber'&&!forGun)return sight;
       if(following)return sight;
       if(distance<best){best=distance;result=sight;}
     }
