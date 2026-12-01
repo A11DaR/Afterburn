@@ -1,15 +1,15 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=intercept-1';
-import {drawAircraftCard} from './intercept-art.js?v=intercept-1';
-import {Flight,LOCK_SECONDS} from './flight.js?v=intercept-1';
-import {loadArt} from './scenery.js?v=intercept-1';
-import {Display} from './display.js?v=intercept-1';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate} from './intercept.js?v=intercept-2-20261201';
+import {drawAircraftCard} from './intercept-art.js?v=intercept-2-20261201';
+import {Flight,LOCK_SECONDS} from './flight.js?v=intercept-2-20261201';
+import {loadArt} from './scenery.js?v=intercept-2-20261201';
+import {Display} from './display.js?v=intercept-2-20261201';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js';
-import {WING_LIMIT} from './aerodynamics.js?v=intercept-1';
-import {LESSONS} from './flight-school.js?v=intercept-1';
+import {WING_LIMIT} from './aerodynamics.js?v=intercept-2-20261201';
+import {LESSONS} from './flight-school.js?v=intercept-2-20261201';
 import {bindPointControls} from './pilot-input.js';
 
 const el=id=>document.getElementById(id);
@@ -271,7 +271,7 @@ function refreshReadouts(){
   const exit=el('exit-readout');exit.hidden=Boolean(lesson)||game.mode!=='live'||(!pilot&&!game.exit&&(game.missionId!=='patrol'||!game.bots.length));
   if(!exit.hidden){
     const remaining=game.exit?Math.ceil(100*game.exit.remaining/game.exit.leg):0;
-    setText(exit,raid?'ДО ГРАНИЦЫ '+clock(Math.ceil(game.exit.remaining/raid.bomber.speed)):pilot?pilot.name.toUpperCase():game.exit?'ДО РУБЕЖА '+Math.min(100,remaining)+'%':'ЭСКОРТ · '+game.bots.length);
+    setText(exit,raid?'ДО ГРАНИЦЫ '+clock(Math.ceil(game.exit.remaining/(raid.bomber.speed*game.airframe.timeScale))):pilot?pilot.name.toUpperCase():game.exit?'ДО РУБЕЖА '+Math.min(100,remaining)+'%':'ЭСКОРТ · '+game.bots.length);
     exit.classList.toggle('near',Boolean(game.exit)&&remaining<25);
   }
   const guide=el('lesson-guide');guide.hidden=!lesson||game.mode!=='live';
@@ -360,7 +360,7 @@ function screen(){
   if(!live){
     const m=menus[game.mode];setText(ui.kicker,game.mode==='ready'?'ЯНТАРНЫЙ ПРОЛИВ':m.tag);
     ui['mission-title'].innerHTML=game.mode==='ready'?'AFTER<span>BURN</span>':(game.deathCause==='escape'?'ПЕРЕХВАТ<br>СОРВАН':m.title);
-    const stats=game.raid?'Самолёт '+game.airframe.name+' · Время '+clock(game.time)+'.':'Сбито '+game.kills+' из '+game.goal+' · Время '+clock(game.time)+'.';
+    const stats=game.raid?'Самолёт '+game.airframe.name+' · Время '+clock(game.raid.elapsed)+'.':'Сбито '+game.kills+' из '+game.goal+' · Время '+clock(game.time)+'.';
     const wing=game.wingLoss;
     const causes={terrain:'Столкновение со склоном.',water:'Столкновение с водой.',missile:'Попадание ракеты.',fire:'Пожар двигателя вывел самолёт из строя.',runway:'Самолёт выкатился за пределы полосы.',escape:game.raid?'Бомбардировщик пересёк границу.':'Ведущий пересёк рубеж выхода.',
       wing:wing?'При '+wing.load.toFixed(1).replace('.',',')+' g оторвалось '+(wing.side<0?'левое':'правое')+' крыло.':''};
