@@ -1,18 +1,25 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js';
-import {newOpponent,flyOpponent} from './opponents.js?v=intercept-2-20261201';
+import {newOpponent,flyOpponent} from './opponents.js?v=intercept-3-physics';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Гром',radar:410,missileSpeed:1.32,missileTurn:.85,missileLife:5.7,
-    speedScale:1.47,power:1.30,handling:.78,turnDrag:2.6,rollAccel:43,rotate:255,timeScale:.105,ceilingPitch:.20},
+    speedScale:1.47,power:1.30,handling:.78,turnDrag:2.6,rollAccel:43,rotate:255,mass:31500,wing:61.4,maxThrust:210000,cd0:.022,k:.105,maxMach:2.8,maxG:4.5,climbLow:105,climbHigh:40},
   f15c:{name:'F-15C',call:'EAGLE',rockets:6,store:'Стрела',radar:525,missileSpeed:1.10,missileTurn:1.25,missileLife:4.7,
-    speedScale:1.22,power:1.15,handling:1.12,turnDrag:.8,rollAccel:51,rotate:248,timeScale:.085,ceilingPitch:.16}
+    speedScale:1.22,power:1.15,handling:1.12,turnDrag:.8,rollAccel:51,rotate:248,mass:18800,wing:56.5,maxThrust:210000,cd0:.022,k:.075,maxMach:2.5,maxG:9,climbLow:95,climbHigh:25}
 };
 export const FIELD={x:416,z:408,length:182,width:25};
 export const LEVEL_METRES=25000;
 
 // The sortie compresses vertical distances above the airfield into the playable world.
 const METRES=3.048;
-function layerHeight(metres){
+export const MAP_METRES=20, KNOT=.514444, G=9.80665;
+// ISA-inspired density profile with continuous joins; engine performance is game-tuned.
+export function atmosphere(h){
+  if(h<11000){const t=288.15-.0065*h;return {rho:1.225*(t/288.15)**4.25588,sound:Math.sqrt(1.4*287.05*t)};}
+  if(h<20000)return {rho:.36391*Math.exp(-(h-11000)/6341.6),sound:295.07};
+  const t=216.65+.001*(h-20000);return {rho:.08803*(t/216.65)**-35.16,sound:Math.sqrt(1.4*287.05*t)};
+}
+export function layerHeight(metres){
   const k=METRES+45,b=METRES*85-metres;
   return (-b+Math.sqrt(b*b+4*k*metres*85))/(2*k);
 }
@@ -21,8 +28,7 @@ export function sortieAltitude(p){
   return h*(METRES+45*h/(h+85));
 }
 export function sortieClimbRate(p){
-  const h=Math.max(0,p.alt-p.raid.groundEye);
-  return (p.raid.onGround?0:p.airframe.timeScale)*p.speed/9*Math.sin(p.pathPitch)*(METRES+45*(1-(85/(h+85))**2));
+  return p.raid.onGround?0:p.speed*KNOT*Math.sin(p.pathPitch);
 }
 export function levelAirfield(heights){
   const {x,z,length}=FIELD,level=heights[(z+length/2)*1024+x];
@@ -54,9 +60,9 @@ export function beginIntercept(p){
   const r=p.raid={strip,groundEye,level,onGround:true,qualified:false,director:false,ignorePull:false,
     elapsed:0,stage:0,transmission:0,sentAt:0,message:'',nextCall:12,altitudeBand:0,borderCall:0,escortCall:false,defenseCall:false};
   const b=newOpponent(p,0);
-  Object.assign(b,{role:'bomber',runner:true,x:strip.x+55,z:strip.z+1840,alt:level+3,
-    heading:0,pitch:0,bank:0,speed:25,hp:100,attackWait:Infinity,decoys:2,reactAt:null,state:'egress',timer:0});
-  r.bomber=b;const leg=2980;
+  Object.assign(b,{role:'bomber',runner:true,x:strip.x+55,z:strip.z+3000,alt:level+3,
+    heading:0,pitch:0,bank:0,speed:11,hp:100,attackWait:Infinity,decoys:2,reactAt:null,state:'egress',timer:0});
+  r.bomber=b;const leg=8500;
   p.exit={leader:b,x:b.x,z:b.z+leg,leg,remaining:leg};
   p.bots=[b,...[-1,1].map((s,i)=>{
     const wing=newOpponent(p,i+1);
@@ -69,14 +75,17 @@ export function beginIntercept(p){
 export function rollOnRunway(p,dt,keys){
   const r=p.raid,a=p.airframe,thrust=keys.has('ShiftLeft')||keys.has('ShiftRight');
   p.boost=thrust&&p.enginePowered;p.braking=keys.has('KeyX');
-  const accel=(p.boost?a.rollAccel:-7)-(p.braking?67:0);
-  p.speed=clamp(p.speed+accel*dt,0,a.rotate+125);
+  const v=p.speed*KNOT,q=.5*1.225*v*v;
+  const drag=q*a.wing*.045,rolling=.022*Math.max(0,a.mass*G-q*a.wing*.45);
+  const thrustForce=p.boost?a.maxThrust:0;
+  const accel=(thrustForce-drag-rolling)/a.mass-(p.braking?4:0);
+  p.speed=clamp(p.speed+accel/KNOT*dt,0,a.rotate+125);
   p.throttle=p.boost?510:0;p.thrust=p.boost?48:0;p.flapAngle=18;
-  p.rear=keys.has('KeyC');p.z+=p.speed*dt/9;
+  p.rear=keys.has('KeyC');p.z+=p.speed*KNOT*dt/MAP_METRES;
   const pull=keys.has('KeyW')||(p.touchStick?.y??0)>.22||(p.pointerAim?.pitch??0)>.04;
   if(p.speed>=a.rotate&&pull){
     r.onGround=false;r.stage=1;r.director=p.profile==='arcade';r.ignorePull=true;
-    p.pitch=.29;p.pathPitch=.19;p.aoa=9;p.throttle=520;p.thrust=65;p.lowSpeed=false;
+    p.pitch=.16;p.pathPitch=.075;p.aoa=8;p.throttle=520;p.thrust=65;p.lowSpeed=false;
     report(p,r.director?'Отрыв. Держу набор до 25 км. H — отключить помощь.':'Отрыв. Набери 25 км. H включает помощь в наборе.');
   }else if(p.z>r.strip.z+r.strip.length){p.finish(false,'runway');}
 }
@@ -99,10 +108,12 @@ export function directorPitch(p,manualPitch,elevator){
   if((manualPitch&&!(manualPitch>0&&r.ignorePull))||p.pointerAim||Math.abs(p.touchStick?.y??0)>.2){
     r.director=false;return elevator;
   }
-  const thinning=clamp((sortieAltitude(p)-12000)/13000,0,1);
-  const climbPitch=.40+thinning*(p.airframe.ceilingPitch-.40);
-  const pitch=clamp((r.level+5-p.alt)*.006,-.30,climbPitch);
-  return clamp((pitch-p.pathPitch)*2.65+(pitch-p.pitch)*.65,-.65,.84);
+  const h=sortieAltitude(p),a=p.airframe,v=Math.max(80,p.speed*KNOT);
+  const thinning=clamp(h/25000,0,1);
+  const climb=a.climbLow+(a.climbHigh-a.climbLow)*thinning;
+  const desired=clamp((LEVEL_METRES+140-h)*.035,-60,climb);
+  const pitch=Math.asin(clamp(desired/v,-.25,.25));
+  return clamp((pitch-p.pathPitch)*3.2,-.7,.75);
 }
 function moveBomber(p,b,dt){
   b.z+=b.speed*dt;b.x+=Math.sin(p.time*.078)*3.2*dt;
@@ -144,15 +155,52 @@ export function advanceIntercept(p,dt){
   }else if(!r.escortCall&&p.bots.some(j=>j.defending)){
     r.escortCall=true;report(p,'Два Су-30СМ вышли из строя для прикрытия цели.');
   }else if((remaining<.15&&r.borderCall<2)||(remaining<.38&&r.borderCall<1)){
-    r.borderCall=remaining<.15?2:1;radarFix(p);report(p,'До границы '+Math.round(p.exit.remaining/(b.speed*p.airframe.timeScale))+' с. Цель '+sector(p,b)+'.');
+    r.borderCall=remaining<.15?2:1;radarFix(p);report(p,'До границы '+Math.round(p.exit.remaining/b.speed)+' с. Цель '+sector(p,b)+'.');
   }else if(!r.qualified&&Math.floor(h/10000)>r.altitudeBand){
     r.altitudeBand=Math.floor(h/10000);report(p,'Прошёл '+r.altitudeBand*10+' км. Продолжай набор.');
   }else if(r.elapsed>=r.nextCall&&r.elapsed-r.sentAt>3){
-    radarFix(p);const seconds=Math.ceil(p.exit.remaining/(b.speed*p.airframe.timeScale));
+    radarFix(p);const seconds=Math.ceil(p.exit.remaining/b.speed);
     const escorts=p.bots.filter(j=>j.role==='escort').length;
     const call=r.onGround?'Борт на полосе. Shift для разгона.':!r.qualified?'Группа '+sector(p,b)+'. Эшелон цели 25 км.':
       localContact(p,b)?'Цель в зоне бортового радара. Охранение: '+escorts+'.':'Обновляю отметку. Группа '+sector(p,b)+'.';
     report(p,call+' До границы '+seconds+' с.');
   }else return;
   r.nextCall=r.elapsed+15;
+}
+
+// Independent point-mass flight dynamics: SI forces, real seconds, no time dilation.
+export function advanceInterceptor(p,dt,side,elevator,aileron=0){
+  const a=p.airframe,h=sortieAltitude(p),{rho,sound}=atmosphere(h),v=Math.max(40,p.speed*KNOT),mach=v/sound;
+  const q=.5*rho*v*v,qs=q*a.wing,weight=a.mass*G;
+  const bankTarget=side*1.15;
+  if(aileron){p.baseBank+=aileron*(a.name==='МиГ-25'?.7:1.45)*dt;p.freeBank=true;}
+  else if(side||!p.freeBank){p.baseBank=approach(p.baseBank,bankTarget,a.handling*1.5,dt);p.freeBank=false;}
+  if(p.roll){p.baseBank+=p.roll.side*1.5*dt;p.roll.t+=dt/4.2;if(p.roll.t>=1){p.roll=null;p.baseBank=0;}}
+  p.bank=angleDiff(p.baseBank,0);
+  const cb=Math.cos(p.bank),trim=Math.cos(p.pathPitch)/Math.max(.32,Math.abs(cb))*Math.sign(cb);
+  const requested=trim+elevator*(a.maxG-1);
+  const clTarget=clamp(requested*weight/Math.max(1,qs),-1.05,1.35);
+  const oldCl=p.flightCL??clTarget;
+  const cl=p.flightCL=approach(oldCl,clTarget,2.4*a.handling,dt);
+  const lift=qs*cl;p.gLoad=lift/weight;p.peakG=Math.max(p.peakG,Math.abs(p.gLoad));
+  p.aoa=cl/.095;p.highAoa=Math.abs(p.aoa)>12;p.stalled=Math.abs(clTarget)>=1.34&&v<230;
+  p.highG=Math.abs(p.gLoad)>a.maxG;p.wingStress=clamp(p.wingStress+dt*(Math.abs(p.gLoad)>10?.3:-.7),0,1);
+  const machLimit=1.03+(a.maxMach-1.03)*clamp(h/18000,0,1);
+  const cd=a.cd0+a.k*cl*cl+.022*Math.exp(-((mach-1.02)**2)/.085)+.20*Math.max(0,mach-machLimit)**2+(p.braking?.065:0);
+  const drag=qs*cd;
+  const desiredMach=p.raid.director&&!p.raid.qualified?machLimit*.97:Math.min(machLimit*.90,1.65);
+  const speedCommand=desiredMach*sound;
+  const throttleCommand=!p.enginePowered?0:p.braking?.12:p.boost?1:clamp(.45+(speedCommand-v)*.012,.12,.96);
+  p.engineFraction=approach(p.engineFraction??.65,throttleCommand,.8,dt);
+  const lapse=.19+.81*Math.sqrt(rho/1.225);
+  const thrust=a.maxThrust*lapse*p.engineFraction*(p.engineFire?.48:1);
+  p.throttle=p.engineFraction*756;p.thrust=thrust/1000;
+  const axial=(thrust-drag)/a.mass-G*Math.sin(p.pathPitch);
+  const gammaDot=(lift*cb/weight-Math.cos(p.pathPitch))*G/v;
+  const turnDot=lift*Math.sin(p.bank)/(a.mass*v*Math.max(.2,Math.cos(p.pathPitch)));
+  p.speed=Math.max(20,(v+axial*dt)/KNOT);p.pathPitch=clamp(p.pathPitch+gammaDot*dt,-1.25,1.25);
+  p.trackYaw=angleDiff(p.trackYaw+turnDot*dt,0);p.yaw=p.trackYaw;p.yawRate=turnDot;
+  p.pitch=clamp(p.pathPitch+Math.atan(cl*.035),-1.4,1.4);
+  p.lowSpeed=qs*1.35<weight;p.overspeed=mach>machLimit*1.04;
+  p.flapAngle=approach(p.flapAngle,v<130?18:0,1.5,dt);
 }
