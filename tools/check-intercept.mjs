@@ -22,15 +22,17 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(!localContact(p,b)&&b.decoys===2);
   const z=p.z;fly(p,1.5);assert.equal(p.z,z);assert.equal(r.bomber.z,p.exit.z-p.exit.remaining);
   p.pause();const clock=p.time,remaining=p.exit.remaining;fly(p,2);assert.equal(p.time,clock);assert.equal(p.exit.remaining,remaining);p.resume();
-  for(let i=0;i<600&&r.onGround;i++)p.step(1/60,takeoff,view);
+  for(let i=0;i<Math.ceil(600/p.airframe.timeScale)&&r.onGround;i++)p.step(1/60,takeoff,view);
   assert.equal(r.onGround,false);assert.equal(r.stage,1);assert.ok(p.z<FIELD.z+FIELD.length);
   if(!r.director)assert.ok(p.toggleClimb());
-  for(let i=0;i<2600&&!r.qualified&&p.mode==='live';i++)p.step(1/60,power,view);
+  for(let i=0;i<Math.ceil(2600/p.airframe.timeScale)&&!r.qualified&&p.mode==='live';i++)p.step(1/60,power,view);
   assert.equal(r.qualified,true);assert.ok(sortieAltitude(p)>=25000);
+  assert.ok(r.elapsed>180&&r.elapsed<400,'25 km climb should take several real minutes');
+  console.log(id,profile,'25 km at',r.elapsed.toFixed(1),'real seconds');
   assert.ok(r.transmission>=4);assert.ok(!localContact(p,b));
   // A normal approach from the runway using the available flight controls.
   let passedFlares=0;
-  for(let i=0;i<5700&&p.mode==='live';i++){
+  for(let i=0;i<Math.ceil(5700/p.airframe.timeScale)&&p.mode==='live';i++){
     const keys=new Set();
     if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
     const aim=relativeTo(b,p);
@@ -50,12 +52,12 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Су-30СМ')));
   assert.equal(p.mode,'won',id+' '+profile+' '+p.mode+' '+p.deathCause+' '+p.launches+' launches '+passedFlares+' flares');
   assert.ok(passedFlares>=1&&p.launches>=2&&p.missileHits>=1);
-  console.log(id,profile,'intercepted at',p.time.toFixed(1),'s;',passedFlares,'decoys;',r.transmission,'AWACS calls');
+  console.log(id,profile,'intercepted at',r.elapsed.toFixed(1),'s;',passedFlares,'decoys;',r.transmission,'AWACS calls');
   p.startTraining();assert.equal(p.airframe,null);assert.equal(p.raid,null);
   p.start('dogfight');assert.equal(p.airframe,null);assert.equal(p.rockets,2);
 }
-const parked=game('mig25','arcade',()=>{});fly(parked,125);
+const parked=game('mig25','arcade',()=>{});fly(parked,125/parked.airframe.timeScale);
 assert.equal(parked.deathCause,'escape');assert.equal(parked.raid.qualified,false);
-const overrun=game('f15c','arcade',()=>{});fly(overrun,20,power);
+const overrun=game('f15c','arcade',()=>{});fly(overrun,20/overrun.airframe.timeScale,power);
 assert.equal(overrun.deathCause,'runway');
 console.log('Runway overrun, missed border, training and dogfight transitions passed.');
