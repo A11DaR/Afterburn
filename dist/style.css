@@ -284,8 +284,8 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .intercept-start{margin-top:7px}.intercept-start[hidden]{display:none}
 #awacs-fix:not(:empty){display:block;margin-top:3px;color:#a6e2d4}
 
-/* The viewport owns live telemetry. The full instrument and control strips
-   are available in pause; touch controls float without shrinking the view. */
+/* Live readings sit inside the cockpit or in the corner for other views. */
+.viewport{--deck-strip-height:26px}
 .shell.in-flight{position:relative;grid-template-rows:clamp(43px,6.8vh,64px) minmax(0,1fr)}
 .in-flight .console{grid-template-rows:clamp(24px,3.8vh,36px) minmax(0,1fr)}
 .in-flight .annunciators,.in-flight .instruments,.in-flight .controls{display:none}
@@ -297,6 +297,12 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .combat-hud__stores span{display:inline-flex;align-items:center;gap:3px}
 .combat-hud__stores kbd{font:inherit;color:#b6c8b7}
 .combat-hud .hot{color:#ffb08d}
+@media(pointer:fine),(pointer:none){
+  .viewport:not(.external):not(.rear-view) .combat-hud{inset:auto auto 0 50%;transform:translateX(-50%);
+    grid-auto-flow:column;height:var(--deck-strip-height);padding:0 11px;gap:12px;
+    border-width:0 1px;background:#132025;font-size:clamp(.69rem,1vw,.84rem)}
+  .viewport:not(.external):not(.rear-view) .combat-hud__stores{padding:0 0 0 11px;border-top:0;border-left:1px solid #758c8080}
+}
 .combat-alert{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:3;max-width:70%;
   padding:4px 8px;background:#3e2525ec;border:1px solid #d28573;color:#ffe1ca;text-align:center;pointer-events:none;
   font:700 clamp(.62rem,1vw,.89rem)/1.16 var(--mono)}
@@ -307,6 +313,7 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
   .combat-alert{top:23%}
 }
 @media(pointer:coarse){
+  .viewport{--deck-strip-height:0px}
   .in-flight .controls{position:absolute;display:flex;justify-content:space-between;align-items:end;inset:auto 12px max(7px,env(safe-area-inset-bottom));
     min-height:0;padding:0;gap:5px;z-index:4;pointer-events:none}
   .in-flight .controls .control-title,.in-flight .controls .esc,.in-flight .controls .binding>span{display:none}

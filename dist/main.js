@@ -4,7 +4,7 @@ import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
 import {drawAircraftCard} from './intercept-art.js?v=camera-4';
 import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=hud-5';
 import {loadArt} from './scenery.js?v=hud-5';
-import {Display} from './display.js?v=hud-5';
+import {Display} from './display.js?v=panel-6';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';

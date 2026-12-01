@@ -184,9 +184,9 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
   if(type==='systems')text(ctx,game.enginePowered?'OK':'OFF',x+w-7,y+16,game.engineFire?'#ffa28f':color,8,'right');
   ctx.restore();
 }
-export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock){
-  const height=v.h*layout.depth,width=Math.max(v.w,Math.min(v.h*1.12,v.w*1.22));
-  ctx.save();ctx.translate(Math.round((v.w-width)/2),Math.round(v.h-height));ctx.scale(width/900,height/190);
+export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock,height,strip){
+  const width=Math.max(v.w,Math.min(v.h*1.12,v.w*1.22));
+  ctx.save();ctx.translate(Math.round((v.w-width)/2),Math.round(v.h-height-strip));ctx.scale(width/900,height/190);
   polygon(ctx,[...layout.brow,[900,190],[0,190]],layout.body);
   line(ctx,layout.brow,'#121d24',10);line(ctx,layout.brow,layout.rim,2);
   for(const [x,side] of [[61,1],[839,-1]]){
@@ -208,7 +208,14 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
     power:[metric?'ОБ':'RPM',power,game.throttle/756],load:['G',game.gLoad.toFixed(1),Math.abs(game.gLoad)/10],
     aoa:['α',Math.round(game.aoa),game.aoa/28],heading:['HDG',heading,degrees/360],attitude:['','',0]
   };
-  if(layout.dials)for(const [x,y,r,key] of layout.dials)dial(ctx,x,y,r,key,flight,cam,layout);
+  if(layout.dials){
+    const dialWidth=game.mode==='live'?Math.min(1,(height/190)/(width/900)):1;
+    for(const [x,y,r,key] of layout.dials){
+      ctx.save();ctx.translate(x,y);ctx.scale(dialWidth,1);
+      dial(ctx,0,0,r,key,flight,cam,layout);
+      ctx.restore();
+    }
+  }
   for(const rect of layout.screens)screen(ctx,game,cam,layout,rect,flight,bots,detect,clock);
   if(layout.keypad)controls(ctx,layout.keypad,layout.glass,(metric?'КУРС ':'NAV ')+heading);
   if(layout.ded){
@@ -234,4 +241,8 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
     for(let i=0;i<5;i++)box(ctx,lx+6+i*(lw-10)/5,ly+4,(lw-28)/5,6,'#465b58','#293d3b');
   }
   ctx.restore();
+  if(strip){
+    ctx.fillStyle='#182429';ctx.fillRect(0,v.h-strip,v.w,strip);
+    line(ctx,[[0,v.h-strip+.5],[v.w,v.h-strip+.5]],'#687975');
+  }
 }

@@ -1,4 +1,4 @@
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=camera-4';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=panel-6';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=hud-5';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=camera-4';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
@@ -89,6 +89,8 @@ export class Display {
     if(!r.width || !r.height)return;
     const w=clamp(Math.round(r.width*.71),Math.min(320,Math.round(r.width)),916);
     const h=Math.max(160,Math.round(w*r.height/r.width));
+    const strip=parseFloat(getComputedStyle(this.canvas).getPropertyValue('--deck-strip-height'))||0;
+    this.deckStripHeight=Math.round(strip*h/r.height);
     if(this.v?.w===w && this.v.h===h)return;
     this.canvas.width=w;this.canvas.height=h;this.c.imageSmoothingEnabled=false;
     this.v=viewFor(w,h);this.scenery.resize(this.v);
@@ -181,12 +183,13 @@ export class Display {
       if(game.rear && !menu){
         drawCockpitAft(c,v,game.modelId);
       }else{
-        this.glass(v,layout);this.hud(game,cam,v,menu);
-        if(game.mode!=='live'){
-          const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
-          const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
-          drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock);
-        }
+        const live=game.mode==='live',strip=live?this.deckStripHeight:0;
+        const depth=live?Math.min(v.h*.18,v.w*.25):v.h*layout.depth;
+        this.glass(v,layout,live?v.h-depth*.82-strip:v.h*.816);
+        this.hud(game,cam,v,menu);
+        const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
+        const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
+        drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock,depth,strip);
       }
     }
     if(game.pointerAim && !game.rear && game.mode==='live'){
@@ -456,10 +459,10 @@ export class Display {
       }
     }
   }
-  glass(v,layout){
+  glass(v,layout,low){
     const c=this.c,cx=v.cx,cy=v.cy;
     const half=clamp(Math.min(v.w*.15*layout.wide,v.h*.34*layout.wide),46,145);
-    const top=cy-v.r*2.35,low=v.h*.816;
+    const top=cy-v.r*2.35;
     const pts=[[cx-half*.73,low],[cx-half,top+v.r*.70],[cx-half*.78,top],[cx+half*.78,top],[cx+half,top+v.r*.70],[cx+half*.73,low]];
     poly(c,pts,'rgba(112,185,152,.041)');path(c,pts,'rgba(196,217,185,.38)',1.25);
     path(c,[[cx-half*.95,top+v.r*.83],[cx-half*.75,top+3],[cx-half*.42,top+3]],'rgba(240,235,202,.27)');
