@@ -1,4 +1,4 @@
-import {cameraAxes,clamp} from './geometry.js';
+import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 
 // Coordinates in the airport mesh are relative to the near threshold, facing +z.
 function makeAirfield(length,width){

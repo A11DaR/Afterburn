@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=airframes-3">
+<link rel="stylesheet" href="style.css?v=camera-4">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -49,6 +49,10 @@
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
           <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
         </fieldset>
+        <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Старт перехвата">
+          <label><input type="radio" name="intercept-start" value="runway" checked><span>С ВПП</span></label>
+          <label><input type="radio" name="intercept-start" value="air"><span>В воздухе · 21 км</span></label>
+        </fieldset>
         <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend>Самолёт для дуэли</legend>
           <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small>Уверенный вираж</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>Быстрый крен</small></span></span></label>
@@ -64,7 +68,7 @@
           <button type="button" id="restart" class="secondary" hidden>Начать заново</button><button type="button" id="briefing" class="secondary" hidden>Выбор режима</button></div>
       </div>
       <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" hidden>
-        <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small>
+        <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
       </aside>
       <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
@@ -133,6 +137,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=airframes-3"></script>
+<script type="module" src="main.js?v=camera-4"></script>
 </body>
 </html>

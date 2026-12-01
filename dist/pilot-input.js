@@ -1,4 +1,4 @@
-import {clamp} from './geometry.js';
+import {clamp} from './geometry.js?v=camera-4';
 import {pointFromScreen} from './pilot-assist.js';
 
 export function bindPointControls(world,p,getDisplay,stick){

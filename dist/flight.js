@@ -1,14 +1,14 @@
-import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js';
+import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=airframes-3';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=airframes-3';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=camera-4';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=airframes-3';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
 import {MISSIONS} from './missions.js?v=airframes-3';
 import {arcadeAxes} from './pilot-assist.js';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=airframes-3';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
-export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo} from './geometry.js';
+export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
 const PLAYER_MISSILE_SPEED=.8;
@@ -31,10 +31,11 @@ export class Flight {
   constructor(emit=()=>{},random=Math.random) {
     this.emit=emit;this.random=random;
     this.heightAt=()=>0;
-    this.missionId='intercept';this.interceptAircraft='mig25';this.duelAircraft='f18';this.profile='arcade';this.mode='ready';this.clear();
+    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';this.profile='arcade';this.mode='ready';this.clear();
   }
   get mission(){return MISSIONS[this.missionId];}
   get duelFrame(){return this.duelAirframe??null;}
+  get modelId(){return this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.airframe??this.duelFrame;}
   get lockSeconds(){return this.equipment?.lockSeconds??LOCK_SECONDS;}
   get goal(){return this.mission.stages.reduce((sum,n)=>sum+n,0);}
@@ -70,6 +71,10 @@ export class Flight {
   selectInterceptor(id){
     if(this.mode!=='ready'||!Object.hasOwn(INTERCEPTORS,id))return false;
     this.interceptAircraft=id;return true;
+  }
+  selectInterceptStart(id){
+    if(this.mode!=='ready'||(id!=='runway'&&id!=='air'))return false;
+    this.interceptStart=id;return true;
   }
   selectDuelAircraft(id){
     if(this.mode!=='ready'||!Object.hasOwn(DUEL_AIRFRAMES,id))return false;

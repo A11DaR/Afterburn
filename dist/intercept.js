@@ -1,7 +1,7 @@
-import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js';
+import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent} from './opponents.js?v=airframes-3';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbPath} from './interceptor-physics.js?v=airframes-3';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=airframes-3';
 export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=airframes-3';
 
 export const INTERCEPTORS={
@@ -16,6 +16,12 @@ export const FIELD={x:790,z:50,length:504,width:25};
 export const LEVEL_METRES=25000;
 
 export const BORDER_SECONDS=15*60;
+const AIR_START_HEIGHT=21000,AIR_BORDER_SECONDS=5*60;
+const routeChanges=[
+  {height:7500,offset:138,call:'Цель отклонилась вправо. Проверь новую отметку АВАКС.'},
+  {height:14500,offset:-152,call:'Бомбардировщик меняет курс. Су-30СМ расходятся по высоте.'},
+  {height:20500,offset:33,call:'Группа возвращается к маршруту. Готовься к сближению.'}
+];
 export function radioTime(seconds){
   const n=Math.max(0,Math.ceil(seconds)),minutes=Math.floor(n/60),rest=n%60;
   return minutes?minutes+' мин '+String(rest).padStart(2,'0')+' с':rest+' с';
@@ -45,14 +51,22 @@ function radarFix(p){
 export function beginIntercept(p){
   const airframe=INTERCEPTORS[p.interceptAircraft],strip={...FIELD,alt:p.heightAt(FIELD.x,FIELD.z)};
   const groundEye=strip.alt+3,level=groundEye+LEVEL_METRES/METRES_PER_MAP_UNIT;
+  const airborne=p.interceptStart==='air';
   Object.assign(p,{airframe,x:strip.x,z:strip.z+4,alt:groundEye,clearance:3,
     pitch:0,pathPitch:0,aoa:3.4,speed:0,throttle:0,thrust:0,rockets:airframe.rockets,fireWait:7});
-  const r=p.raid={strip,groundEye,level,onGround:true,airborneAt:null,qualified:false,director:false,ignorePull:false,
-    stage:0,transmission:0,sentAt:0,message:'',nextCall:15,altitudeBand:0,borderCall:0,escortCall:false,defenseCall:false};
+  const r=p.raid={strip,groundEye,level,onGround:!airborne,airborneAt:airborne?-5:null,qualified:false,
+    director:airborne&&p.profile==='arcade',ignorePull:false,stage:airborne?1:0,transmission:0,sentAt:0,
+    message:'',nextCall:15,altitudeBand:airborne?4:0,borderCall:0,escortCall:false,
+    routeIndex:airborne?2:0,routeX:strip.x+24};
+  if(airborne){
+    Object.assign(p,{z:strip.z+17000,alt:groundEye+AIR_START_HEIGHT/METRES_PER_MAP_UNIT,
+      pitch:.052,pathPitch:.048,throttle:625,thrust:7,speed:climbAirspeed(p,AIR_START_HEIGHT)+60});
+    p.clearance=p.alt-p.heightAt(p.x,p.z);
+  }
   const b=newOpponent(p,0);
-  Object.assign(b,{role:'bomber',runner:true,x:strip.x+24,z:strip.z+29300,alt:level+3,
+  Object.assign(b,{role:'bomber',runner:true,x:strip.x+24,z:airborne?p.z+12800:strip.z+29300,alt:level+3,lateral:0,
     heading:0,pitch:0,bank:0,speed:25,hp:100,attackWait:Infinity,decoys:2,reactAt:null,state:'egress',timer:0});
-  r.bomber=b;const leg=b.speed*BORDER_SECONDS;
+  r.bomber=b;const leg=b.speed*(airborne?AIR_BORDER_SECONDS:BORDER_SECONDS);
   p.exit={leader:b,x:b.x,z:b.z+leg,leg,remaining:leg};
   p.bots=[b,...[-1,1].map((s,i)=>{
     const wing=newOpponent(p,i+1);
@@ -60,7 +74,10 @@ export function beginIntercept(p){
       heading:0,pitch:0,bank:0,speed:b.speed,decoys:1,defending:false,attackWait:3+i*2,state:'escort'});
   })];
   for(const enemy of p.bots)Object.assign(enemy,relativeTo(enemy,p));
-  radarFix(p);r.message='Полоса свободна. Shift — разгон, затем W для отрыва.';r.transmission=1;
+  radarFix(p);r.message=airborne
+    ?'Ты на 21 км. До границы пять минут. Набери 25 км. H переключает помощь.'
+    :'Полоса свободна. Shift — разгон, затем W для отрыва.';
+  r.transmission=1;
 }
 export function rollOnRunway(p,dt,keys){
   const r=p.raid,a=p.airframe,thrust=keys.has('ShiftLeft')||keys.has('ShiftRight');
@@ -110,9 +127,11 @@ export function directorPitch(p,manualPitch,elevator){
   return clamp((target-p.pathPitch)*4.2,-.60,.70);
 }
 function moveBomber(p,b,dt){
-  b.z+=b.speed*dt;b.x+=Math.cos(p.time*.078)*3.2*dt;
-  b.heading=Math.atan2(Math.cos(p.time*.078)*3.2,b.speed);
-  b.bank=-.10*Math.sin(p.time*.078);b.defenseWait=Math.max(0,b.defenseWait-dt);b.signal=Math.max(0,b.signal-dt);
+  const lateral=clamp((p.raid.routeX-b.x)*.052+Math.cos(p.time*.078)*1.3,-8,8);
+  b.lateral=approach(b.lateral,lateral,1.3,dt);
+  b.z+=b.speed*dt;b.x+=b.lateral*dt;
+  b.heading=Math.atan2(b.lateral,b.speed);
+  b.bank=approach(b.bank,clamp((lateral-b.lateral)*.12,-.3,.3),1.6,dt);b.defenseWait=Math.max(0,b.defenseWait-dt);b.signal=Math.max(0,b.signal-dt);
   if(b.reactAt!==null){
     b.reactAt-=dt;
     if(b.reactAt<=0){
@@ -126,14 +145,16 @@ function moveBomber(p,b,dt){
   Object.assign(b,relativeTo(b,p));recordTrail(b,dt,.12,22);
 }
 function moveEscort(p,b,leader,dt){
-  const station={x:leader.x+b.station*60,z:leader.z+(b.station>0?60:-100),alt:leader.alt+b.station*12};
+  const opened=p.raid.routeIndex>=2;
+  const station={x:leader.x+b.station*(opened?80:60),z:leader.z+(b.station>0?60:-100),
+    alt:leader.alt+b.station*(opened?38:12)};
   if(!b.defending && !p.raid.onGround && leader.range<690 && p.alt>p.raid.level-160){
     b.defending=true;b.state=b.station<0?'pursue':'flank';b.timer=2+b.slot*.35;
     b.attackWait=1.35+b.slot*.7;
   }else if(b.defending && leader.range>940 && !b.claimed){b.defending=false;b.state='escort';}
   if(b.defending){flyOpponent(p,b,dt);return;}
   const dx=station.x-b.x,dz=station.z-b.z,dh=station.alt-b.alt;
-  b.x+=clamp(dx*.75,-36,36)*dt;b.z+=(leader.speed+clamp(dz*.75,-30,42))*dt;b.alt+=clamp(dh*.7,-15,15)*dt;
+  b.x+=(leader.lateral+clamp(dx*.75,-36,36))*dt;b.z+=(leader.speed+clamp(dz*.75,-30,42))*dt;b.alt+=clamp(dh*.7,-15,15)*dt;
   b.heading=approach(b.heading,leader.heading,2,dt);b.bank=approach(b.bank,leader.bank,2,dt);b.pitch=approach(b.pitch,0,3,dt);
   b.speed=leader.speed;b.attackWait=4;b.occluded=false;Object.assign(b,relativeTo(b,p));recordTrail(b,dt,.11,20);
 }
@@ -144,6 +165,11 @@ export function advanceIntercept(p,dt){
   p.exit.remaining=Math.max(0,p.exit.z-b.z);
   if(!p.exit.remaining){p.finish(false,'escape');return;}
   const h=sortieAltitude(p),remaining=p.exit.remaining/p.exit.leg;
+  const change=routeChanges[r.routeIndex];
+  if(change&&h>=change.height&&(p.interceptStart!=='air'||p.time>=12)){
+    r.routeIndex++;r.routeX=r.strip.x+24+change.offset;radarFix(p);report(p,change.call);
+    r.nextCall=p.time+14;return;
+  }
   if(!r.qualified&&h>=LEVEL_METRES){
     r.qualified=true;r.stage=2;radarFix(p);
     report(p,'Эшелон 25 км занят. Бомбардировщик '+sector(p,b)+'.');

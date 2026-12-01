@@ -1,4 +1,4 @@
-import {clamp,cameraAxes} from './geometry.js';
+import {clamp,cameraAxes} from './geometry.js?v=camera-4';
 import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
 const period=1024;

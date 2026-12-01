@@ -1,6 +1,7 @@
 export const TAU = Math.PI * 2;
 export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 export const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+export const headingDegrees=yaw=>((yaw*180/Math.PI)%360+360)%360;
 export const approach = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt));
 
 export function viewFor(w, h) {

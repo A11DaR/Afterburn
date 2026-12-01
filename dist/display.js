@@ -1,15 +1,14 @@
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=airframes-3';
-import {localContact,sortieAltitude} from './intercept.js?v=airframes-3';
-import {drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=airframes-3';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=airframes-3';
-import {viewFor,project,clamp,angleDiff,cameraFor} from './flight.js?v=airframes-3';
-import {Scenery} from './scenery.js?v=airframes-3';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=camera-4';
+import {localContact,sortieAltitude} from './intercept.js?v=camera-4';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=camera-4';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=camera-4';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=camera-4';
+import {Scenery} from './scenery.js?v=camera-4';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js';
 import {drawWingBreak} from './flight-art.js';
 import {WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {chaseView,chaseSight} from './chase-camera.js';
-import {drawChaseJet} from './chase-jet.js';
+import {chaseView,chaseSight} from './chase-camera.js?v=camera-4';
 import {drawSupportF35} from './support-f35.js';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
@@ -164,10 +163,10 @@ export class Display {
     }
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
-        const drawJet=game.equipment?drawInterceptorJet:drawChaseJet;
         const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
-        drawJet(c,{...chase.jet,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
-          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.airframe?game.interceptAircraft:game.duelAircraft);
+        const viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera);
+        drawInterceptorJet(c,{...chase.jet,viewAxes,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
+          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.modelId);
       }
       if(chase.sight && game.mode==='live'){
         this.chaseHud(game,chase.sight);
@@ -176,11 +175,10 @@ export class Display {
     }else{
       if(game.wingLoss)drawWingBreak(c,v,game.wingLoss.side,game.wingLoss.age,this.reduce);
       const layout=cockpitFor(game);
-      drawCockpitFrame(c,v,layout);
+      drawCockpitFrame(c,v,layout,game.rear);
       if(game.lastHitSide&&game.hull<100)drawCanopyDamage(c,v,game.hull,game.rear?-game.lastHitSide:game.lastHitSide);
       if(game.rear && !menu){
-        const ww=Math.max(v.w,Math.min(v.w*1.46,v.h*1.15)),hh=Math.min(v.h*.41,ww*.265);
-        c.drawImage(this.art.aft,(v.w-ww)/2,v.h-hh,ww,hh);
+        drawCockpitAft(c,v,game.modelId);
       }else{
         this.glass(v,layout);this.hud(game,cam,v,menu);
         const priority=this.warningLights&&WARNINGS.find(w=>this.warningLights&w.bit);
@@ -502,7 +500,7 @@ export class Display {
     const c=this.c,cx=v.cx,cy=v.cy,r=v.r,green=demo?'rgba(200,236,179,.60)':'#c6efad';
     c.save();c.shadowColor='rgba(35,65,46,.75)';c.shadowBlur=0;c.shadowOffsetY=1;
     c.lineWidth=1;
-    const deg=((cam.yaw*180/Math.PI+325)%360+360)%360;
+    const deg=headingDegrees(cam.yaw);
     const top=Math.max(14,v.h*.104),step=clamp(v.w*.032,14,26);
     const centerMark=Math.round(deg/5)*5;
     for(let i=-4;i<=4;i++){

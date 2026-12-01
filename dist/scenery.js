@@ -1,6 +1,6 @@
-import {levelAirfield} from './intercept.js?v=airframes-3';
+import {levelAirfield} from './intercept.js?v=camera-4';
 import {SteepTerrain} from './steep-terrain.js?v=climb-2';
-import {angleDiff,clamp} from './geometry.js';
+import {angleDiff,clamp} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
 const MAP=1024, MASK=MAP-1, PANO_SCALE=4096/(Math.PI*2);
@@ -28,8 +28,8 @@ async function loadImage(path) {
   await img.decode();return img;
 }
 export async function loadArt() {
-  const [heightData,horizon,panel,jets,aft,weather,coast,palette]=await Promise.all([
-    loadImage('terrain.png'),loadImage('horizon.png'),loadImage('cockpit.png'),loadImage('bandits.png'),loadImage('aft.png'),loadImage('weather.png'),loadImage('coast.png'),
+  const [heightData,horizon,panel,jets,weather,coast,palette]=await Promise.all([
+    loadImage('terrain.png'),loadImage('horizon.png'),loadImage('cockpit.png'),loadImage('bandits.png'),loadImage('weather.png'),loadImage('coast.png'),
     fetch('art/palette.json').then(r=>{if(!r.ok)throw new Error('palette');return r.json();})
   ]);
   const raw=document.createElement('canvas');raw.width=MAP;raw.height=MAP;
@@ -47,7 +47,7 @@ export async function loadArt() {
     palette.forEach(([r,g,b],id)=>fog[level*96+id]=packed(
       Math.round(r*(1-t)+181*t),Math.round(g*(1-t)+143*t),Math.round(b*(1-t)+151*t)));
   }
-  return {heights,terrain,ripple,fog,horizon,panel,jets,aft,weather,coast};
+  return {heights,terrain,ripple,fog,horizon,panel,jets,weather,coast};
 }
 
 export class Scenery {

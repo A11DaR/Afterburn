@@ -1,4 +1,4 @@
-import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js';
+import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
 import {DUEL_OPPONENTS} from './duel-airframes.js?v=airframes-3';
 

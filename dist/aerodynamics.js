@@ -1,4 +1,4 @@
-import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js';
+import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
 import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=airframes-3';
 

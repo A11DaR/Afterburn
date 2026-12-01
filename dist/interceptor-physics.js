@@ -1,4 +1,4 @@
-import {approach,clamp} from './geometry.js';
+import {approach,clamp} from './geometry.js?v=camera-4';
 
 // True airspeed is stored in knots; the shared movement integrator advances V / 9 map units/s.
 export const KNOT=1852/3600;

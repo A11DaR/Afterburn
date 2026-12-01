@@ -1,9 +1,10 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact} from './intercept.js?v=airframes-3';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact} from './intercept.js?v=camera-4';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
-import {drawAircraftCard} from './intercept-art.js?v=airframes-3';
-import {Flight,LOCK_SECONDS} from './flight.js?v=airframes-3';
-import {loadArt} from './scenery.js?v=airframes-3';
-import {Display} from './display.js?v=airframes-3';
+import {drawAircraftCard} from './intercept-art.js?v=camera-4';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=camera-4';
+import {loadArt} from './scenery.js?v=camera-4';
+import {Display} from './display.js?v=camera-4';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
@@ -25,6 +26,7 @@ let display,loadError=false,noticeLife=0,lastFrame=performance.now(),readoutTime
 const game=new Flight(onEvent);
 try{
   game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
+  game.selectInterceptStart(localStorage.getItem('afterburn-intercept-start'));
   game.selectDuelAircraft(localStorage.getItem('afterburn-duel-aircraft'));
 }catch{}
 const selectedPlane=()=>game.equipment??(game.mode!=='ready'?null:game.missionId==='intercept'
@@ -171,6 +173,12 @@ for(const {box,storage,select} of aircraftChoices){
     radio.activate();radio.event('menuSelect');screen();
   });
 }
+const interceptStarts=el('intercept-start');
+for(const input of interceptStarts.querySelectorAll('input'))input.addEventListener('change',()=>{
+  if(!input.checked||!game.selectInterceptStart(input.value))return;
+  try{localStorage.setItem('afterburn-intercept-start',input.value);}catch{}
+  radio.activate();radio.event('menuSelect');screen();
+});
 const homeOptions=el('home-options'),shareButton=el('share-game');
 homeOptions.addEventListener('click',()=>{
   const open=ui.shell.classList.toggle('setup-open');
@@ -270,6 +278,11 @@ function refreshReadouts(){
   if(raid&&live){
     setText(el('awacs-time'),'КАНАЛ 04 · '+clock(raid.sentAt));
     setText(el('awacs-message'),raid.message);
+    const fix=localContact(game,raid.bomber)?raid.bomber:raid.fix;
+    const dx=fix.x-game.x,dz=fix.z-game.z,distance=Math.hypot(dx,dz);
+    const course=Math.round(headingDegrees(Math.atan2(dx,dz)))%360;
+    setText(el('awacs-fix'),raid.onGround?'':(distance*METRES_PER_MAP_UNIT/1000).toFixed(distance<2000?1:0).replace('.',',')+
+      ' км · курс '+String(course).padStart(3,'0')+'°');
     const height=sortieAltitude(game),km=(height/1000).toFixed(1).replace('.',',');
     const climbLabel=!raid.director?'РУЧНОЙ НАБОР':!game.enginePowered?'ПЛАНИРОВАНИЕ':height<6500?'ФОРСАЖ · НАБОР':height<13500?'РАЗГОН В НАБОРЕ':'ВЫСОТНЫЙ НАБОР';
     setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.airframe.store.toUpperCase()+' × '+game.rockets:climbLabel+' · '+km+' / 25 КМ');
@@ -361,6 +374,8 @@ function screen(){
   setText(ui.restart,game.lesson?'Повторить этап':'Начать заново');
   sortieOptions.hidden=game.mode!=='ready';el('briefing').hidden=live||game.mode==='ready';
   for(const input of sortieInputs)input.checked=input.value===game.missionId;
+  interceptStarts.hidden=game.mode!=='ready'||game.missionId!=='intercept';
+  for(const input of interceptStarts.querySelectorAll('input'))input.checked=input.value===game.interceptStart;
   for(const {mode,box,field} of aircraftChoices){
     box.hidden=game.mode!=='ready'||game.missionId!==mode;
     for(const input of box.querySelectorAll('input'))input.checked=input.value===game[field];
@@ -380,7 +395,7 @@ function screen(){
     const summary=game.mode==='lost'?(causes[game.deathCause]??'')+' '+stats:stats;
     const tip={terrain:'При сближении со склоном подними нос клавишей W.',water:'Подними нос клавишей W.',missile:'Следи за отсчётом. F выпускает ловушки.',fire:'Сначала отключи тягу клавишей O, затем нажми P для тушения.',runway:'Удерживай Shift и подними нос клавишей W, когда АВАКС разрешит отрыв.',escape:game.raid?'Дальний контакт показывает голубая метка АВАКС.':'Сначала ищи золотую метку ведущего.',wing:'При опасной перегрузке отпусти W, чтобы разгрузить крыло.'};
     const stats2='Пик '+game.peakG.toFixed(1).replace('.',',')+' g'+(game.launches?' · Ракет в цель '+game.missileHits+'/'+game.launches:'')+(game.roundsFired?' · Стрельба '+Math.round(100*game.gunHits/game.roundsFired)+'%':'')+'.';
-    setText(ui.brief,game.mode==='ready'?game.mission.briefing:game.mode==='paused'?game.mission.stageName+' '+(game.wave+1)+' из '+game.mission.stages.length+'. '+stats:summary+' '+stats2+(game.mode==='lost'?' '+(tip[game.deathCause]??''):''));
+    setText(ui.brief,game.mode==='ready'?(game.missionId==='intercept'&&game.interceptStart==='air'?'Старт в воздухе на 21 км. Набери 25 км, найди бомбардировщик по отметке АВАКС и перехвати его до границы.':game.mission.briefing):game.mode==='paused'?game.mission.stageName+' '+(game.wave+1)+' из '+game.mission.stages.length+'. '+stats:summary+' '+stats2+(game.mode==='lost'?' '+(tip[game.deathCause]??''):''));
     if(game.raid&&game.mode==='won'){
       ui['mission-title'].innerHTML='ПЕРЕХВАТ<br>ВЫПОЛНЕН';setText(ui.brief,'Бомбардировщик сбит до границы. '+stats+' '+stats2);
     }

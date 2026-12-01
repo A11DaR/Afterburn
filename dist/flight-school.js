@@ -1,4 +1,4 @@
-import {clamp,relativeTo,recordTrail} from './geometry.js';
+import {clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent} from './opponents.js?v=airframes-3';
 
 export const LESSONS=['Пролети через ворота','Захвати учебную цель','Уйди от учебной ракеты'];

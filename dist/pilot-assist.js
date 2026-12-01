@@ -1,4 +1,4 @@
-import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,direction} from './geometry.js';
+import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,direction} from './geometry.js?v=camera-4';
 
 // Invert the current view, including bank and external-camera parallax. A contact
 // supplies depth only. Neither its position nor its motion steers the aircraft.

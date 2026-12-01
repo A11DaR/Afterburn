@@ -1,4 +1,4 @@
-import {cameraAxes,clamp} from './geometry.js';
+import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
 const SIZE=1024,MASK=SIZE-1,CELL=16,CELLS=SIZE/CELL,FAR=1480;

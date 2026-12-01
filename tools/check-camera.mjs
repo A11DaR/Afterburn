@@ -4,6 +4,8 @@ import {cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
 import {contactAxes} from '../dist/intercept-art.js';
 import {chaseView,chaseSight} from '../dist/chase-camera.js';
 
+import {cockpitFor} from '../dist/cockpits.js';
+
 const close=(a,b,tolerance=.00001)=>assert.ok(Math.abs(a-b)<tolerance,`${a} differs from ${b}`);
 const flat=()=>0;
 const plane={x:35,z:60,alt:95,yaw:3.1,trackYaw:3.04,speed:620,yawRate:.37};
@@ -70,4 +72,17 @@ contact.bank=Math.PI/2;axes=contactAxes(contact,observer);
 close(axes[2][0],1);close(axes[0][1],1);close(axes[1][2],1);
 observer.bank=Math.PI/2;axes=contactAxes(contact,observer);
 close(axes[2][1],-1);close(axes[0][0],1);
+const styles=new Set();
+for(const [mission,ids] of [['intercept',['mig25','f15c']],['dogfight',['f18','f16','f22']]]){
+  for(const id of ids){
+    const flight=new Flight();flight.selectInterceptor(id);flight.selectDuelAircraft(id);flight.start(mission);
+    const layout=cockpitFor(flight);assert.equal(flight.modelId,id);
+    styles.add(layout.frame);
+    flight.setRear(true);assert.equal(flight.modelId,id);
+    const frame=chaseView(flight,v,flat),axes=contactAxes({...flight,heading:flight.yaw},frame.modelCamera);
+    assert.ok(axes.flat().every(Number.isFinite));
+    assert.ok(frame.jet.x>v.cx&&frame.jet.x<v.cx+v.w*.06);
+  }
+}
+assert.equal(styles.size,5);
 console.log('Side-on, banked and rolled-camera silhouettes passed.');

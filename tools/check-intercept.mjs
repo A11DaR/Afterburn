@@ -24,6 +24,27 @@ function liftOff(p){
   assert.ok(p.z<FIELD.z+FIELD.length);
 }
 assert.ok(densityRatio(25000)<densityRatio(10000)&&densityRatio(10000)<densityRatio(0));
+function engage(p,profile){
+  const b=p.raid.bomber;let passedFlares=0;
+  for(let i=0;i<175*60&&p.mode==='live';i++){
+    const keys=new Set();
+    if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
+    const aim=relativeTo(b,p);
+    if(b.z<=p.z||aim.range<660){
+      if(profile==='arcade'){p.pointerAim={yaw:aim.bearing,pitch:aim.elev,edge:0};}
+      else{
+        const relativeYaw=Math.atan2(Math.sin(aim.bearing-p.yaw),Math.cos(aim.bearing-p.yaw));
+        if(Math.abs(relativeYaw)>.025)keys.add(relativeYaw>0?'KeyD':'KeyA');
+        if(Math.abs(aim.elev-p.pitch)>.02)keys.add(aim.elev>p.pitch?'KeyW':'KeyS');
+      }
+      if(p.lockId===b.id&&p.lock===LOCK_SECONDS){p.missile(view);}
+      if(p.speed>730&&aim.range<600)keys.add('KeyX');
+    }
+    p.step(1/60,keys,view);
+    passedFlares=Math.max(passedFlares,2-b.decoys);
+  }
+  return passedFlares;
+}
 const times={};
 for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   const events=[];const p=game(id,profile,(key,data)=>events.push([key,data])),r=p.raid,b=r.bomber;
@@ -50,25 +71,9 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.ok(p.exit.remaining/b.speed>240&&b.z>p.z);
   times[id]=marks[4];
   assert.ok(r.transmission>=4);assert.ok(!localContact(p,b));
-  // A normal approach from the runway using the available flight controls.
-  let passedFlares=0;
-  for(let i=0;i<175*60&&p.mode==='live';i++){
-    const keys=new Set();
-    if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
-    const aim=relativeTo(b,p);
-    if(b.z<=p.z||aim.range<660){
-      if(profile==='arcade'){p.pointerAim={yaw:aim.bearing,pitch:aim.elev,edge:0};}
-      else{
-        const relativeYaw=Math.atan2(Math.sin(aim.bearing-p.yaw),Math.cos(aim.bearing-p.yaw));
-        if(Math.abs(relativeYaw)>.025)keys.add(relativeYaw>0?'KeyD':'KeyA');
-        if(Math.abs(aim.elev-p.pitch)>.02)keys.add(aim.elev>p.pitch?'KeyW':'KeyS');
-      }
-      if(p.lockId===b.id&&p.lock===LOCK_SECONDS){p.missile(view);}
-      if(p.speed>730&&aim.range<600)keys.add('KeyX');
-    }
-    p.step(1/60,keys,view);
-    passedFlares=Math.max(passedFlares,2-b.decoys);
-  }
+  assert.equal(r.routeIndex,3);
+  assert.ok(events.some(([key,msg])=>key==='awacs'&&msg.includes('меняет курс')));
+  const passedFlares=engage(p,profile);
   assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Су-30СМ')));
   assert.equal(p.mode,'won',id+' '+profile+' '+p.mode+' '+p.deathCause+' '+p.launches+' launches '+passedFlares+' flares');
   assert.ok(passedFlares>=1&&p.launches>=2&&p.missileHits>=1);
@@ -96,6 +101,20 @@ for(const id of ['mig25','f15c']){
     descended||=sortieClimbRate(pull)<-5;
   }
   assert.ok(initial-minimum>75&&descended&&!pull.raid.qualified,'full-stick climb must run out of energy or turn back down');
+}
+for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
+  const p=new Flight(()=>{},()=>.32);p.heightAt=at;p.setProfile(profile);p.selectInterceptor(id);
+  assert.ok(p.selectInterceptStart('air'));p.start('intercept');
+  const r=p.raid;
+  assert.ok(!r.onGround&&r.airborneAt<0);
+  assert.ok(Math.abs(sortieAltitude(p)-21000)<1e-6);
+  assert.equal(p.exit.remaining/r.bomber.speed,300);
+  if(!r.director)assert.ok(p.toggleClimb());
+  while(!r.qualified&&p.mode==='live'&&p.time<150)p.step(step,power,view);
+  assert.ok(r.qualified&&r.routeIndex===3);
+  assert.ok(engage(p,profile)>=1);
+  assert.equal(p.mode,'won');assert.ok(p.time<220);
+  console.log(id,profile,'airborne start completed at',p.time.toFixed(1),'s');
 }
 const parked=game('mig25','arcade',()=>{});fly(parked,BORDER_SECONDS-2);
 assert.equal(parked.mode,'live');fly(parked,4);

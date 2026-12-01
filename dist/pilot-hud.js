@@ -1,4 +1,4 @@
-import {clamp,project} from './geometry.js';
+import {clamp,project} from './geometry.js?v=camera-4';
 
 const TAU=2*Math.PI;
 const outline='#263439';
