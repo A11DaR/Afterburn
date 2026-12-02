@@ -46,17 +46,17 @@
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><span><b>Патруль</b><small>Три волны</small></span></span></label>
         </fieldset>
         <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
-          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 «Грома»</small></span></span></label>
-          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 «Стрел»</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 Р-40</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 AIM-120C</small></span></span></label>
         </fieldset>
         <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Старт перехвата">
           <label><input type="radio" name="intercept-start" value="runway" checked><span>С ВПП</span></label>
           <label><input type="radio" name="intercept-start" value="air"><span>В воздухе · 21 км</span></label>
         </fieldset>
         <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend>Самолёт для дуэли</legend>
-          <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small>Уверенный вираж</small></span></span></label>
-          <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>Быстрый крен</small></span></span></label>
-          <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>Дальний обзор</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small>AIM-9X · Уверенный вираж</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>AIM-9M · Быстрый крен</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>AIM-120C · Дальний обзор</small></span></span></label>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
@@ -146,6 +146,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=airframes-7"></script>
+<script type="module" src="main.js?v=launch-8"></script>
 </body>
 </html>

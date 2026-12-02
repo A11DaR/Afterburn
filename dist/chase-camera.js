@@ -41,11 +41,12 @@ function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
   return bank;
 }
 
-export function chaseView(plane,v,heightAt,reduced=false){
+export function chaseView(plane,v,heightAt,reduced=false,bayView=0){
   const rear=Boolean(plane.rear),dir=rear?-1:1;
   const horizontal=Math.cos(plane.pitch);
   const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.12,-.072,.072)*horizontal;
-  const heading=angleDiff(plane.yaw-turnLag+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
+  const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1);
+  const heading=angleDiff(plane.yaw-turnLag-peek*.17+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
   // The horizon is an unreliable roll reference straight up or down. Hand the
   // camera over to the wings before crossing either pole, including in rear view.
   let blend=clamp((.83-horizontal)/.41,0,1);blend=blend*blend*(3-2*blend);
@@ -53,12 +54,14 @@ export function chaseView(plane,v,heightAt,reduced=false){
   const cameraBank=followBank(plane,heading,dir*plane.pitch,fullBank,stableBank,blend,rear,reduced);
   const base=axesFor(heading,dir*plane.pitch,cameraBank);
   const lag=reduced?0:clamp(plane.pitch-(plane.pathPitch??plane.pitch),-.5,.5)*.13*horizontal;
-  const tilt=.053+lag*dir*Math.cos(cameraBank),ct=Math.cos(tilt),st=Math.sin(tilt);
+  const anchorY=v.h*(.706-peek*.135),drop=(anchorY-v.cy)/v.f;
+  const loft=.053+lag*dir*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);
+  const tilt=loft+(underbody-loft)*peek,ct=Math.cos(tilt),st=Math.sin(tilt);
   const forward={x:base.forward.x*ct-base.up.x*st,y:base.forward.y*ct-base.up.y*st,z:base.forward.z*ct-base.up.z*st};
   const up={x:base.up.x*ct+base.forward.x*st,y:base.up.y*ct+base.forward.y*st,z:base.up.z*ct+base.forward.z*st};
   const attitude=anglesFor(forward,base.right,heading);
   const speed=plane.speed??398,extension=reduced?0:clamp((speed-398)/330,0,1);
-  const boom=34+extension*3.5,anchorY=v.h*.706,drop=(anchorY-v.cy)/v.f;
+  const boom=34+extension*3.5;
   const anchorX=v.cx+clamp(turnLag*v.f*.31,-v.w*.025,v.w*.025),offset=(anchorX-v.cx)/v.f;
   const dx=boom*(-forward.x+drop*up.x-offset*base.right.x);
   const dy=boom*(-forward.y+drop*up.y-offset*base.right.y);

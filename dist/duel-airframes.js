@@ -1,11 +1,11 @@
 export const DUEL_AIRFRAMES={
-  f18:{name:'F/A-18E',call:'SUPER HORNET',store:'Вихрь',rockets:2,flares:3,
+  f18:{name:'F/A-18E',call:'SUPER HORNET',store:'AIM-9X',rockets:2,flares:3,
     radar:395,radarCone:1.75,missileSpeed:1,missileTurn:1,missileLife:4.6,lockSeconds:.5,
     liftSpeed:398,liftSlope:.303,handling:1,stall:18.3,rollAuthority:1,energyDrag:1,enginePower:1.01,spool:1,cruise:400},
-  f16:{name:'F-16C',call:'VIPER',store:'Искра',rockets:3,flares:3,
+  f16:{name:'F-16C',call:'VIPER',store:'AIM-9M',rockets:3,flares:3,
     radar:310,radarCone:1.46,missileSpeed:.93,missileTurn:1.36,missileLife:4.25,lockSeconds:.42,
     liftSpeed:365,liftSlope:.304,handling:1.22,stall:18.8,rollAuthority:1.24,energyDrag:.84,enginePower:.99,spool:1.30,cruise:421},
-  f22:{name:'F-22',call:'RAPTOR',store:'Фантом',rockets:2,flares:2,
+  f22:{name:'F-22',call:'RAPTOR',store:'AIM-120C',rockets:2,flares:2,
     radar:540,radarCone:2.05,missileSpeed:1.26,missileTurn:1.07,missileLife:5.25,lockSeconds:.62,
     liftSpeed:378,liftSlope:.318,handling:1.12,stall:23,rollAuthority:1.06,energyDrag:.91,enginePower:1.20,spool:1.15,cruise:450}
 };

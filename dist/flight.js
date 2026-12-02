@@ -1,13 +1,14 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=airframes-3';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=hud-5';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=launch-8';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=airframes-3';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=launch-8';
 import {MISSIONS} from './missions.js?v=airframes-3';
 import {arcadeAxes} from './pilot-assist.js';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=airframes-3';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
+import {missileStation} from './missile-stores.js?v=launch-8';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -37,6 +38,7 @@ export class Flight {
   get duelFrame(){return this.duelAirframe??null;}
   get modelId(){return this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.airframe??this.duelFrame;}
+  get missileName(){return missileStation(this.modelId,this.rockets)?.type.name??this.equipment?.store??'AIM-9X';}
   get lockSeconds(){return this.equipment?.lockSeconds??LOCK_SECONDS;}
   get goal(){return this.mission.stages.reduce((sum,n)=>sum+n,0);}
   get searchRadius(){return this.profile==='arcade'?2.95:ASSIST_RADIUS;}
@@ -64,7 +66,7 @@ export class Flight {
       aoa:3.4,highAoa:false,lowSpeed:false,overspeed:false,sinkWarning:false,
       engineState:'running',engineClock:0,restartTapAt:-Infinity,
       sixWarning:false,rearPressure:0,
-      nextId:1,bots:[],missiles:[],threats:[],gunWait:0,reload:0,flareWait:0,flareCover:0,
+      nextId:1,bots:[],missiles:[],lastLaunch:null,threats:[],gunWait:0,reload:0,flareWait:0,flareCover:0,
       fireWait:6.8,between:0,damageFlash:0
     });
   }
@@ -307,11 +309,14 @@ export class Flight {
       this.emit('info',beyond?'Цель вне зоны пуска · смотри отметку АВАКС':'Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с');
       return false;
     }
+    const station=missileStation(this.modelId,this.rockets);
     this.rockets--;this.launches++;b.claimed=true;
     const side=this.rockets%2?1:-1, cs=Math.cos(this.yaw),sn=Math.sin(this.yaw);
     const {missileSpeed=1,missileTurn=1,missileLife=4.6}=this.equipment??{};
-    this.missiles.push({target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
-      heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,turn:missileTurn,age:0,life:missileLife,free:false,history:[],sampleIn:0});
+    const shot={target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
+      heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,
+      turn:missileTurn,age:0,life:missileLife,free:false,history:[],sampleIn:0,station,launchedAt:this.time};
+    this.missiles.push(shot);this.lastLaunch=shot;
     if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.37;}else if(!b.training)markIncoming(this,b);
     this.resetLock();this.emit('missile',b);return true;
   }
@@ -376,7 +381,9 @@ export class Flight {
   launchThreat(b){
     const aim=relativeTo(this,b),duration=clamp(aim.range/77,2.45,4.15)+(this.profile==='arcade'?.65:0);
     const lateral=(b.x-this.x)*Math.cos(this.trackYaw)-(b.z-this.z)*Math.sin(this.trackYaw);
-    const t={x:b.x,z:b.z,alt:b.alt,heading:aim.bearing,pitch:aim.elev,speed:98,sourceId:b.id,
+    const rack=missileStation(b.model,b.enemyRockets??(2-(b.shotsFired??0)%2));
+    b.shotsFired=(b.shotsFired??0)+1;
+    const t={x:b.x,z:b.z,alt:b.alt,heading:aim.bearing,pitch:aim.elev,speed:98,sourceId:b.id,station:rack,
       duration,ttl:duration,age:0,evade:0,evadeSide:Math.abs(lateral)>5?-Math.sign(lateral):this.lastSide,
       free:false,training:Boolean(b.training),history:[],sampleIn:0};
     this.threats.push(t);if(b.enemyRockets!==undefined)b.enemyRockets--;

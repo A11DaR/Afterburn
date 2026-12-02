@@ -5,10 +5,10 @@ import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './inte
 export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=airframes-3';
 
 export const INTERCEPTORS={
-  mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Гром',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,
+  mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Р-40',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,
     speedScale:1.08,handling:.78,rollAccel:8.1,rotate:205,liftSpeed:340,maxThrust:22.3,
     profileDrag:3.28,inducedDrag:.93,climbSpeed:465,speedGain:.022,climbLow:145,climbHigh:43,climbAngle:.37,stall:18.2,liftSlope:.316,thrustFloor:.148},
-  f15c:{name:'F-15C',call:'EAGLE',rockets:6,store:'Стрела',radar:3250,engagementRange:1820,missileSpeed:1.10,missileTurn:1.25,missileLife:13.6,
+  f15c:{name:'F-15C',call:'EAGLE',rockets:6,store:'AIM-120C',radar:3250,engagementRange:1820,missileSpeed:1.10,missileTurn:1.25,missileLife:13.6,
     speedScale:.98,handling:1.12,rollAccel:8.5,rotate:185,liftSpeed:309,maxThrust:23.1,
     profileDrag:3.1,inducedDrag:.88,climbSpeed:420,speedGain:.019,climbLow:154,climbHigh:31,climbAngle:.42,stall:21,liftSlope:.30}
 };

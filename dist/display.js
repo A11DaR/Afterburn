@@ -1,16 +1,18 @@
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=panel-6';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=hud-5';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft} from './intercept-art.js?v=airframes-7';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=launch-8';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=launch-8';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=launch-8';
+import {genericMissile,launchPhase} from './missile-stores.js?v=launch-8';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=launch-8';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=hud-5';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=launch-8';
 import {Scenery} from './scenery.js?v=hud-5';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js';
 import {drawWingBreak} from './flight-art.js';
 import {WING_LIMIT} from './aerodynamics.js?v=airframes-3';
-import {chaseView,chaseSight} from './chase-camera.js?v=hud-5';
-import {drawSupportF35} from './support-f35.js';
+import {chaseView,chaseSight} from './chase-camera.js?v=launch-8';
+import {drawSupportF35} from './support-f35.js?v=launch-8';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 
@@ -138,7 +140,9 @@ export class Display {
         yaw:Math.sin(t*.13)*.004*motion,pitch:.043+Math.sin(t*.15)*.002*motion,bank:-.029+Math.sin(t*.16)*.035*motion};
       bots=demoBots.map((b,i)=>attractJet(b,plane,t*motion,i));
     }
-    const chase=this.external?chaseView(plane,v,game.heightAt,this.reduce):null;
+    const shot=game.lastLaunch,launchAge=shot?game.time-shot.launchedAt:Infinity;
+    const release=!menu&&shot?.station&&launchAge<.82?launchPhase(launchAge,shot.station.internal):null;
+    const chase=this.external?chaseView(plane,v,game.heightAt,this.reduce,release?.door):null;
     const cam=chase?chase.camera:cameraFor(plane);
     this.camera=cam;
     if(chase && !menu && !game.rear && !game.wingLoss)chase.sight=chaseSight(game,cam,v);
@@ -161,14 +165,14 @@ export class Display {
     for(const b of ordered)this.drawBandit(b,cam,game,v,menu);
     if(!menu&&game.supportJet)this.drawSupportJet(game.supportJet,cam,game,v);
     if(!menu){
-      this.drawProjectiles(game,cam,v);this.drawEffects(game,cam,v,chase);
+      this.drawProjectiles(game,cam,v,release);this.drawEffects(game,cam,v,chase);
       if(!this.reduce)this.airflow(game,v);
     }
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
         const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
-        const viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera);
-        drawInterceptorJet(c,{...chase.jet,viewAxes,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
+        chase.jet.viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera);
+        drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,boost:game.boost,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
           wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.modelId);
       }
       if(chase.sight && game.mode==='live'){
@@ -191,6 +195,9 @@ export class Display {
         const warning=game.wingLoss?WARNING_UI[this.warningLanguage].wing:priority?.[this.warningLanguage]?.label;
         drawCockpitPanel(c,game,cam,v,layout,bots,localContact,warning,this.clock,depth,strip);
       }
+    }
+    if(release&&!game.rear&&game.mode==='live'&&(!chase||chase.jet.viewAxes)){
+      drawCloseLaunch(c,v,game.modelId,shot,release,launchAge,chase?.jet,this.reduce,project(shot,cam,v));
     }
     if(game.pointerAim && !game.rear && game.mode==='live'){
       const aim=game.pointerAim,d=aim.range??240,horizontal=d*Math.cos(aim.pitch);
@@ -258,14 +265,6 @@ export class Display {
   }
   drawSupportJet(jet,cam,game,v){
     const c=this.c,p=project(jet,cam,v);
-    if(jet.fire){
-      const hit=project(jet.fire,cam,v),t=jet.fire.progress;
-      if(p.visible&&hit.visible){
-        const from=[p.x+(hit.x-p.x)*Math.max(0,t-.24),p.y+(hit.y-p.y)*Math.max(0,t-.24)];
-        const to=[p.x+(hit.x-p.x)*t,p.y+(hit.y-p.y)*t];
-        path(c,[from,to],'#ffe19c',2);path(c,[from,to],'#fff9db',1);
-      }
-    }
     if(!p.visible||p.depth<2||game.terrainBetween(cam,jet))return;
     const span=clamp(v.f*10.56/p.depth,4,Math.min(v.w*.75,v.h*.8));
     if(p.x<-span||p.x>v.w+span||p.y<-span||p.y>v.h+span)return;
@@ -274,7 +273,12 @@ export class Display {
     // Independent depth-tested F-35I mesh; same pixel shading as the player's Hornet.
     drawSupportF35(c,{x:p.x,y:p.y,span,bank:jet.bank*Math.cos(aspect)-cam.bank,
       attitude:clamp(jet.pitch-elev-.49,-1.2,1.2),slip:rear?angleDiff(aspect,Math.PI):aspect,rear,
-      boost:true,speed:650,throttle:650,time:this.clock,reduced:this.reduce});
+      boost:true,speed:650,throttle:650,time:this.clock,reduced:this.reduce,bay:jet.fire?launchPhase(jet.fire.age,true).door:0});
+    if(jet.fire){
+      const hit=project(jet.fire,cam,v);
+      const rack=mountedMissilePoint({...p,span,viewAxes:contactAxes(jet,cam)},'f35',{x:.11,y:-.17,z:.03});
+      if(hit.visible)drawAllyLaunch(c,rack,hit,jet.fire.age,span,this.reduce);
+    }
     if(span>24){
       // Pixel portrait and Israeli flag, anchored at the aircraft's cockpit in world coordinates.
       const hx=jet.x+Math.sin(jet.heading)*4,hz=jet.z+Math.cos(jet.heading)*4;
@@ -328,7 +332,7 @@ export class Display {
     }
     if(b.role||b.model){
       drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.model??b.role,Math.asin(viewHeight),
-        {viewAxes:contactAxes(b,cam),boost:b.model&&b.speed>65,time:this.clock,reduced:this.reduce});
+        {viewAxes:contactAxes(b,cam),boost:b.model&&b.speed>65,time:this.clock,reduced:this.reduce,rounds:b.enemyRockets??(b.model?Math.max(0,2-(b.shotsFired??0)):0),showMounts:true});
     }else{
       c.save();c.translate(integer(p.x),integer(p.y));c.rotate(tilt);
       c.drawImage(this.art.jets,frame*112,(row+(b.slot%2)*5)*112,112,112,-size/2,-size/2,size,size);
@@ -366,21 +370,22 @@ export class Display {
       label(c,b.role==='escort'?'Су-30СМ':b.training?'МИШЕНЬ':b.pilot?.name.toUpperCase()??'B-'+String(b.id).padStart(2,'0'),p.x+half,p.y-half-5,col,7,'right');
     }
   }
-  drawProjectiles(game,cam,v){
+  drawProjectiles(game,cam,v,release){
     const c=this.c;
     for(const m of [...game.threats,...game.missiles]){
-      const enemy=m.sourceId!==undefined, p=project(m,cam,v);
-      let last=p;
-      for(let i=0;i<m.history.length;i++){
-        const pos=project(m.history[i],cam,v),alpha=(1-i/m.history.length)*.78;
-        if(last.visible && pos.visible && Math.abs(last.x-pos.x)<v.w*.5 && Math.abs(last.y-pos.y)<v.h*.7)
-          path(c,[[last.x,last.y],[pos.x,pos.y]],enemy?'rgba(255,172,134,'+alpha+')':'rgba(255,226,187,'+alpha+')',clamp(v.f/Math.max(24,pos.range)*.34,1,3.5));
-        last=pos;
+      const enemy=m.sourceId!==undefined,p=project(m,cam,v);
+      const opacity=!game.rear&&release&&m===game.lastLaunch?release.blend:1;
+      if(enemy&&m.station&&m.age<.18){
+        const b=game.bots.find(b=>b.id===m.sourceId);
+        if(b&&!b.occluded){
+          const from=project(b,cam,v),span=clamp(v.f*28/Math.max(9,this.external?from.range:b.range)*(b.scale??1),8,245);
+          const rack=mountedMissilePoint({...from,span,viewAxes:contactAxes(b,cam)},b.model,m.station);
+          const emerge=1-m.age/.18;
+          p.x+=(rack.x-p.x)*emerge;p.y+=(rack.y-p.y)*emerge;
+        }
       }
-      if(!p.visible||p.range<3)continue;
-      const size=clamp(v.f/p.range*.72,.7,4.8);
-      dot(c,p.x,p.y,size+1,enemy?'#e98d67':'#e1a25c');dot(c,p.x,p.y,size,'#fff2bd');
-      if(enemy&&!m.free&&p.range<145)brackets(c,p.x,p.y,6+size,'#ffb08a',3);
+      if(opacity>0)drawFlyingMissile(c,m,p,cam,v,m.station?.type??genericMissile,enemy,opacity);
+      if(enemy&&!m.free&&p.visible&&p.range>=3&&p.range<145)brackets(c,p.x,p.y,8,'#ffb08a',3);
     }
   }
   airflow(game,v){

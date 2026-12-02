@@ -1,7 +1,9 @@
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
+import {missileStations} from './missile-stores.js?v=launch-8';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
 const BODY=0,WING=1,FLAP=2,BURNER=3,ENGINE_FIRE=4,CORE=5,NOSE_GEAR=6,MAIN_GEAR=7,TAIL=8,CANOPY=9;
+const PYLON=10,STORE=20,BAY_LEFT=30,BAY_RIGHT=31,BAY_DARK=32;
 const round=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const box=[[1,.48],[.78,1],[-.78,1],[-1,.48],[-1,-.63],[-.67,-1],[.67,-1],[1,-.63]];
 const cap=(x,low,high)=>Math.max(low,Math.min(x,high));
@@ -459,7 +461,39 @@ function makeMesh(id){
       }
     }
   }
-  return {design,verts,faces,length:bodyLength[id]};
+  if(id==='f22'){
+    face([[-.183,-.166,-.38],[.183,-.166,-.38],[.183,-.166,.56],[-.183,-.166,.56]],'19232b',BAY_DARK,[0,-1,0]);
+    for(const side of [-1,1]){
+      const part=side<0?BAY_LEFT:BAY_RIGHT;
+      const panel=(u,h,z)=>[side*u,h,z];
+      loft([-.38,.56].map(z=>[panel(.188,-.147,z),panel(.016,-.147,z),panel(.016,-.163,z),panel(.188,-.163,z)]),design.shadow,part);
+      for(const z of [-.30,-.12,.06,.24,.42]){
+        face([panel(.032,-.145,z),panel(.17,-.145,z),panel(.17,-.145,z+.014),panel(.032,-.145,z+.014)],design.light,part);
+      }
+    }
+  }else{
+    const stations=missileStations[id]??[];
+    for(const [slot,m] of stations.entries()){
+      const {x,y,z,type}=m,{length,radius}=type;
+      const pylon=PYLON+slot,store=STORE+slot;
+      const railTop=Math.max(y+radius+.018,design.wingLift??.008);
+      face([[x,railTop,z+.19],[x,railTop,z-.17],[x,y+radius,z-.14],[x,y+radius,z+.15]],design.shadow,pylon,[Math.sign(x),0,0]);
+      loft([ring(x,y+radius+.006,z+.16,.024,.015),ring(x,y+radius+.006,z-.17,.024,.014)],design.light,pylon);
+      const at=(t,r)=>ring(x,y,z+(t-.5)*length,radius*r,radius*r);
+      loft([at(1,.05),at(.89,.63),at(.77,1)],type.nose,store);
+      loft([at(.77,1),at(.69,1)],'d6d9ca',store);
+      loft([at(.69,1),at(.65,1)],'ae9465',store);
+      loft([at(.65,1),at(.19,1),at(.07,.94)],'d5d9cd',store);
+      loft([at(.07,.94),at(0,.81)],'596765',store);
+      for(const angle of [0,Math.PI*.5,Math.PI,Math.PI*1.5]){
+        const sn=Math.sin(angle),cs=Math.cos(angle);
+        const fin=(r,t)=>[x+r*cs,y+r*sn,z+(t-.5)*length];
+        face([fin(radius,.22),fin(type.tail,type.grid?.21:.116),fin(type.tail,.038),fin(radius,.03)],'aab7b0',store,[sn,-cs,0]);
+        face([fin(radius,type.wing+.105),fin(type.mid,type.wing-.064),fin(type.mid,type.wing-.119),fin(radius,type.wing-.134)],'c0c8bd',store,[sn,-cs,0]);
+      }
+    }
+  }
+  return {design,verts,faces,length:bodyLength[id],stations:missileStations[id]};
 }
 
 const meshCache=new Map(),buffers=new Map();
@@ -520,8 +554,12 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const power=cap(((opts.throttle??400)-210)/546,0,1);
   const flicker=opts.reduced?0:Math.sin(Math.floor((opts.time||0)*12)*2.1);
   const flame=.80+power*.33+flicker*.087,tailZ=model.design.motor?.[3];
+  const door=(opts.bay??0)*1.37,cd=Math.cos(door),sd=Math.sin(door);
+  const obscuredMount=slot=>lost&&Math.sign(model.stations[slot].x)===lost&&Math.abs(model.stations[slot].x)>.3;
   const hide=part=>(part===BURNER&&!opts.boost)||(part===ENGINE_FIRE&&!opts.onFire)||
     (part===CORE&&opts.powered===false)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
+    (part>=STORE&&part<BAY_LEFT&&(part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
+    (part>=PYLON&&part<STORE&&(!opts.showMounts||obscuredMount(part-PYLON)))||(part===BAY_DARK&&door<.015)||
     (lost&&age>1.3&&(part===lost*WING||part===lost*FLAP));
   let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
   let points=projectedMeshes.get(model);
@@ -532,6 +570,10 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   for(let i=0;i<model.verts.length;i++){
     let [u,h,z,part]=model.verts[i];
     if(hide(part))continue;
+    if(part===BAY_LEFT||part===BAY_RIGHT){
+      const side=part===BAY_LEFT?-1:1,d=.188-u*side;
+      u=side*(.188-d*cd);h-=d*sd;
+    }
     if((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<1){
       const nose=part===NOSE_GEAR,[py,pz]=nose?model.design.gear.nose:model.design.gear.main;
       const dh=h-py,dz=z-pz,sine=nose?sg:-sg;
@@ -630,5 +672,12 @@ export function drawInterceptContact(ctx,x,y,size,aspect,bank,role,elevation=0,o
 
 export function drawAircraftCard(ctx,aircraftId){
   const {width,height}=ctx.canvas;ctx.clearRect(0,0,width,height);
-  paint(ctx,mesh(Object.hasOwn(designs,aircraftId)?aircraftId:'f18'),width*.5,height*.5,width-5,1.12,.60,-.11,{},true);
+  paint(ctx,mesh(Object.hasOwn(designs,aircraftId)?aircraftId:'f18'),width*.5,height*.5,width-5,1.12,.60,-.11,
+    {rounds:missileStations[aircraftId]?.length??0,showMounts:true},true);
+}
+
+export function mountedMissilePoint(jet,model,station,x=0,y=0,z=0){
+  const [ax,ay,az]=jet.viewAxes,scale=jet.span/2;
+  const X=station.x+x,Y=station.y+y,Z=(station.z+z)*(bodyLength[model]??1);
+  return {x:jet.x+scale*(X*ax[0]+Y*ay[0]+Z*az[0]),y:jet.y+scale*(X*ax[1]+Y*ay[1]+Z*az[1])};
 }

@@ -1,7 +1,7 @@
 // A small, depth-tested pixel sprite from an original faceted airframe. X is starboard,
 // Y is up, and Z points toward the nose. Independent ally airframe.
 const W=310,H=268,CX=155,CY=135,PIXELS=12,MODEL_SPAN=10.56;
-const BODY=0,FLAME=2,FIRE=4,CORE=5,FLAP=6;
+const BODY=0,FLAME=2,FIRE=4,CORE=5,FLAP=6,BAY=7;
 const hingeAt=x=>-2.39+(Math.abs(x)-1.77)*.239;
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -81,6 +81,7 @@ for(const s of [-1,1]){
   for(let i=0;i<lip.length;i++){const n=(i+1)%lip.length;face([lip[i],lip[n],back[n],back[i]],'819198',BODY,[s,0,0]);}
   face(lip,'a0aaa8',BODY,[0,0,1]);face(inside,'273946',BODY,[0,0,1]);
   plate(s,[[.77,4.65],[1.70,2.60],[1.87,1.38],[1.42,-1.8],[.93,-1.95]],.25,.19,'869499','6b7983');
+  plate(s,[[.16,2.16],[1.19,2.04],[1.20,-1.55],[.20,-1.71]],-.77,.10,'384852','869298',s*BAY);
   // Independent all-moving horizontal tailplane.
   const tail=[[.88,-3.45],[1.55,-3.48],[3.70,-5.15],[3.48,-6.50],[1.08,-6.13]];
   plate(s,tail,.16,.14,'8c999e','687983');
@@ -145,7 +146,7 @@ function triangle(a,b,c,colour,pixels){
   }
 }
 
-function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,onFire,powered,flapAngle){
+function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,onFire,powered,flapAngle,bay){
   const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch),ch=Math.cos(slip),sh=Math.sin(slip);
   // Rotated local unit axes, then the elevated observer basis and fixed high-left sun.
   const axes=[[cb*ch+sb*sp*sh,-sb*cp,cb*-sh+sb*sp*ch],[sb*ch-cb*sp*sh,cb*cp,-sb*sh-cb*sp*ch],[cp*sh,sp,cp*ch]];
@@ -154,9 +155,14 @@ function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,on
   const zz=axes.map(a=>a[1]*se-hand*a[2]*ce),sun=axes.map(a=>-.48*a[0]+.82*a[1]+.30*a[2]);
   const t=clamp(age,0,1.4),breakTime=reduced ? .30 : t;
   const twist=lost*breakTime*3.7,tw=Math.cos(twist),sw=Math.sin(twist),flip=breakTime*2.4,cf=Math.cos(flip),sf=Math.sin(flip);
+  const doorCos=Math.cos(bay*1.36),doorSin=Math.sin(bay*1.36);
   let xmin=W-1,xmax=0,ymin=H-1,ymax=0;
   for(let i=0;i<count;i++){
     let [x,y,z,part]=vertices[i];
+    if(Math.abs(part)===BAY){
+      const d=1.20-Math.abs(x);
+      x=Math.sign(x)*(1.20-d*doorCos);y-=d*doorSin;
+    }
     if(Math.abs(part)===FLAP){
       const hinge=hingeAt(x),dz=z-hinge,a=flapAngle*Math.PI/180;
       const dy=y-.034;
@@ -196,7 +202,7 @@ function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,on
   frame.context.putImageData(frame.image,0,0,left,top,right-left+1,bottom-top+1);
 }
 
-export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false,boost=false,speed=398,throttle=398,wingLoss=null,time=0,reduced=false,onFire=false,powered=true,flapAngle=0}){
+export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false,boost=false,speed=398,throttle=398,wingLoss=null,time=0,reduced=false,onFire=false,powered=true,flapAngle=0,bay=0}){
   if(!(span>0))return;
   const frame=target(ctx),side=wingLoss?.side||0,age=wingLoss?.age||0;
   const power=clamp((throttle-210)/546,0,1),flow=clamp((speed-180)/620,0,1);
@@ -204,8 +210,8 @@ export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false
   const flicker=Math.sin(phase*2.3);
   const length=onFire ? .96+.16*flicker : .80+power*.32+flow*.14+.10*flicker;
   const flap=Math.round(flapAngle);
-  const key=[Math.round(bank*480),Math.round(attitude*480),Math.round(slip*480),rear,boost,onFire,powered,boost||onFire?Math.round(length*100):0,side,side?Math.round(age*90):0,reduced,flap].join('/');
-  if(key!==lastFrame){render(frame,bank,attitude,slip,rear,boost,length,side,age,reduced,onFire,powered,flap);lastFrame=key;}
+  const key=[Math.round(bank*480),Math.round(attitude*480),Math.round(slip*480),rear,boost,onFire,powered,boost||onFire?Math.round(length*100):0,side,side?Math.round(age*90):0,reduced,flap,Math.round(bay*60)].join('/');
+  if(key!==lastFrame){render(frame,bank,attitude,slip,rear,boost,length,side,age,reduced,onFire,powered,flap,bay);lastFrame=key;}
   const [left,top,width,height]=frame.bounds,k=span/(PIXELS*MODEL_SPAN);
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.drawImage(frame.canvas,left,top,width,height,Math.round(x+(left-CX)*k),Math.round(y+(top-CY)*k),Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));

@@ -1,10 +1,10 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=hud-5';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=launch-8';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=airframes-3';
-import {drawAircraftCard} from './intercept-art.js?v=airframes-7';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=hud-5';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=launch-8';
+import {drawAircraftCard} from './intercept-art.js?v=launch-8';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=launch-8';
 import {loadArt} from './scenery.js?v=hud-5';
-import {Display} from './display.js?v=airframes-7';
+import {Display} from './display.js?v=launch-8';
 import {Radio} from './audio.js';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js';
 import {METRES_PER_UNIT} from './ground-awareness.js';
@@ -90,7 +90,7 @@ function stepSupport(){
     const distance=Math.hypot(dx,dz,dy)||1,remaining=Math.max(.12,SUPPORT_ATTACK-age);
     const advance=Math.min(Math.max(0,distance-24),Math.max(35,(distance-24)/remaining)*dt);
     jet.x+=dx/distance*advance;jet.z+=dz/distance*advance;jet.alt+=dy/distance*advance;
-    if(age>=SUPPORT_ATTACK-.32)jet.fire={x:target.x,z:target.z,alt:target.alt,progress:Math.min(1,(age-SUPPORT_ATTACK+.32)/.32)};
+    if(age>=SUPPORT_ATTACK-.66)jet.fire={x:target.x,z:target.z,alt:target.alt,age:age-SUPPORT_ATTACK+.66};
   }else{
     const velocity=110;
     jet.x+=Math.sin(jet.heading)*Math.cos(jet.pitch)*velocity*dt;
@@ -293,7 +293,7 @@ function refreshReadouts(){
     el('awacs-fix').classList.toggle('ready',inRange);
     const height=sortieAltitude(game),km=(height/1000).toFixed(1).replace('.',',');
     const climbLabel=!raid.director?'РУЧНОЙ НАБОР':!game.enginePowered?'ПЛАНИРОВАНИЕ':height<6500?'ФОРСАЖ · НАБОР':height<13500?'РАЗГОН В НАБОРЕ':'ВЫСОТНЫЙ НАБОР';
-    setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.airframe.store.toUpperCase()+' × '+game.rockets:climbLabel+' · '+km+' / 25 КМ');
+    setText(el('intercept-phase'),raid.onGround?(game.speed>=game.airframe.rotate?'СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА':'ВПП · УДЕРЖИВАЙ SHIFT'):raid.qualified?'ЭШЕЛОН ЗАНЯТ · '+game.missileName+' × '+game.rockets:climbLabel+' · '+km+' / 25 КМ');
   }
   setText(ui.wave,pad((raid?.stage??lesson?.stage??game.wave)+1));setText(ui.kills,pad(game.kills));
   setText(el('stages'),pad(raid?3:game.mission.stages.length));setText(el('goal'),pad(game.goal));
@@ -323,7 +323,7 @@ function refreshReadouts(){
   ui.healthbar.style.setProperty('--hp',game.hull+'%');
   ui.hull.style.color=game.hull<35?'#ffac87':'';
   const tracking=game.lockId!==null;
-  const lockMessage=!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.equipment.store:'Поиск цели.';
+  const lockMessage=!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.missileName:'Поиск цели.';
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
   setText(ui.speed,Math.round(game.speed));
   combatHud.hidden=!live;
@@ -459,7 +459,7 @@ function onEvent(type,data) {
   if(type==='flares')info(data?'Ракета ушла за ловушкой':'Ловушки выпущены',1.5);
   if(type==='damage')info(WARNING_UI[radio.language].damage+' −'+data.amount+'% · '+game.hull+'%',1.7);
   if(type==='engineReady'||type==='fireOut')info(WARNING_UI[radio.language][type],1.6);
-  if(type==='missile')info('Пуск',.58);
+  if(type==='missile')info('Пуск · '+(game.lastLaunch?.station?.type.name??game.missileName),.70);
   if(type==='roll')info(data<0?'Левая бочка':'Правая бочка',.82);
   if(type==='dodged')info('Ракета прошла мимо',1.4);
   if(type==='terrainMiss')info('Ракета разбилась о рельеф',1.35);
