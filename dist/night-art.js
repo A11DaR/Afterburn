@@ -64,7 +64,7 @@ const plumeColours={
   orange:{halo:'255,113,54',edge:'#cb4c90',body:'#ff8546',core:'#ffd893',spark:'#fff0c4'}
 };
 
-function burnerPlume(tone){
+function burnerTextures(tone){
   if(plumeCache.has(tone))return plumeCache.get(tone);
   const {halo,edge,body,core,spark}=plumeColours[tone];
   const canvas=document.createElement('canvas');canvas.width=160;canvas.height=60;
@@ -90,32 +90,48 @@ function burnerPlume(tone){
     c.beginPath();c.moveTo(x-width,30);c.lineTo(x,30-height);c.lineTo(x+width,30);
     c.lineTo(x,30+height);c.closePath();c.fill();
   }
-  plumeCache.set(tone,canvas);return canvas;
+  const nozzle=document.createElement('canvas');nozzle.width=nozzle.height=64;
+  const nc=nozzle.getContext('2d'),heat=nc.createRadialGradient(32,32,0,32,32,32);
+  heat.addColorStop(0,spark+'ff');
+  heat.addColorStop(.25,core+'f5');
+  heat.addColorStop(.46,body+'ed');
+  heat.addColorStop(.67,edge+'8c');
+  heat.addColorStop(1,edge+'00');
+  nc.fillStyle=heat;nc.fillRect(0,0,64,64);
+  const textures={plume:canvas,nozzle};
+  plumeCache.set(tone,textures);return textures;
 }
 
-export function drawNightExhaust(c,at,nozzles,{span,time=0,reduced,powered,boost,throttle=400},tone){
+export function drawNightExhaust(c,at,nozzles,{span,time=0,reduced,powered,boost,throttle=400},tone,towardTail=0){
   if(!powered||span<12)return;
   const power=clamp((throttle-210)/546,0,1),phase=reduced?.5:.5+.31*Math.sin(time*18)+.19*Math.sin(time*31);
-  const hot=boost&&tone,plume=hot?burnerPlume(tone):null;
+  const hot=boost&&tone,fire=hot?burnerTextures(tone):null;
+  const nozzleLight=fire?clamp((towardTail-.26)/.53,0,1):0;
   for(const [x,y,z,radius] of nozzles){
     const start=at(x,y,z);
     const tip=at(x,y+.009,z-(hot?.88+.38*power+.11*phase:.19+.11*power));
     const dx=tip.x-start.x,dy=tip.y-start.y,length=Math.hypot(dx,dy);
     const width=Math.max(.65,radius*span*.42);
-    if(length<1.5)continue;
-    c.save();c.translate(start.x,start.y);c.rotate(Math.atan2(dy,dx));
-    if(plume){
-      const u=length/144,w=width*(1.12+.16*power+.07*phase)/10;
-      c.drawImage(plume,-15*u,-30*w,160*u,60*w);
-      c.restore();continue;
+    if(length>=1.5){
+      c.save();c.translate(start.x,start.y);c.rotate(Math.atan2(dy,dx));
+      if(fire){
+        const u=length/144,w=width*(1.12+.16*power+.07*phase)/10;
+        c.drawImage(fire.plume,-15*u,-30*w,160*u,60*w);
+      }else{
+        const gradient=c.createLinearGradient(0,0,length,0);
+        gradient.addColorStop(0,'#a9bec432');gradient.addColorStop(.22,'#8aabcc23');
+        gradient.addColorStop(1,'#7b9cbb00');
+        c.fillStyle=gradient;c.beginPath();c.moveTo(-.4,-width);
+        c.bezierCurveTo(length*.28,-width*.99,length*.77,-width*.42,length,0);
+        c.bezierCurveTo(length*.77,width*.42,length*.30,width*.94,-.4,width);c.closePath();c.fill();
+      }
+      c.restore();
     }
-    const gradient=c.createLinearGradient(0,0,length,0);
-    gradient.addColorStop(0,'#a9bec432');gradient.addColorStop(.22,'#8aabcc23');
-    gradient.addColorStop(1,'#7b9cbb00');
-    c.fillStyle=gradient;c.beginPath();c.moveTo(-.4,-width);
-    c.bezierCurveTo(length*.28,-width*.99,length*.77,-width*.42,length,0);
-    c.bezierCurveTo(length*.77,width*.42,length*.30,width*.94,-.4,width);c.closePath();c.fill();
-    c.restore();
+    if(nozzleLight){
+      const radius=width*(1.52+.19*power+.1*phase);
+      c.save();c.globalAlpha*=nozzleLight;
+      c.drawImage(fire.nozzle,start.x-radius,start.y-radius,radius*2,radius*2);c.restore();
+    }
   }
 }
 

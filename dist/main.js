@@ -2,10 +2,10 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=orbit-16';
+import {drawAircraftCard} from './intercept-art.js?v=effects-19';
 import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=orbit-16';
 import {loadArt} from './scenery.js?v=orbit-16';
-import {Display} from './display.js?v=orbit-16';
+import {Display} from './display.js?v=effects-19';
 import {Radio} from './audio.js?v=smooth-14';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js';
@@ -14,8 +14,8 @@ import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
-import {HangarScene} from './hangar-scene.js?v=orbit-16';
-import {bindHangar} from './hangar.js?v=stories-18';
+import {HangarScene} from './hangar-scene.js?v=effects-19';
+import {bindHangar} from './hangar.js?v=effects-19';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {Flight,LOCK_SECONDS,angleDiff,project,viewFor} from '../dist/flight.js';
 import {anglesFor,axesFor,cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
-import {contactAxes} from '../dist/intercept-art.js';
+import {contactAxes,mountedGunPoint} from '../dist/intercept-art.js';
 import {chaseView,chaseSight,ORBIT_STEP} from '../dist/chase-camera.js';
 import {Display} from '../dist/display.js';
 
@@ -100,6 +100,24 @@ for(let frame=0;frame<=400;frame++){
   prior=current;
 }
 console.log('Eight camera angles, smooth orbit, recentering, terrain and vertical loop continuity passed.');
+
+for(const angle of [-Math.PI/2,Math.PI/2]){
+  const chase=chaseView(level,v,flat,false,0,angle);
+  chase.jet.viewAxes=contactAxes({...level,heading:level.yaw},chase.modelCamera);
+  const muzzle=mountedGunPoint(chase.jet,'f18');
+  const forward=mountedGunPoint(chase.jet,'f18',1);
+  const segments=[];
+  const ink={
+    globalAlpha:1,save(){},restore(){},beginPath(){},arc(){},fill(){},
+    moveTo(x,y){segments.push([[x,y]]);},lineTo(x,y){segments.at(-1).push([x,y]);},stroke(){}
+  };
+  const exterior={c:ink,fx:[{type:'gun',ttl:.19,age:.07,seed:.5,hit:false}]};
+  Display.prototype.drawEffects.call(exterior,{modelId:'f18',rear:false},chase.camera,v,chase);
+  assert.ok(segments.length>0,'External cannon must render without the pipper');
+  const [[fromX],[toX]]=segments[0];
+  assert.ok((toX-fromX)*(forward.x-muzzle.x)>0,'Tracer must move forward along the model');
+}
+console.log('Cannon tracers draw in both side views, independently of the sight.');
 
 // A real bank rotates the aircraft around its own nose, including when viewed broadside.
 const observer={x:0,alt:0,z:0,pitch:0,yaw:0,bank:0};

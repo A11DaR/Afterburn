@@ -1,5 +1,5 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=stories-18';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=orbit-16';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=effects-19';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {INTERCEPTORS} from './intercept.js?v=flaps-15';

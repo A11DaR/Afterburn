@@ -1,4 +1,4 @@
-import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=orbit-16';
+import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=effects-19';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=night-13';
 import {missileFacets} from './missile-art.js?v=missiles-9';
@@ -102,6 +102,16 @@ designs.f35={skin:'82939f',shadow:'526070',light:'bac7cf',accent:'8ba5ca',nose:'
 const bodyLength={f35:1.04,mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
 const burnerTone={mig25:'blue',f15c:'orange',f18:'orange',f16:'orange',f22:'blue',
   f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
+// Attachment points in the rendered meshes, in model units.
+const flankerGun={x:.16,y:.106,z:.68};
+const gunPorts={
+  f18:{x:0,y:.144,z:1.13},f16:{x:-.128,y:.106,z:.87},
+  f22:{x:.221,y:.125,z:.56},f35:{x:-.216,y:.111,z:.64},
+  f15c:{x:.155,y:.105,z:.69},mig25:{x:0,y:-.034,z:1.42},
+  su27:flankerGun,su30:flankerGun,su35:flankerGun,
+  a10:{x:.037,y:-.062,z:1.247},su25:{x:-.041,y:-.062,z:1.321},
+  bomber:{x:0,y:-.078,z:1.105}
+};
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -521,10 +531,9 @@ function makeMesh(id){
     }
   }
   if(id==='a10'||id==='su25'){
-    const x=id==='a10'?.037:-.041,z=id==='a10'?1.146:1.22;
-    const y=-.062;
-    loft([ring(x,y,z+.10,.022,.022),ring(x,y,z+.068,.030,.029),ring(x,y,z-.08,.034,.029)],'52615d');
-    face(ring(x,y,z+.101,.021,.021),'303a3b',BODY,[0,0,1]);
+    const {x,y,z}=gunPorts[id];
+    loft([ring(x,y,z-.001,.022,.022),ring(x,y,z-.033,.030,.029),ring(x,y,z-.181,.034,.029)],'52615d');
+    face(ring(x,y,z,.021,.021),'303a3b',BODY,[0,0,1]);
   }
   if(id==='f22'||id==='f35'){
     face([[-.183,-.166,-.38],[.183,-.166,-.38],[.183,-.166,.56],[-.183,-.166,.56]],'19232b',BAY_DARK,[0,-1,0]);
@@ -706,11 +715,16 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const ox=fit?-w/2:l-center,oy=fit?-h/2:t-center;
   const at=(u,h,z)=>({x:x+span*.5*(u*ax[0]+h*ay[0]+z*model.length*az[0]),
     y:y+span*.5*(u*ax[1]+h*ay[1]+z*model.length*az[1])});
-  if(opts.night&&!fit)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.burner);
+  const lit=opts.night&&!fit,towardTail=-az[2];
+  const exhaustInFront=opts.boost&&model.burner&&towardTail>.12;
+  if(lit&&!exhaustInFront)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.burner);
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
   ctx.restore();
-  if(opts.night&&!fit)drawNightNavigation(ctx,at,model.tip,{...opts,span});
+  if(lit){
+    if(exhaustInFront)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.burner,towardTail);
+    drawNightNavigation(ctx,at,model.tip,{...opts,span});
+  }
 }
 
 const sunlight={x:-.39,y:.84,z:-.37};
@@ -764,6 +778,10 @@ export function mountedMissilePoint(jet,model,station,x=0,y=0,z=0){
   const [ax,ay,az]=jet.viewAxes,scale=jet.span/2;
   const X=station.x+x,Y=station.y+y,Z=(station.z+z)*(bodyLength[model]??1);
   return {x:jet.x+scale*(X*ax[0]+Y*ay[0]+Z*az[0]),y:jet.y+scale*(X*ax[1]+Y*ay[1]+Z*az[1])};
+}
+
+export function mountedGunPoint(jet,model,forward=0,spread=0){
+  return mountedMissilePoint(jet,model,gunPorts[model]??gunPorts.f18,spread,-spread*.3,forward);
 }
 
 const missileMeshes=new WeakMap();
