@@ -35,6 +35,7 @@ function rollControls(p,dt,side,aileron,control){
       delta+=angleDiff(target,p.baseBank)*(1-Math.exp(-(side?3.4:5.5)*dt))*levelWeight;
     }
   }
+  delta+=(p.weather?.rollRate??0)*dt;
   return {bank:p.baseBank+delta,rollPull,rollRate:dt>0?delta/dt:0};
 }
 

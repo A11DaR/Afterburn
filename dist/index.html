@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=type-21">
+<link rel="stylesheet" href="style.css?v=weather-22">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -34,7 +34,7 @@
   </header>
   <section class="console" aria-label="Game display" data-ru-label="Игровой экран">
     <div class="rail">
-      <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">READY FOR FLIGHT</span><span id="mission-name">INTERCEPT</span></div>
+      <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">READY FOR FLIGHT</span><span id="mission-name">INTERCEPT</span><span id="weather-status" role="status" hidden></span></div>
       <div class="mission-data"><span id="exit-readout" hidden></span><span id="stage-count"><span id="stage-name">PHASE</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">KILLS</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
     </div>
     <div class="viewport" id="viewport">
@@ -254,6 +254,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=type-21"></script>
+<script type="module" src="main.js?v=weather-22"></script>
 </body>
 </html>

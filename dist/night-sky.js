@@ -1,5 +1,5 @@
 import {TAU,clamp} from './geometry.js?v=camera-4';
-import {METRES_PER_UNIT} from './ground-awareness.js';
+import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 
 const WIDTH=2048,SCALE=WIDTH/TAU,ZERO=WIDTH/4,HEIGHT=ZERO+80;
 const pack=(r,g,b)=>(255<<24)|(Math.min(255,b)<<16)|(Math.min(255,g)<<8)|Math.min(255,r);

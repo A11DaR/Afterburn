@@ -1,5 +1,5 @@
 import {clamp,project} from './geometry.js?v=camera-4';
-import {contactAxes,drawMissileModel,missileView,mountedMissilePoint} from './intercept-art.js?v=pixel-20';
+import {contactAxes,drawMissileModel,missileView,mountedMissilePoint} from './intercept-art.js?v=weather-22';
 import {ignitionTime,supportMissile} from './missile-stores.js?v=night-13';
 
 function plume(ctx,back,nx,ny,length,width,color){

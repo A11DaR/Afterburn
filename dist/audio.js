@@ -84,6 +84,9 @@ export class Radio {
         const wind=a.createBiquadFilter();wind.type='bandpass';wind.frequency.value=1050;wind.Q.value=.65;
         this.groundRush=a.createGain();this.groundRush.gain.value=0;
         source.connect(wind);wind.connect(this.groundRush);this.groundRush.connect(this.effects);
+        this.weatherFilter=a.createBiquadFilter();this.weatherFilter.type='bandpass';this.weatherFilter.Q.value=.68;
+        this.weatherGain=a.createGain();this.weatherGain.gain.value=0;
+        source.connect(this.weatherFilter);this.weatherFilter.connect(this.weatherGain);this.weatherGain.connect(this.effects);
         this.turbine=a.createOscillator();this.turbine.type='sine';this.turbine.frequency.value=57;
         const base=a.createGain();base.gain.value=.28;this.turbine.connect(base);base.connect(this.engine);this.turbine.start();
         this.twin=a.createOscillator();this.twin.type='triangle';this.twin.frequency.value=65;
@@ -117,7 +120,11 @@ export class Radio {
   flight(live) {
     this.live=live;
     this.music?.setPlaying(live&&this.enabled&&this.musicEnabled);
-    if(!live||!this.enabled)this.groundRush?.gain.setTargetAtTime(0,this.ctx.currentTime,.05);
+    if(!live||!this.enabled){
+      this.groundRush?.gain.setTargetAtTime(0,this.ctx.currentTime,.05);
+      this.weatherGain?.gain.setTargetAtTime(0,this.ctx.currentTime,.06);
+      this.thunderVoice?.stop();this.thunderVoice=null;
+    }
     const audible=live&&this.enabled&&this.engineAudible;
     if(this.engine)this.engine.gain.setTargetAtTime(audible ? .085:0,this.ctx.currentTime,.09);
     if(this.chipEngineGain)this.chipEngineGain.gain.setTargetAtTime(audible ? .30:0,this.ctx.currentTime,.04);
@@ -129,6 +136,9 @@ export class Radio {
     const power=Math.max(0,Math.min(1,(speed-210)/540)),t=this.ctx.currentTime;
     const proximity=Math.max(0,Math.min(1,1-clearance/48));
     this.groundRush.gain.setTargetAtTime(.15*proximity**2*(.28+.72*power),t,.22);
+    const {kind='clear',intensity=0,gust=0}=game.weather??{};
+    this.weatherFilter.frequency.setTargetAtTime(kind==='clear'?390:kind==='sand'?650:2150,t,.18);
+    this.weatherGain.gain.setTargetAtTime((kind==='sand'?.23:.19)*intensity+.22*gust,t,.18);
     if(!this.engineAudible){
       this.chipEngineGain.gain.setTargetAtTime(0,t,.10);
       this.engine.gain.setTargetAtTime(0,t,.14);
@@ -154,6 +164,23 @@ export class Radio {
     this.turbine.frequency.setTargetAtTime(42+power*78+(boost?9:0)-sputter*15,t,.14);
     this.engineFilter.frequency.setTargetAtTime(185+power*530+(boost?155:0)+sputter*720,t,.12);
     this.engine.gain.setTargetAtTime(.065+power*.052+(game.roll ? .024:0)+sputter*.045,t,.10);
+  }
+  thunder(){
+    if(!this.enabled||!this.live||!this.noise||this.thunderVoice)return;
+    const a=this.ctx,t=a.currentTime,source=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
+    source.buffer=this.noise;source.playbackRate.value=.68;
+    filter.type='lowpass';filter.Q.value=.72;
+    filter.frequency.setValueAtTime(345,t);filter.frequency.exponentialRampToValueAtTime(68,t+2.4);
+    gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(.58,t+.13);
+    gain.gain.exponentialRampToValueAtTime(.27,t+.65);gain.gain.exponentialRampToValueAtTime(.39,t+.84);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+2.5);
+    source.connect(filter);filter.connect(gain);gain.connect(this.effects);
+    this.thunderVoice=source;
+    source.onended=()=>{
+      if(this.thunderVoice===source)this.thunderVoice=null;
+      source.disconnect();filter.disconnect();gain.disconnect();
+    };
+    source.start(t);source.stop(t+2.52);
   }
   tone(frequency,duration,level=.1,delay=0,type='sine',end=frequency,bus=this.effects) {
     if(!this.enabled || !this.ctx)return;
@@ -248,6 +275,7 @@ export class Radio {
     }
   }
   event(type,data) {
+    if(type==='thunder'){this.thunder();return;}
     if(['start','resume','pause','won','lost','briefing','lessonRetry'].includes(type)){
       this.stopWarning();if(type!=='lost'||data!=='missile')this.stopChips();this.queue.reset();
     }

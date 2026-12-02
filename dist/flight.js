@@ -1,13 +1,13 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=ui-12';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=flaps-15';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=weather-22';
 import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flaps-15';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=orbit-16';
+import {MISSIONS} from './missions.js?v=weather-22';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
-import {scanTerrain,advisedRoll} from './ground-awareness.js';
+import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=night-13';
 import {desertHeight} from './desert-map.js?v=desert-10';
@@ -32,8 +32,8 @@ function moveMarker(body,dt) {
 }
 
 export class Flight {
-  constructor(emit=()=>{},random=Math.random) {
-    this.emit=emit;this.random=random;
+  constructor(emit=()=>{},random=Math.random,weather=null) {
+    this.emit=emit;this.random=random;this.weather=weather;
     this.coastalHeightAt=()=>0;
     this.heightAt=(x,z)=>this.ground?desertHeight(x,z):this.coastalHeightAt(x,z);
     this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';this.profile='arcade';this.mode='ready';this.clear();
@@ -59,6 +59,7 @@ export class Flight {
   }
   clear() {
     this.releasePilot();
+    this.weather?.reset();
     Object.assign(this,{
       raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
@@ -120,6 +121,7 @@ export class Flight {
       }
       this.spawnWave();
     }
+    this.weather?.start(id);
     this.emit('start');
   }
   startTraining(){
@@ -233,10 +235,12 @@ export class Flight {
       this.emit('wingBreak',this.wingLoss);return;
     }
     const airSpeed=this.speed/9,travel=airSpeed*Math.cos(this.pathPitch);
+    const {windX=0,windY=0,windZ=0}=this.weather??{};
+    const climb=airSpeed*Math.sin(this.pathPitch)+windY;
     const sn=Math.sin(this.trackYaw),cs=Math.cos(this.trackYaw);
     const ox=this.x,oz=this.z,oh=this.alt;
-    this.x+=travel*sn*dt;this.z+=travel*cs*dt;
-    this.alt=Math.max(-3,this.alt+airSpeed*Math.sin(this.pathPitch)*dt);
+    this.x+=(travel*sn+windX)*dt;this.z+=(travel*cs+windZ)*dt;
+    this.alt=Math.max(-3,this.alt+climb*dt);
     this.clearance=this.alt-this.heightAt(this.x,this.z);
     const descent=dt>0?(oh-this.alt)/dt:0;
     this.sinkWarning=descent>(this.sinkWarning?9:15) && this.clearance<(this.sinkWarning?105:86);
@@ -252,7 +256,7 @@ export class Flight {
     this.warningIn-=dt;
     if(this.warningIn<=0){
       this.warningIn=.12;
-      scanTerrain(this,travel,airSpeed*Math.sin(this.pathPitch));
+      scanTerrain(this,travel,climb);
     }
   }
   fallWithoutWing(dt){
@@ -496,6 +500,11 @@ export class Flight {
     if(this.mode!=='live')return;
     this.time+=dt;this.waveTime+=dt;
     if(this.wingLoss){this.fallWithoutWing(dt);return;}
+    if(this.weather){
+      const height=this.ground?this.clearance*METRES_PER_UNIT:this.raid?sortieAltitude(this):this.alt*METRES_PER_UNIT;
+      const event=this.weather.advance(dt,height,this.yaw);
+      if(event)this.emit(event==='thunder'?'thunder':'weather',event);
+    }
     this.advanceEngine(dt);
     if(this.mode!=='live')return;
     const before=this.ground?{x:this.x,z:this.z,alt:this.alt}:null;

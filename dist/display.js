@@ -1,25 +1,26 @@
-import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=pixel-20';
+import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=weather-22';
 import {RenderBudget} from './render-budget.js?v=smooth-14';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=type-21';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=flaps-15';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=pixel-20';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=weather-22';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=pixel-20';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=weather-22';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=type-21';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=weather-22';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=orbit-16';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=weather-22';
 import {Scenery} from './scenery.js?v=orbit-16';
 import {Coast} from './coast.js?v=smooth-14';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
+import {WING_LIMIT} from './aerodynamics.js?v=weather-22';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=orbit-16';
-import {drawSupportF35} from './support-f35.js?v=pixel-20';
+import {drawSupportF35} from './support-f35.js?v=weather-22';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=type-21';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
+import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=weather-22';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
@@ -239,7 +240,7 @@ export class Display {
     if(ground){
       this.desert??=new Scenery(desertArt(this.art));
       this.desert.resize(v,profile);
-      this.desert.draw(c,cam,v,this.clock);drawGroundScene(c,cam,v,game,menu);
+      this.desert.draw(c,cam,v,this.clock);
     }else if(night){
       this.prepareNight();this.night.resize(v,profile);
       this.night.draw(c,cam,v,this.clock);
@@ -249,10 +250,12 @@ export class Display {
       this.scenery.resize(v,profile);
       this.scenery.draw(c,cam,v,this.clock,Boolean(game.raid));this.coast.surface(c,cam,v,this.clock,false,profile.props);
     }
-    if(menu&&ground){c.restore();return;}
     if(game.raid){
       drawStratosphere(c,v,cam,sortieAltitude(game));drawRunway(c,v,cam,game.raid.strip);
     }
+    if(!menu)drawWeatherVeil(c,cam,v,game.weather,night,this.reduce);
+    if(ground)drawGroundScene(c,cam,v,game,menu);
+    if(menu&&ground){c.restore();return;}
     if(chase&&!menu&&!game.wingLoss&&game.mode!=='lost')this.jetShadow(game,cam,v);
     if(game.lesson?.gate&&!game.rear)drawLessonGate(c,v,cam,game.lesson.gate);
     const ordered=[...bots].sort((a,b)=>b.range-a.range);
@@ -262,6 +265,7 @@ export class Display {
     if(!menu){
       this.drawProjectiles(game,cam,v,release);this.drawEffects(game,cam,v,chase);
       if(!this.reduce&&!this.orbiting)this.airflow(game,v);
+      drawWeatherParticles(c,cam,v,game.weather,!chase,profile.props,this.reduce);
     }
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
@@ -409,9 +413,11 @@ export class Display {
       }
       if(w.crashed||!p.visible||p.depth<5||p.x< -95||p.x>v.w+95||p.y< -70||p.y>v.h+65||game.terrainBetween(cam,w))continue;
       const size=clamp(v.f*13/p.depth,8,130);
+      const opacity=c.globalAlpha;c.globalAlpha*=weatherVisibility(game.weather,p.range);
       drawInterceptContact(c,p.x,p.y,size,0,0,w.model,0,{viewAxes:contactAxes(w,cam),
         powered:w.hp>0,onFire:w.hp<45,rounds:0,time:this.clock,reduced:this.reduce,
         throttle:w.speed});
+      c.globalAlpha=opacity;
       if(w.fire>0&&w.aim){
         const at=project(w.aim,cam,v),t=1-w.fire/.31;
         const start=[p.x+(at.x-p.x)*Math.max(0,t-.21),p.y+(at.y-p.y)*Math.max(0,t-.21)];
@@ -449,6 +455,7 @@ export class Display {
     const tilt=b.bank*ca-b.pitch*sa-cam.bank;
     const sx=Math.sin(b.heading),cz=Math.cos(b.heading);
     const smoked=b.hp<55;
+    const opacity=c.globalAlpha;c.globalAlpha*=weatherVisibility(game.weather,p.range);
     for(const engine of [-1,1]){
       const side=engine*(smoked?1.5:2.0),ageOffset=demo?4.5:3.4;
       let last=null;
@@ -478,6 +485,7 @@ export class Display {
       const exhaust=project({x:b.x-sx*4,z:b.z-cz*4,alt:b.alt-.55},cam,v);
       if(exhaust.visible)dot(c,exhaust.x,exhaust.y,clamp(size*.015,.65,2.4),'#ffd19c');
     }
+    c.globalAlpha=opacity;
     if(demo){
       if(b.id!==2)return;
       const h=size*.43;brackets(c,p.x,p.y,h,'rgba(253,205,144,.78)',Math.max(4,h*.19));

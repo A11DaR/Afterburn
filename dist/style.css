@@ -541,6 +541,9 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .shell.in-flight{position:relative;grid-template-rows:clamp(43px,6.8vh,64px) minmax(0,1fr)}
 .in-flight .console{grid-template-rows:clamp(24px,3.8vh,36px) minmax(0,1fr)}
 .in-flight .rail{font-size:clamp(.73rem,.98vw,.9rem);letter-spacing:.045em}
+#weather-status{padding:2px 5px;border:1px solid #567581;border-radius:3px;color:#c0d8e4;background:#243640}
+#weather-status[data-kind=storm]{color:#e6deff;border-color:#7d6d9b;background:#3a314e}
+#weather-status[data-kind=sand]{color:#ffdda5;border-color:#947548;background:#4e3b28}
 .in-flight .annunciators,.in-flight .instruments,.in-flight .controls{display:none}
 .combat-hud{position:absolute;z-index:2;top:3.3%;right:2.1%;display:grid;gap:4px;padding:5px 8px;
   pointer-events:none;color:#edf1d9;background:#15242bdc;border:1px solid #8a9f909e;

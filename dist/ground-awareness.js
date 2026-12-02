@@ -3,8 +3,10 @@ export const METRES_PER_UNIT = 3.048;
 
 export function scanTerrain(plane, travel, climb) {
   const sn = Math.sin(plane.trackYaw), cs = Math.cos(plane.trackYaw);
+  const {windX=0,windZ=0}=plane.weather??{};
   const clearanceAt = (seconds, forward, right) => plane.alt + climb * seconds -
-    plane.heightAt(plane.x + forward * sn + right * cs, plane.z + forward * cs - right * sn);
+    plane.heightAt(plane.x + forward * sn + right * cs + windX * seconds,
+      plane.z + forward * cs - right * sn + windZ * seconds);
 
   const wasDanger = plane.groundWarning;
   const shortMargin = Math.min(...[.4, .9, 1.55].map(t => clearanceAt(t, travel * t, 0)));

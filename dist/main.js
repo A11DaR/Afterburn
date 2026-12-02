@@ -2,22 +2,23 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=pixel-20';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=orbit-16';
+import {drawAircraftCard} from './intercept-art.js?v=weather-22';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=weather-22';
 import {loadArt} from './scenery.js?v=orbit-16';
-import {Display} from './display.js?v=type-21';
-import {Radio} from './audio.js?v=pixel-20';
+import {Display} from './display.js?v=weather-22';
+import {Radio} from './audio.js?v=weather-22';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
-import {METRES_PER_UNIT} from './ground-awareness.js';
+import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
+import {WING_LIMIT} from './aerodynamics.js?v=weather-22';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
-import {HangarScene} from './hangar-scene.js?v=pixel-20';
-import {bindHangar} from './hangar.js?v=type-21';
+import {HangarScene} from './hangar-scene.js?v=weather-22';
+import {bindHangar} from './hangar.js?v=weather-22';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
+import {SortieWeather} from './weather.js?v=weather-22';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -31,7 +32,9 @@ function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
 function setText(node,s){if(node.textContent!==String(s))node.textContent=String(s);}
 let display,loadError=false,noticeLife=0,noticeCopy='',lastFrame=performance.now(),readoutTimer=0;
 let lastDraw=0,nextDraw=0,nightWarmPending=false;
-const game=new Flight(onEvent),hangarScene=new HangarScene(el('hangar-art'));
+const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'));
+const weatherStatus=el('weather-status');
+const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],rain:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
 try{
   game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
   game.selectInterceptStart(localStorage.getItem('afterburn-intercept-start'));
@@ -389,6 +392,12 @@ function refreshReadouts(){
   paintWarnings();
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live';
+  const weather=game.weather,conditions=weather.intensity>.11?weather.kind:weather.gust>.38?'gust':null;
+  weatherStatus.hidden=!live||!conditions;
+  if(!weatherStatus.hidden){
+    weatherStatus.dataset.kind=conditions;
+    setText(weatherStatus,tr(...weatherCopy[conditions]));
+  }
   updateEnginePanel(live,lang);
   const raid=game.raid,lesson=game.lesson,ground=game.ground,awacs=el('awacs-panel'),strike=el('strike-panel');
   awacs.hidden=!live||!raid;
@@ -481,7 +490,8 @@ function refreshReadouts(){
     const caption=raid?tr('НАД БАЗОЙ','ABOVE BASE'):game.night?tr('НАД МОРЕМ','ABOVE SEA'):words.altLabel;
     altitude.lang=lang;altitude.setAttribute('aria-label',title);altitude.title=title;
     setText(el('alt-caption'),caption);setText(el('alt-value'),metres);setText(el('alt-unit'),words.metres);
-    const climb=Math.round(raid?sortieClimbRate(game):game.speed/9*Math.sin(game.pathPitch)*METRES_PER_UNIT),rate=el('climb-rate');
+    const climb=Math.round(raid?sortieClimbRate(game)+(raid.onGround?0:weather.windY*METRES_PER_MAP_UNIT):
+      (game.speed/9*Math.sin(game.pathPitch)+weather.windY)*METRES_PER_UNIT),rate=el('climb-rate');
     setText(rate,(climb>0?'↑':climb<0?'↓':'→')+' '+Math.abs(climb)+' '+words.rateUnit);
     rate.title=words.rateTitle;
     altitude.style.setProperty('--tape-shift',(metres*.6%12).toFixed(1)+'px');

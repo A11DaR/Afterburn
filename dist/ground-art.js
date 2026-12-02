@@ -1,6 +1,7 @@
 import {tr,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
+import {weatherVisibility} from './weather-art.js?v=weather-22';
 
 const unitPaint={tank:['#5b6251','#aa9d70','#7d7c59'],sam:['#525c50','#969c76','#686f55'],rock:['#865746','#c89364','#a16a4e']};
 const outposts=[[476,249,9,5],[479,264,5,4],[565,340,8,4],[492,781,7,5],[522,853,6,4],[478,945,6,5],
@@ -87,11 +88,14 @@ export function drawGroundScene(c,cam,v,game,menu){
     .filter(({p})=>p.visible&&p.range<620&&p.x> -90&&p.y> -80&&p.x<v.w+90&&p.y<v.h+80);
   nearby.sort((a,b)=>b.p.depth-a.p.depth);
   const cue=menu?null:game.inSight(v,true);
+  const opacity=c.globalAlpha;
   for(const {t,p} of nearby){
     if(!menu&&game.terrainBetween(cam,t))continue;
     const span=clamp((t.kind==='rifle'?3.9:t.kind==='rock'?t.size:4.4)*v.f/p.depth,4,96);
+    c.globalAlpha=opacity*weatherVisibility(game.weather,p.range);
     if(t.kind==='rifle')infantry(c,t,cam,v);
     else if(p.depth>5)drawBlocks(c,t,cam,v,game);
+    c.globalAlpha=opacity;
     if(t.kind==='rock'||menu)continue;
     if(t.flash>0){
       const r=Math.max(1.4,Math.min(9,span*.19)*(t.flash/.36+.31));
