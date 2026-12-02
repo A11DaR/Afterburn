@@ -26,7 +26,7 @@ for(const id of fleet){
   assert.equal(p.lockId,null);
   const rockets=p.rockets,rounds=p.rounds,firstSpeed=p.speed;
   const dossier=AIRCRAFT_DOSSIERS[id],catalogue=hangarLoadout(id,'night');
-  assert.ok(dossier.history.length>=2&&dossier.history.every(([,ru,en])=>ru&&en));
+  assert.ok(dossier.history.length>=2&&dossier.history.every(paragraph=>paragraph.length===2&&paragraph.every(text=>typeof text==='string'&&text.trim())));
   if(id!=='bomber'){
     assert.ok(dossier.specs.speed.value>0&&dossier.specs.ceiling>0&&dossier.specs.range>0);
     assert.ok(dossier.sources.every(([url])=>url.startsWith('https://'))&&dossier.sources.length>0);
@@ -62,7 +62,7 @@ for(const id of fleet){
 }
 assert.equal(hangarLoadout('mig25','intercept').missiles.get('Р-40'),4);
 assert.equal(hangarLoadout('f18','dogfight').missiles.get('AIM-9X'),2);
-assert.equal(hangarLoadout('f22','dogfight').internal,true);
+assert.equal(hangarLoadout('f22','dogfight').missiles.get('AIM-120C'),2);
 assert.equal(hangarLoadout('su25','desert').missiles.get('Х-25МЛ'),4);
 assert.equal(hangarLoadout('bomber','intercept'),null);
 

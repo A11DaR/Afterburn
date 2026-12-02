@@ -15,7 +15,7 @@ import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
 import {HangarScene} from './hangar-scene.js?v=orbit-16';
-import {bindHangar} from './hangar.js?v=hangar-17';
+import {bindHangar} from './hangar.js?v=stories-18';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
 

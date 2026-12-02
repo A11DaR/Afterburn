@@ -395,10 +395,9 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .hangar-pane h4{margin:16px 0 4px;color:#f3c59c;font:700 1rem var(--sans)}
 .hangar-note,.hangar-game-note{margin:12px 0 0;color:#bacad1;font:.87rem/1.48 var(--sans)}
 .hangar-game-note{margin:0 0 10px;color:#e1e9e9}
-.hangar-timeline{display:grid;gap:14px;margin:1px 0 0;padding:0;list-style:none}
-.hangar-timeline li{border-left:2px solid #b68c69;padding:0 0 0 12px}
-.hangar-timeline b{color:#ffc68f;font:700 .95rem var(--mono)}
-.hangar-timeline p{margin:4px 0 0;color:#dfe8ec;font:.94rem/1.46 var(--sans)}
+.hangar-story{max-width:47ch;color:#dfe8ec;font:1rem/1.6 var(--sans)}
+.hangar-story p{margin:0}
+.hangar-story p+p{margin-top:1em}
 .hangar-sources{margin-top:14px;color:#bbcdd5;font:.83rem/1.35 var(--sans)}
 .hangar-sources summary{cursor:pointer;width:max-content}
 .hangar-sources ul{padding-left:17px;margin:7px 0}

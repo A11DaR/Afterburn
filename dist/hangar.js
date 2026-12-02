@@ -1,4 +1,4 @@
-import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=hangar-17';
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=stories-18';
 import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=orbit-16';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
@@ -37,7 +37,7 @@ export function hangarLoadout(id,mode){
     missiles.set(type.name,(missiles.get(type.name)??0)+1);
   }
   return {missiles,rounds:flight.rounds,flares:flight.flares,lock:flight.lockSeconds,
-    speed:flight.speed,radar:flight.equipment?.radar,internal:id==='f22'||id==='f35'};
+    speed:flight.speed,radar:flight.equipment?.radar};
 }
 
 function node(tag,text,css){
@@ -87,13 +87,9 @@ function showSpecs(panel,record){
 }
 
 function showHistory(panel,record){
-  const list=node('ol',null,'hangar-timeline');
-  for(const [label,ru,en] of record.history){
-    const row=node('li'),year=copy(label);
-    row.append(node('b',tr(year,year.replace(/-е$/,'s'))),node('p',tr(ru,en)));
-    list.append(row);
-  }
-  panel.replaceChildren(list);
+  const story=node('div',null,'hangar-story');
+  story.append(...record.history.map(paragraph=>node('p',copy(paragraph))));
+  panel.replaceChildren(story);
 }
 
 function showGame(panel,id,record){
@@ -108,7 +104,6 @@ function showGame(panel,id,record){
     const missiles=[...data.missiles].map(([type,count])=>(night?'':count+' × ')+flightName(type)).join(', ');
     panel.append(node('h4',modeName(mode)),readings([
       [tr('Ракеты','Missiles'),missiles,night?tr('Боезапас пополняется','Unlimited ammunition'):null],
-      [tr('Размещение ракет','Missile carriage'),data.internal?tr('Внутренний отсек','Internal bay'):null],
       [tr('Боезапас пушки','Gun ammunition'),night?'∞':number(data.rounds)],
       [tr('Ловушки','Flares'),number(data.flares)],
       [tr('Время захвата','Lock time'),night?tr('Свободный пуск','Free launch'):number(data.lock)+tr(' с',' s')],
