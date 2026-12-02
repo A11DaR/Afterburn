@@ -8,7 +8,7 @@ import {MISSIONS} from './missions.js?v=airframes-3';
 import {arcadeAxes} from './pilot-assist.js';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=airframes-3';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
-import {missileStation} from './missile-stores.js?v=launch-8';
+import {missileStation} from './missile-stores.js?v=missiles-9';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;

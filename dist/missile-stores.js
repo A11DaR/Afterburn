@@ -1,13 +1,20 @@
 import {clamp} from './geometry.js?v=camera-4';
 
-// Dimensions and station positions are in game-model units.
-const aim120={name:'AIM-120C',length:.70,radius:.029,tail:.079,mid:.063,wing:.55,nose:'aab8b9'};
-const aim9x={name:'AIM-9X',length:.57,radius:.023,tail:.065,mid:.047,wing:.74,nose:'3e6269'};
-const aim9m={...aim9x,name:'AIM-9M',tail:.092,mid:.059,wing:.69,nose:'435963'};
-const r40={name:'Р-40',length:.88,radius:.044,tail:.122,mid:.135,wing:.48,nose:'ddd6bd'};
-const r27={name:'Р-27',length:.75,radius:.032,tail:.092,mid:.112,wing:.53,nose:'8c9b9a'};
-const r73={name:'Р-73',length:.58,radius:.027,tail:.073,mid:.056,wing:.70,nose:'4d6869'};
-const r77={name:'Р-77-1',length:.69,radius:.034,tail:.088,mid:.047,wing:.56,nose:'a1a89c',grid:true};
+// Game-model dimensions. Fin outlines run from the engine (0) to the nose (1).
+const aim120={name:'AIM-120C',length:.68,radius:.018,noseLength:.225,nose:'b2bdba',skin:'d2d7ce',
+  fins:[[.046,.232,.135,.077,.042],[.045,.665,.53,.469,.421]]};
+const aim9x={name:'AIM-9X',length:.54,radius:.014,noseLength:.145,nose:'646f69',skin:'c4c9bf',
+  fins:[[.043,.25,.164,.097,.062],[.035,.815,.743,.697,.659]]};
+const aim9m={name:'AIM-9M',length:.57,radius:.015,noseLength:.15,nose:'626a66',skin:'d0d3c8',
+  fins:[[.071,.255,.137,.062,.04],[.039,.818,.727,.69,.668]]};
+const r40={name:'Р-40',length:.86,radius:.030,noseLength:.26,nose:'d0c9ad',skin:'d9d9c8',
+  fins:[[.089,.236,.132,.063,.034],[.115,.675,.451,.370,.34]]};
+const r27={name:'Р-27',length:.74,radius:.021,noseLength:.245,nose:'a5b0a8',skin:'d8d9d0',
+  fins:[[.071,.235,.123,.079,.064],[.088,.679,.514,.458,.317]]};
+const r73={name:'Р-73',length:.56,radius:.016,noseLength:.145,nose:'566663',skin:'cdd0c4',
+  fins:[[.052,.31,.181,.102,.063],[.041,.822,.75,.698,.674],[.030,.666,.592,.539,.516]]};
+const r77={name:'Р-77-1',length:.68,radius:.022,noseLength:.24,nose:'9ea9a1',skin:'c8cec3',grid:true,
+  fins:[[.069,.231,.206,.111,.088],[.040,.679,.589,.535,.452]]};
 const pair=(type,x,y,z)=>[-x,x].map(x=>({type,x,y,z}));
 
 export const missileStations={

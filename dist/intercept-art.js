@@ -1,5 +1,6 @@
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=launch-8';
+import {missileStations} from './missile-stores.js?v=missiles-9';
+import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
 const BODY=0,WING=1,FLAP=2,BURNER=3,ENGINE_FIRE=4,CORE=5,NOSE_GEAR=6,MAIN_GEAR=7,TAIL=8,CANOPY=9;
@@ -88,32 +89,37 @@ function palette(hex){
   colourCache.set(hex,ramp);return ramp;
 }
 
-function makeMesh(id){
-  const design=designs[id],verts=[],faces=[],seen=new Map();
-  const isFlanker=id==='escort'||id.startsWith('su'),tandem=id==='escort'||id==='su30';
-  const single=id==='f16';
+function meshWriter(){
+  const verts=[],faces=[],seen=new Map();
   const vertex=(p,part)=>{
     const key=part+'|'+p.map(v=>Math.round(v*100000)).join(',');
     if(!seen.has(key)){seen.set(key,verts.length);verts.push([...p,part]);}
     return seen.get(key);
   };
-  const tailFinPart=TAIL;
-  const tipRise={mig25:-.072,f15c:.017,escort:-.038,bomber:.105}[id]??(isFlanker?-.038:.025);
-  const wingLift=design.wingLift??0,wingThickness=design.wingThickness??.035;
   function face(points,hex,part=BODY,out=[0,1,0]){
-    if(Math.abs(part)===WING||Math.abs(part)===FLAP){
-      points=points.map(([x,y,z])=>{
-        const span=cap((Math.abs(x)-.22)/(id==='bomber'?.97:.78),0,1);
-        const rootArch=isFlanker?.042*4*span*(1-span):0;
-        return [x,y+wingLift+tipRise*span+rootArch,z];
-      });
-    }
     const [a,b,c]=points,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
     const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
     const sign=nx*out[0]+ny*out[1]+nz*out[2]<0?-1:1;
     const normal=sign/(Math.hypot(nx,ny,nz)||1);nx*=normal;ny*=normal;nz*=normal;
     faces.push({points:points.map(p=>vertex(p,part)),ramp:palette(hex),normal:[nx,ny,nz],part});
+  }
+  return {verts,faces,face};
+}
+
+function makeMesh(id){
+  const design=designs[id],{verts,faces,face:writeFace}=meshWriter();
+  const isFlanker=id==='escort'||id.startsWith('su'),tandem=id==='escort'||id==='su30';
+  const single=id==='f16',tailFinPart=TAIL;
+  const tipRise={mig25:-.072,f15c:.017,escort:-.038,bomber:.105}[id]??(isFlanker?-.038:.025);
+  const wingLift=design.wingLift??0,wingThickness=design.wingThickness??.035;
+  const wingOffset=x=>{
+    const span=cap((Math.abs(x)-.22)/(id==='bomber'?.97:.78),0,1);
+    return wingLift+tipRise*span+(isFlanker?.042*4*span*(1-span):0);
+  };
+  function face(points,hex,part=BODY,out=[0,1,0]){
+    if(Math.abs(part)===WING||Math.abs(part)===FLAP)points=points.map(([x,y,z])=>[x,y+wingOffset(x),z]);
+    writeFace(points,hex,part,out);
   }
   const ring=(x,y,z,rx,ry,section=round)=>section.map(([u,v])=>[x+rx*u,y+ry*v,z]);
   function loft(rings,hex,part=BODY){
@@ -474,23 +480,20 @@ function makeMesh(id){
   }else{
     const stations=missileStations[id]??[];
     for(const [slot,m] of stations.entries()){
-      const {x,y,z,type}=m,{length,radius}=type;
+      const {x,y,z,type}=m,{radius}=type;
       const pylon=PYLON+slot,store=STORE+slot;
-      const railTop=Math.max(y+radius+.018,design.wingLift??.008);
-      face([[x,railTop,z+.19],[x,railTop,z-.17],[x,y+radius,z-.14],[x,y+radius,z+.15]],design.shadow,pylon,[Math.sign(x),0,0]);
-      loft([ring(x,y+radius+.006,z+.16,.024,.015),ring(x,y+radius+.006,z-.17,.024,.014)],design.light,pylon);
-      const at=(t,r)=>ring(x,y,z+(t-.5)*length,radius*r,radius*r);
-      loft([at(1,.05),at(.89,.63),at(.77,1)],type.nose,store);
-      loft([at(.77,1),at(.69,1)],'d6d9ca',store);
-      loft([at(.69,1),at(.65,1)],'ae9465',store);
-      loft([at(.65,1),at(.19,1),at(.07,.94)],'d5d9cd',store);
-      loft([at(.07,.94),at(0,.81)],'596765',store);
-      for(const angle of [0,Math.PI*.5,Math.PI,Math.PI*1.5]){
-        const sn=Math.sin(angle),cs=Math.cos(angle);
-        const fin=(r,t)=>[x+r*cs,y+r*sn,z+(t-.5)*length];
-        face([fin(radius,.22),fin(type.tail,type.grid?.21:.116),fin(type.tail,.038),fin(radius,.03)],'aab7b0',store,[sn,-cs,0]);
-        face([fin(radius,type.wing+.105),fin(type.mid,type.wing-.064),fin(type.mid,type.wing-.119),fin(radius,type.wing-.134)],'c0c8bd',store,[sn,-cs,0]);
+      const railY=y+radius+.005,railTop=Math.max(railY+.004,wingOffset(x)-wingThickness*.65);
+      const hand=Math.sign(x),base=x-(Math.abs(x)>.91?hand*.028:0);
+      for(const side of [-1,1]){
+        const offset=side*.008;
+        face([[base+offset,railTop,z+.11],[base+offset,railTop,z-.12],
+          [x+offset,railY,z-.105],[x+offset,railY,z+.082]],side>0?'82908c':design.shadow,pylon,[side,0,0]);
       }
+      loft([ring(x,railY,z+.119,.007,.006),ring(x,railY,z+.082,.014,.008),
+        ring(x,railY,z-.124,.013,.008)],'87928e',pylon);
+      missileFacets(type,(points,color,normal)=>{
+        face(points.map(([dx,dy,dz])=>[dx+x,dy+y,dz+z]),color,store,normal);
+      });
     }
   }
   return {design,verts,faces,length:bodyLength[id],stations:missileStations[id]};
@@ -680,4 +683,24 @@ export function mountedMissilePoint(jet,model,station,x=0,y=0,z=0){
   const [ax,ay,az]=jet.viewAxes,scale=jet.span/2;
   const X=station.x+x,Y=station.y+y,Z=(station.z+z)*(bodyLength[model]??1);
   return {x:jet.x+scale*(X*ax[0]+Y*ay[0]+Z*az[0]),y:jet.y+scale*(X*ax[1]+Y*ay[1]+Z*az[1])};
+}
+
+const missileMeshes=new WeakMap();
+export function missileView(angle){
+  return previewAxes(1.14,0,angle,{});
+}
+
+export function drawMissileModel(ctx,p,type,scale,axes,aircraftId){
+  let model=missileMeshes.get(type);
+  if(!model){
+    const {verts,faces,face}=meshWriter();
+    missileFacets(type,(points,color,normal)=>face(points,color,BODY,normal));
+    model={design:{},length:1,verts,faces};
+    missileMeshes.set(type,model);
+  }
+  const length=bodyLength[aircraftId]??1;
+  const [right,up,forward]=axes;
+  const viewAxes=length===1?axes:[right,up,[forward[0]*length,forward[1]*length,forward[2]*length,forward[3]]];
+  paint(ctx,model,p.x,p.y,scale*2,0,0,0,{viewAxes});
+  return viewAxes[2];
 }
