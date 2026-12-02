@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=panel-6">
+<link rel="stylesheet" href="style.css?v=desert-10">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -29,7 +29,7 @@
   <section class="console" aria-label="Игровой экран">
     <div class="rail">
       <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">К ВЫЛЕТУ ГОТОВ</span><span id="mission-name">ПЕРЕХВАТ</span></div>
-      <div class="mission-data"><span id="exit-readout" hidden></span><span><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count">СБИТО <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
+      <div class="mission-data"><span id="exit-readout" hidden></span><span><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">СБИТО</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
     </div>
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="Вид из кабины МиГ-25" aria-describedby="flight-help"></canvas>
@@ -44,6 +44,7 @@
           <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b>Перехват</b><small>Эшелон 25 км</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b>Догфайт</b><small>Дуэли 1 × 1</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><span><b>Патруль</b><small>Три волны</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="desert"><span><span><b>Штурмовка</b><small>Три сектора пустыни</small></span></span></label>
         </fieldset>
         <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 Р-40</small></span></span></label>
@@ -58,6 +59,10 @@
           <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>AIM-9M · Быстрый крен</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>AIM-120C · Дальний обзор</small></span></span></label>
         </fieldset>
+        <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend>Штурмовик</legend>
+          <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C</b><small>Thunderbolt II · 676 км/ч</small></span></span></label>
+          <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b>Су-25</b><small>Frogfoot · 1000 км/ч</small></span></span></label>
+        </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
           <label><input type="radio" name="profile" value="classic"><span>Классика</span></label>
@@ -69,6 +74,10 @@
       </div>
       <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" hidden>
         <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
+      </aside>
+      <aside class="awacs-panel strike-panel" id="strike-panel" aria-label="Наземный сектор" hidden>
+        <div><b id="strike-sector"></b><span id="strike-remaining"></span></div>
+        <p id="strike-message" role="status"></p>
       </aside>
       <div class="combat-hud" id="combat-hud" role="group" aria-label="Состояние и боезапас" hidden>
         <div class="combat-hud__flight"><b id="hud-speed" title="Скорость">0 уз</b><span id="hud-load" title="Перегрузка">1,0 g</span><span id="hud-hull" title="Состояние корпуса">100%</span></div>
@@ -146,6 +155,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=missiles-9"></script>
+<script type="module" src="main.js?v=desert-10"></script>
 </body>
 </html>

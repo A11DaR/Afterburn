@@ -35,7 +35,18 @@ const layouts={
     brow:[[0,57],[130,42],[291,33],[343,22],[382,12],[518,12],[557,22],[609,33],[770,42],[900,57]],
     screens:[[145,83,145,92,'flight','FLIGHT','color'],[314,66,273,111,'radar','CONTACTS','color'],
       [611,83,145,92,'stores','STORES','color'],[179,43,87,27,'systems','STATUS','color'],[635,43,87,27,'systems','ENGINE','color']],
-    keypad:[390,32,120,24],lamp:[515,40,107]}
+    keypad:[390,32,120,24],lamp:[515,40,107]},
+  a10:{body:'#383e38',rim:'#889589',glass:'#cde3a9',dim:'#516a55',frame:'hornet',wide:.91,depth:.284,
+    brow:[[0,53],[124,45],[178,26],[315,26],[360,37],[383,16],[517,16],[542,37],[731,24],[785,40],[900,53]],
+    screens:[[174,57,150,106,'flight','FLIGHT','square'],[579,57,150,106,'stores','GUN','square']],
+    dials:[[384,111,22,'speed'],[450,109,29,'attitude'],[518,111,22,'altitude'],[449,165,16,'load']],
+    keypad:[383,37,135,21],lamp:[580,37,128]},
+  su25:{body:'#425851',rim:'#83977c',glass:'#c5daae',dim:'#56745e',frame:'split',wide:.83,depth:.278,
+    brow:[[0,50],[151,39],[253,29],[349,29],[381,10],[518,10],[558,35],[705,27],[804,40],[900,52]],
+    screens:[[614,65,110,97,'stores','ОРУЖИЕ','crt']],
+    dials:[[210,110,24,'speed'],[284,110,25,'climb'],[376,105,23,'altitude'],[449,105,30,'attitude'],[533,105,25,'power'],
+      [351,157,17,'aoa'],[447,162,18,'heading'],[532,159,17,'load']],
+    keypad:[607,42,126,21],lamp:[335,43,154]}
 };
 
 export function cockpitFor(game){
@@ -176,9 +187,10 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
     for(const sx of [x+6,x+w-6])for(let i=0;i<6;i++)line(ctx,[[sx-2,y+43+i*8],[sx+2,y+43+i*8]],dim);
   }
   if(type==='stores'){
-    text(ctx,game.missileName,x+8,y+33,color,12);
-    text(ctx,'R '+game.rockets+'   F '+game.flares,x+8,y+51,color,12);
-    text(ctx,game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':'READY',x+8,y+70,game.lockId?'#ffc999':dim,10);
+    text(ctx,game.ground?(game.modelId==='a10'?'GAU-8/A':'ПУШКА'):game.missileName,x+8,y+33,color,12);
+    text(ctx,(game.ground?'E '+game.rounds:'R '+game.rockets)+'   F '+game.flares,x+8,y+51,color,12);
+    text(ctx,game.ground?(game.reload>0?'RELOAD':'READY'):game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':'READY',
+      x+8,y+70,game.lockId?'#ffc999':dim,10);
     text(ctx,game.gLoad.toFixed(1)+' G',x+w-8,y+70,color,9,'right');
   }
   if(type==='systems')text(ctx,game.enginePowered?'OK':'OFF',x+w-7,y+16,game.engineFire?'#ffa28f':color,8,'right');
@@ -197,7 +209,7 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
       line(ctx,[[px-2,py],[px+4*side,py-4]],'#a5a792',1.5);
     }
   }
-  const metric=game.modelId==='mig25',alt=game.raid?(game.alt-game.raid.groundEye)*METRES_PER_MAP_UNIT:game.alt*3.048;
+  const metric=game.modelId==='mig25'||game.modelId==='su25',alt=game.raid?(game.alt-game.raid.groundEye)*METRES_PER_MAP_UNIT:game.alt*3.048;
   const climb=Math.round(Math.sin(game.pathPitch)*game.speed/9*(game.raid?METRES_PER_MAP_UNIT:3.048));
   const degrees=headingDegrees(game.yaw),heading=String(Math.round(degrees)%360).padStart(3,'0');
   const power=Math.round(100*game.throttle/756);

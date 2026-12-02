@@ -260,11 +260,23 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .aircraft-options canvas{width:64px;height:auto;image-rendering:pixelated}
 .aircraft-options b,.aircraft-options small{display:block;white-space:nowrap}
 .aircraft-options b{font:700 .93rem var(--sans)}.aircraft-options small{font:.68rem var(--sans);color:#c6d3ce}
-.at-home .sortie-options{grid-template-columns:repeat(3,minmax(0,1fr));max-width:435px}
+.at-home .sortie-options{grid-template-columns:repeat(2,minmax(0,1fr));max-width:435px}
+.at-home .sortie>span{min-height:43px}
 .at-home .sortie>span{padding-inline:7px}.at-home .sortie canvas{display:none}
 .awacs-panel{position:absolute;top:3.3%;left:2.1%;z-index:1;pointer-events:none;width:min(34%,300px);padding:7px 10px 8px;background:#12262ce6;border-left:3px solid #8bd1c0;color:#e1eee1;text-shadow:0 1px #111c21}
 .awacs-panel>div{display:flex;justify-content:space-between;align-items:center;gap:6px;color:#a6e2d4;font:700 .75rem var(--mono);letter-spacing:.08em}
 .awacs-panel>div span,.awacs-panel small{font:600 .63rem var(--mono);letter-spacing:.02em;color:#9ebcb9}
+.strike-panel{background:#2e2923eb;border-left-color:#dcb382}
+.strike-panel>div{color:#f1c89f}.strike-panel>div span{color:#eed6b3;white-space:nowrap}
+.at-home.desert-brief #world{visibility:visible}
+.at-home.desert-brief .briefing-art{display:none}
+.viewport.strike-sortie .combat-hud__stores [title="Ракеты"]{display:none}
+.shell.strike-sortie .controls .binding:has(button[data-code="KeyR"]){display:none}
+@media(max-width:420px){
+  #strike-aircraft-options canvas{width:46px}
+  #strike-aircraft-options small{white-space:normal}
+  .strike-panel>div{align-items:start;flex-direction:column;gap:2px}
+}
 .awacs-panel p{margin:4px 0;font:500 clamp(.74rem,1.04vw,.95rem)/1.22 var(--sans)}
 .awacs-panel small{color:#ffcb90}.aircraft-options[hidden],.awacs-panel[hidden],#climb-binding[hidden]{display:none}
 @media(max-width:600px){.aircraft-options{margin-top:7px;gap:4px}.aircraft-options canvas{width:clamp(39px,10.5vw,47px)}.aircraft-options label>span{gap:4px;padding-inline:5px}.awacs-panel{width:56%;max-width:250px;top:2%;left:2%;padding:4px 6px}.awacs-panel>div span,.awacs-panel small{font-size:.54rem}.at-home .menu-actions{margin-top:9px}}

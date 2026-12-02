@@ -1,5 +1,5 @@
-import {WARNINGS,WarningQueue,warningClip} from './warnings.js';
-import {createChipBank} from './chip.js';
+import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
+import {createChipBank} from './chip.js?v=desert-10';
 import {FlightMusic} from './music.js';
 
 const CHIP_NAMES={dodged:'dodge',botFlare:'decoy'};

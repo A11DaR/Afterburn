@@ -73,7 +73,21 @@ designs.f22={skin:'858f96',light:'c5cdcb',shadow:'485b69',accent:'b9ac89',nose:'
   wing:[[.19,.67],[.50,.38],[1.04,-.10],[.975,-.26],[.62,-.52],[.19,-.57]],
   tail:[[.20,-.62],[.43,-.65],[.77,-.98],[.57,-1.21],[.21,-1.15]],fin:[.243,.57,-.46,.48,-.80,-1.01,-1.04],
   motor:[.174,.134,.68,-1.18],canopy:[.39,1.16,.122,.15]};
-const bodyLength={mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23};
+designs.a10={skin:'8f9990',shadow:'596762',light:'b5beb2',accent:'b9a47a',nose:'8d9891',
+  body:[[1.12,.024,.026,-.016],[1.01,.079,.075,-.011],[.83,.113,.111,.001],[.57,.143,.137,.012],
+    [.17,.171,.136,.012],[-.28,.161,.123,.025],[-.70,.131,.085,.041],[-1.02,.074,.061,.062],[-1.20,.033,.036,.061]],
+  wing:[[.13,.325],[.45,.308],[.994,.207],[1.014,.10],[.988,-.221],[.17,-.343]],
+  tail:[[.075,-.82],[.44,-.837],[.61,-.96],[.60,-1.236],[.084,-1.197]],
+  fin:[.532,.055,-.860,.380,-1.01,-1.207,-1.242],finBase:.037,
+  motor:[.313,.143,-.37,-1.18],motorY:.231,canopy:[.393,.773,.124,.132],canopySill:.128};
+designs.su25={skin:'879075',shadow:'555e4c',light:'b3b298',accent:'af8c64',nose:'788374',
+  body:[[1.28,.012,.020,-.021],[1.13,.066,.073,-.026],[.90,.105,.099,-.018],[.66,.129,.133,-.005],
+    [.225,.163,.137,.002],[-.28,.161,.121,.014],[-.65,.128,.086,.019],[-1.07,.062,.058,.028],[-1.24,.037,.037,.039]],
+  wing:[[.155,.435],[.34,.345],[.968,.094],[1.012,.005],[.951,-.242],[.186,-.384]],
+  tail:[[.093,-.653],[.31,-.76],[.565,-.892],[.535,-1.13],[.098,-1.079]],
+  fin:[0,0,-.43,.464,-.82,-1.132,-1.185],singleTail:true,
+  motor:[.234,.136,.39,-1.114],motorY:-.05,canopy:[.335,.855,.108,.139],canopySill:.119};
+const bodyLength={mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -369,7 +383,7 @@ function makeMesh(id){
         plate(s,[[.105,-.80],[.22,-.74],[.21,-.97],[.12,-1.11]],-.11,.034,design.shadow);
       }else if(design.shoulder){
         fairing(s,design.shoulder,id==='mig25'?'8d9c99':'6e8191');
-      }else if(!single){
+      }else if(!single&&id!=='a10'&&id!=='su25'){
         fairing(s,[[.805,.13,.086,.16,.149,.25,.125],[.54,.124,.130,.19,.177,.34,.116],
           [.20,.118,.145,.195,.182,.345,.092],[-.35,.116,.112,.187,.178,.319,.082],
           [-.70,.117,.088,.186,.157,.306,.054],[-.89,.129,.072,.186,.133,.281,.052]],'586e84');
@@ -379,9 +393,10 @@ function makeMesh(id){
       }
       const [cx,width,frontZ,backZ]=design.motor;
       if(!single||s===1){
-        const y=single?-.115:-.033;
+        const y=design.motorY??(single?-.115:-.033);
         const tall=width*(id==='f22'?.59:.92);
-        pod(s*cx,y,frontZ,backZ,width,tall,!isFlanker&&!single);
+        if(id==='a10')plate(s,[[.12,-.43],[.323,-.55],[.297,-.91],[.11,-.87]],.205,.081,design.skin);
+        pod(s*cx,y,frontZ,backZ,width,tall,!isFlanker&&!single&&id!=='a10'&&id!=='su25');
         const jet=(distance,xRadius,yRadius)=>ring(s*cx,y,backZ-distance,width*xRadius,tall*yRadius);
         const plume=[jet(.008,.66,.64),jet(.14,.55,.57),jet(.31,.43,.45),jet(.48,.44,.40),
           jet(.68,.30,.34),jet(.86,.27,.25),jet(1.02,.12,.15),jet(1.13,.014,.025)];
@@ -399,7 +414,7 @@ function makeMesh(id){
       }
       const [x,cant,rootZ,topY,topFront,topBack,rearZ]=design.fin;
       const finBase=design.finBase??.055;
-      if(!single||s===1)fin(s*x,cant,[[finBase,rootZ],[topY,topFront],[topY*.99,topBack],[finBase,rearZ]]);
+      if((!single&&!design.singleTail)||s===1)fin(s*x,cant,[[finBase,rootZ],[topY,topFront],[topY*.99,topBack],[finBase,rearZ]]);
       if(id==='mig25'){
         const strake=[[.194,-.127,-.67],[.224,-.224,-.98],[.230,-.216,-1.094],[.202,-.123,-1.084]];
         for(const side of [-1,1]){
@@ -466,6 +481,12 @@ function makeMesh(id){
           design.light,CANOPY,[s,0,0]);
       }
     }
+  }
+  if(id==='a10'||id==='su25'){
+    const x=id==='a10'?.037:-.041,z=id==='a10'?1.146:1.22;
+    const y=-.062;
+    loft([ring(x,y,z+.10,.022,.022),ring(x,y,z+.068,.030,.029),ring(x,y,z-.08,.034,.029)],'52615d');
+    face(ring(x,y,z+.101,.021,.021),'303a3b',BODY,[0,0,1]);
   }
   if(id==='f22'){
     face([[-.183,-.166,-.38],[.183,-.166,-.38],[.183,-.166,.56],[-.183,-.166,.56]],'19232b',BAY_DARK,[0,-1,0]);

@@ -1,5 +1,5 @@
 import {clamp} from './geometry.js?v=camera-4';
-import {pointFromScreen} from './pilot-assist.js';
+import {pointFromScreen} from './pilot-assist.js?v=desert-10';
 
 export function bindPointControls(world,p,getDisplay,stick){
   let touchId=null,originX=0,originY=0,lastDevice='';

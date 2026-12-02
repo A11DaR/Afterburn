@@ -15,7 +15,7 @@ export function nextVisionShade(previous,gLoad,dt){
 function rollControls(p,dt,side,aileron,control){
   let rollPull=0,delta=0;
   if(aileron){p.freeBank=true;p.roll=null;}
-  p.aileronRate=approach(p.aileronRate,aileron*3.15*control*(p.duelFrame?.rollAuthority??1),aileron?5.4:11,dt);
+  p.aileronRate=approach(p.aileronRate,aileron*3.15*control*((p.strikeFrame??p.duelFrame)?.rollAuthority??1),aileron?5.4:11,dt);
   delta+=p.aileronRate*dt;
   if(p.roll){
     const start=p.roll.t,end=Math.min(1,start+dt*control/1.06);
@@ -40,6 +40,14 @@ function rollControls(p,dt,side,aileron,control){
 
 function engineThrust(p,dt){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
+  const frame=p.strikeFrame??p.duelFrame;
+  if(p.strikeFrame){
+    const requested=p.boost?640:p.braking?220:clamp(404+(frame.cruise-p.speed)*2.5,270,555);
+    p.throttle=approach(p.throttle,requested,1.1*frame.spool,dt);
+    const thrust=16.1*(p.throttle/400)**2*frame.enginePower;
+    p.thrust=approach(p.thrust,thrust*(p.engineFire?.48:1),2.45*frame.spool,dt);
+    return p.thrust*(1-.73*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
+  }
   p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
   if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
     const cruiseSpeed=p.duelFrame?.cruise??410;
@@ -52,7 +60,7 @@ function engineThrust(p,dt){
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0){
-  const a=p.airframe,duel=p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
   const handling=(a??duel)?.handling??1, liftSlope=(a??duel)?.liftSlope??LIFT_SLOPE,stall=(a??duel)?.stall??18;
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
   const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
@@ -102,7 +110,8 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   if(a){
     acceleration=interceptorForces(p,dt,q,density);
   }else{
-    const speedDrag=.0045*Math.max(0,p.speed-720)**2;
+    const speedDrag=p.strikeFrame?Math.pow(Math.max(0,p.speed/p.strikeFrame.maxKnots-.83),2)*450:
+      .0045*Math.max(0,p.speed-720)**2;
     const turnDrag=duel?duel.energyDrag*p.gLoad**2/Math.max(.18,q):0;
     const profileDrag=q*(16+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
     const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
@@ -131,6 +140,8 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const attitude=anglesFor(nose,bodyRight,p.yaw);
   p.pitch=attitude.pitch;p.yaw=attitude.yaw;p.bank=attitude.bank;
   const indicated=a?p.speed*Math.sqrt(density):p.speed;
-  p.lowSpeed=indicated<(a?a.rotate*(p.lowSpeed?1.02:.93):(p.lowSpeed?292:265));
-  p.overspeed=a?p.speed>(p.overspeed?.97:1)*a.speedScale*(790+370*(1-density)):p.speed>(p.overspeed?653:688);
+  p.lowSpeed=indicated<(a?a.rotate*(p.lowSpeed?1.02:.93):
+    p.strikeFrame?p.strikeFrame.rotate*(p.lowSpeed?1.08:.95):p.lowSpeed?292:265);
+  p.overspeed=a?p.speed>(p.overspeed?.97:1)*a.speedScale*(790+370*(1-density)):
+    p.strikeFrame?p.speed>p.strikeFrame.maxKnots*(p.overspeed?.97:1.02):p.speed>(p.overspeed?653:688);
 }

@@ -48,7 +48,7 @@ export const WARNINGS = [
   { id:'flares', bit:32, repeat:Infinity, rearm:1.5, notes:[740,440,294], active:g=>g.flares===0,
     ru:{label:'НЕТ ЛОВУШЕК',speech:'Нет ловушек!',action:'Q · бочка'},
     en:{label:'NO FLARES',speech:'Flares empty!',action:'Q · barrel roll'} },
-  { id:'rockets', bit:1024, repeat:Infinity, rearm:3, notes:[698,466,349], active:g=>g.rockets===0,
+  { id:'rockets', bit:1024, repeat:Infinity, rearm:3, notes:[698,466,349], active:g=>!g.ground&&g.rockets===0,
     ru:{label:'НЕТ РАКЕТ',speech:'Нет ракет!',action:'E · пулемёт'},
     en:{label:'NO MISSILES',speech:'Missiles empty!',action:'E · gun'} },
   { id:'ammo', bit:2048, repeat:Infinity, rearm:3, notes:[440,440,330], active:g=>g.rounds>0&&g.rounds<=48&&g.reload<=0,
