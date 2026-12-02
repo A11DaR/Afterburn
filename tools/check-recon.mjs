@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {Flight,viewFor} from '../dist/flight.js';
+import {RECON_AIRFRAMES} from '../dist/recon.js';
+import {missileStations} from '../dist/missile-stores.js';
+import {cockpitFor} from '../dist/cockpits.js';
+import {renderScore} from '../dist/music.js';
+
+const view=viewFor(916,565),dt=1/60,fleet=Object.keys(RECON_AIRFRAMES);
+assert.equal(fleet.length,12);
+for(const id of fleet){
+  const events=[],p=new Flight((type,data)=>events.push([type,data]),()=>.5);
+  assert.ok(p.selectMission('night')&&p.selectReconAircraft(id));
+  assert.equal(p.modelId,id);
+  p.start();
+  assert.equal(p.modelId,id);
+  assert.deepEqual(p.equipment,RECON_AIRFRAMES[id]);
+  assert.ok(p.night&&p.alt>80&&cockpitFor(p)?.screens.length>0);
+  assert.deepEqual(p.bots,[]);
+  assert.equal(p.lockId,null);
+  const rockets=p.rockets,rounds=p.rounds,firstSpeed=p.speed;
+  const fired=[];
+  for(let shot=0;shot<=missileStations[id].length;shot++){
+    assert.ok(p.missile(view),id+' should launch without lock');
+    const {target,station}=p.lastLaunch;
+    assert.equal(target,null);
+    assert.equal(station.internal,id==='f22'||id==='f35');
+    assert.equal(p.missile(view),false);
+    fired.push(station.slot);
+    for(let i=0;i<51;i++)p.step(dt,new Set(['KeyE']),view);
+  }
+  assert.equal(new Set(fired).size,missileStations[id].length);
+  assert.equal(fired[0],fired.at(-1));
+  assert.equal(p.rockets,rockets);
+  assert.equal(p.rounds,rounds);
+  assert.ok(p.roundsFired>0&&p.speed>120&&Math.abs(p.speed-firstSpeed)<180);
+  assert.ok(!p.lockId&&p.mode==='live');
+
+  Object.assign(p.lastLaunch,{alt:1.5,pitch:-.70});
+  p.moveShots(dt);
+  assert.ok(events.some(([type])=>type==='rangeImpact'));
+  p.pause();assert.equal(p.selectReconAircraft('f18'),false);p.briefing();
+  p.startTraining();assert.equal(p.night,false);assert.equal(p.modelId,'f18');
+  p.pause();p.briefing();p.start('dogfight');
+  assert.equal(p.night,false);assert.equal(p.rockets,2);assert.equal(p.missile(view),false);
+}
+
+const context={createBuffer(channels,length,rate){
+  const data=Array.from({length:channels},()=>new Float32Array(length));
+  return {duration:length/rate,getChannelData:i=>data[i]};
+}};
+const track=renderScore(context,'night'),sample=track.getChannelData(0);
+assert.ok(track.duration>40&&track.duration<45);
+assert.ok(sample.some(x=>Math.abs(x)>.25));
+assert.ok(sample.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
+assert.equal(sample[0],0);assert.equal(sample.at(-1),0);
+console.log('All 12 night airframes, ammunition, launch bays, impacts, sortie transitions and night music passed.');

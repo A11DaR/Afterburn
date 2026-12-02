@@ -67,6 +67,8 @@ export class SteepTerrain{
     const ctx=buffer.getContext('2d',{willReadFrequently:true});ctx.drawImage(sky,0,0);
     this.sky=new Uint32Array(ctx.getImageData(0,0,sky.width,sky.height).data.buffer);
     this.skyHeight=sky.height;
+    this.skyTop=scene.art.night?0xff201007:skyTop;
+    this.skyBottom=scene.art.night?0xff492e30:skyBottom;
     this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.clock=-Infinity;
   }
@@ -96,8 +98,8 @@ export class SteepTerrain{
             continue;
           }
           const sy=Math.round(471-panoramaScale*Math.atan2(dy,Math.hypot(dx,dz)));
-          if(sy<0)this.colors[k]=skyTop;
-          else if(sy>=this.skyHeight)this.colors[k]=skyBottom;
+          if(sy<0)this.colors[k]=this.skyTop;
+          else if(sy>=this.skyHeight)this.colors[k]=this.skyBottom;
           else this.colors[k]=this.sky[sy*4096+((Math.round(512+panoramaScale*Math.atan2(dx,dz)))&4095)];
           continue;
         }

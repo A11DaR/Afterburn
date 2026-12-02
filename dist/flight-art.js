@@ -60,13 +60,20 @@ const redJet=['#ce8077','#ffc098','#70455c'];
 
 export function paintModeTile(canvas,mission){
   const c=canvas.getContext('2d');if(!c)return;
-  const duel=mission==='dogfight',desert=mission==='desert',patrol=mission==='patrol';
+  const duel=mission==='dogfight',desert=mission==='desert',patrol=mission==='patrol',night=mission==='night';
   c.save();c.scale(canvas.width/82,canvas.height/46);
-  c.fillStyle=desert?'#2f2827':duel?'#19212f':'#17282c';c.fillRect(0,0,82,46);
-  c.fillStyle=desert?'#43332b':duel?'#202a39':'#1b3033';
+  c.fillStyle=night?'#172343':desert?'#2f2827':duel?'#19212f':'#17282c';c.fillRect(0,0,82,46);
+  c.fillStyle=night?'#252d50':desert?'#43332b':duel?'#202a39':'#1b3033';
   for(let x=8;x<82;x+=12)c.fillRect(x,0,1,46);
   for(let y=8;y<46;y+=10)c.fillRect(0,y,82,1);
-  if(duel){
+  if(night){
+    face(c,[[0,38],[14,28],[25,34],[36,26],[53,35],[69,22],[82,35],[82,46],[0,46]],'#394564');
+    face(c,[[0,43],[22,40],[37,42],[47,37],[59,38],[71,32],[82,37],[82,46],[0,46]],'#242d47');
+    face(c,[[60,9],[67,7],[71,11],[72,17],[67,22],[60,19],[57,14]],'#cee3fa');
+    face(c,[[64,8],[70,8],[73,12],[72,17],[68,16],[64,12]],'#172343');
+    c.fillStyle='#99b6d8';for(const [x,y] of [[12,10],[25,8],[43,15],[53,6],[76,12]])c.fillRect(x,y,1,1);
+    jet(c,31,22,.83,.68,iceJet);
+  }else if(duel){
     rangeArc(c,39,43,36,'#2c3948');rangeArc(c,39,43,20,'#2a3847');
     line(c,[[8,11],[6,15],[7,22],[13,29],[21,33],[29,34],[39,31],[46,26],[49,20]],'#92706e');
     line(c,[[29,35],[39,32],[47,27],[50,21]],'#db8e79');

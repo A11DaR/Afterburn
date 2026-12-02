@@ -1,6 +1,8 @@
+import {tr,flightName} from './interface.js?v=night-13';
 import {angleDiff,clamp,headingDegrees} from './geometry.js?v=camera-4';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 
+const screenEnglish={'ОБЗОР':'RADAR','ОРУЖИЕ':'STORES','РЛС':'RADAR','ПОЛЁТ':'FLIGHT'};
 const frames={
   hornet:[[.031,0],[.008,.18],[.002,.42],[.023,.65],[.092,.80],[.20,1]],
   eagle:[[.049,0],[.012,.21],[.006,.41],[.039,.63],[.11,.81],[.205,1]],
@@ -49,8 +51,27 @@ const layouts={
     keypad:[607,42,126,21],lamp:[335,43,154]}
 };
 
+const flankerPanel={...layouts.su25,
+  screens:[[599,56,148,109,'radar','РЛС','crt']],
+  dials:[[236,104,29,'speed'],[324,102,33,'attitude'],[407,104,29,'altitude'],[495,108,24,'climb'],
+    [305,160,16,'load'],[397,160,16,'heading'],[496,160,17,'power']],
+  keypad:[626,38,95,16]};
+layouts.su27=flankerPanel;
+layouts.su30={...flankerPanel,screens:[[164,70,141,90,'flight','ПОЛЁТ','crt'],[581,52,170,113,'radar','РЛС','crt']],
+  dials:[[418,108,31,'attitude'],[497,110,26,'altitude'],[464,164,17,'load']]};
+layouts.su35={...layouts.su30,screens:[[170,54,234,113,'flight','ПОЛЁТ','color'],[490,54,242,113,'radar','РЛС','color']],dials:[]};
+layouts.f35={...layouts.f22,frame:'bubble',
+  screens:[[171,60,276,111,'flight','FLIGHT','color'],[450,60,278,111,'radar','SITUATION','color']]};
+layouts.bomber={...layouts.mig25,body:'#45484a',rim:'#8b9792',frame:'eagle',
+  screens:[[370,45,160,118,'radar','ОБЗОР','crt']],
+  dials:[[198,97,25,'speed'],[265,97,30,'attitude'],[328,103,22,'altitude'],[584,107,25,'power'],
+    [658,107,25,'power'],[731,107,25,'power'],[279,155,18,'climb'],[581,161,17,'load']],lamp:[374,30,150]};
+const nightPanels=Object.fromEntries(Object.entries(layouts).map(([id,layout])=>[id,{
+  ...layout,body:'#1c2f2d',rim:'#466e64',glass:'#c2f5bd',dim:'#73ab83'
+}]));
+
 export function cockpitFor(game){
-  return layouts[game.modelId??'f18'];
+  return (game.night?nightPanels:layouts)[game.modelId]??layouts.f18;
 }
 function line(ctx,points,color,width=1){
   ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
@@ -177,7 +198,7 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
   const [x,y,w,h,type,title,kind]=rect,color=layout.glass,dim=layout.dim;
   bezel(ctx,x,y,w,h,kind);
   ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,w-2,h-2);ctx.clip();
-  text(ctx,title,x+8,y+12,color,9);
+  text(ctx,tr(title,screenEnglish[title]??title),x+8,y+12,color,9);
   if(type==='radar')contacts(ctx,game,cam,rect,layout,bots,detect,clock,kind);
   if(type==='flight'){
     text(ctx,flight.speed[1]+' '+flight.speed[0],x+8,y+30,color,10);
@@ -187,9 +208,9 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
     for(const sx of [x+6,x+w-6])for(let i=0;i<6;i++)line(ctx,[[sx-2,y+43+i*8],[sx+2,y+43+i*8]],dim);
   }
   if(type==='stores'){
-    text(ctx,game.missileName,x+8,y+33,color,12);
-    const ammo=game.ground?' E '+game.rounds:'';
-    text(ctx,'R '+game.rockets+ammo+' F '+game.flares,x+8,y+51,color,game.ground?10:12);
+    text(ctx,flightName(game.missileName),x+8,y+33,color,12);
+    const ammo=game.night?'R ∞ E ∞':'R '+game.rockets+(game.ground?' E '+game.rounds:'');
+    text(ctx,ammo+' F '+game.flares,x+8,y+51,color,game.ground||game.night?10:12);
     text(ctx,game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':game.reload>0?'RELOAD':'READY',
       x+8,y+70,game.lockId?'#ffc999':dim,10);
     text(ctx,game.gLoad.toFixed(1)+' G',x+w-8,y+70,color,9,'right');
@@ -210,15 +231,15 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
       line(ctx,[[px-2,py],[px+4*side,py-4]],'#a5a792',1.5);
     }
   }
-  const metric=game.modelId==='mig25'||game.modelId==='su25',alt=game.raid?(game.alt-game.raid.groundEye)*METRES_PER_MAP_UNIT:game.alt*3.048;
+  const metric=['mig25','su25','su27','su30','su35','bomber'].includes(game.modelId),alt=game.raid?(game.alt-game.raid.groundEye)*METRES_PER_MAP_UNIT:game.alt*3.048;
   const climb=Math.round(Math.sin(game.pathPitch)*game.speed/9*(game.raid?METRES_PER_MAP_UNIT:3.048));
   const degrees=headingDegrees(game.yaw),heading=String(Math.round(degrees)%360).padStart(3,'0');
   const power=Math.round(100*game.throttle/756);
   const flight={
-    speed:[metric?'КМ/Ч':'KTS',Math.round(game.speed*(metric?1.852:1)),game.speed/1150],
-    altitude:[metric?'М':'FT',Math.round(Math.max(0,alt)/(metric?1:.3048)),alt/28000],
-    climb:[metric?'М/С':'V/S',metric?climb:Math.round(climb/.3048*60),.5+climb/220],
-    power:[metric?'ОБ':'RPM',power,game.throttle/756],load:['G',game.gLoad.toFixed(1),Math.abs(game.gLoad)/10],
+    speed:[metric?tr('КМ/Ч','KM/H'):'KTS',Math.round(game.speed*(metric?1.852:1)),game.speed/1150],
+    altitude:[metric?tr('М','M'):'FT',Math.round(Math.max(0,alt)/(metric?1:.3048)),alt/28000],
+    climb:[metric?tr('М/С','M/S'):'V/S',metric?climb:Math.round(climb/.3048*60),.5+climb/220],
+    power:[metric?tr('ОБ','RPM'):'RPM',power,game.throttle/756],load:['G',game.gLoad.toFixed(1),Math.abs(game.gLoad)/10],
     aoa:['α',Math.round(game.aoa),game.aoa/28],heading:['HDG',heading,degrees/360],attitude:['','',0]
   };
   if(layout.dials){
@@ -230,7 +251,7 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
     }
   }
   for(const rect of layout.screens)screen(ctx,game,cam,layout,rect,flight,bots,detect,clock);
-  if(layout.keypad)controls(ctx,layout.keypad,layout.glass,(metric?'КУРС ':'NAV ')+heading);
+  if(layout.keypad)controls(ctx,layout.keypad,layout.glass,(metric?tr('КУРС ','NAV '):'NAV ')+heading);
   if(layout.ded){
     const [x,y,w]=layout.ded;box(ctx,x,y,w,13,'#152c2b','#54736a');text(ctx,'NAV '+heading,x+6,y+7,layout.glass,8);
   }

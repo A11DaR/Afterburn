@@ -27,11 +27,13 @@ export const missileStations={
   f15c:[...pair(aim120,.52,-.073,.047),...pair(aim120,.24,-.143,.35),...pair(aim120,.25,-.158,-.42)],
   mig25:[...pair(r40,.52,-.043,.10),...pair(r40,.80,-.057,-.17)],
   f22:[...pair(aim120,.081,-.124,.10),...pair(aim120,.15,-.124,.08),...pair(aim120,.028,-.124,.12)],
+  f35:[...pair(aim120,.13,-.161,.095),...pair(aim120,.042,-.164,.23)],
   a10:[...pair(agm65,.62,-.13,.03),...pair(agm65,.548,-.103,.035),...pair(agm65,.692,-.103,.035)],
   su25:[...pair(kh25,.55,-.121,.018),...pair(kh25,.78,-.102,-.052)],
   su27:pair(r27,.42,-.087,.08),
   su30:pair(r73,.70,-.075,-.198),
-  su35:pair(r77,.44,-.10,.13)
+  su35:pair(r77,.44,-.10,.13),
+  bomber:pair({...agm65,name:'Учебная ракета'},.31,-.16,-.02)
 };
 missileStations.escort=missileStations.su30;
 
@@ -41,7 +43,7 @@ export function missileStation(model,count){
   const stations=missileStations[model];
   if(!stations||!count)return null;
   const slot=Math.min(stations.length,count)-1;
-  return {...stations[slot],slot,internal:model==='f22'};
+  return {...stations[slot],slot,internal:model==='f22'||model==='f35'};
 }
 
 const smooth=t=>{const x=clamp(t,0,1);return x*x*(3-2*x);};

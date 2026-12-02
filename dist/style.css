@@ -378,8 +378,6 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .awacs-panel>div span,.awacs-panel small{font:600 .63rem var(--mono);letter-spacing:.02em;color:#9ebcb9}
 .strike-panel{background:#2e2923eb;border-left-color:#dcb382}
 .strike-panel>div{color:#f1c89f}.strike-panel>div span{color:#eed6b3;white-space:nowrap}
-.at-home.desert-brief #world{visibility:visible}
-.at-home.desert-brief .briefing-art{display:none}
 #strike-aircraft-options b,#strike-aircraft-options small{white-space:normal}
 #strike-wing{color:#b5dedd}
 @media(max-width:420px){
@@ -460,4 +458,58 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
   .strike-panel>div{flex-direction:row;align-items:center}
   .strike-panel .wing-status{gap:3px}
   .wing-status__item{padding:3px 3px 3px 4px}
+}
+
+.at-home[data-sortie=intercept]{--hangar-highlight:#ffc48b}
+.at-home[data-sortie=dogfight]{--hangar-highlight:#dfb7ee}
+.at-home[data-sortie=patrol]{--hangar-highlight:#a9e6d9}
+.at-home[data-sortie=desert]{--hangar-highlight:#ffcc97}
+.at-home[data-sortie=night]{--hangar-highlight:#c9ccff}
+.at-home .menu .kicker,.at-home .menu h1 span{color:var(--hangar-highlight,#ffb56e)}
+.at-home .menu .kicker>span:first-child{background:var(--hangar-highlight,#ffb56e)}
+.at-home[data-sortie=night] .viewport.preflight .menu{
+  background:linear-gradient(142deg,#1d2138f5,#131d31f7 79%);border-color:#bec7ff3b;
+}
+.sortie--night{grid-column:1/-1}
+.at-home .sortie--night>span{min-height:49px;background:linear-gradient(105deg,#303655a6,#2936506e)}
+.at-home .sortie--night input:checked+span{
+  border-color:#bec6ff;box-shadow:inset 2px 0 #afb8ff;background:linear-gradient(96deg,#45456e,#293554);
+}
+.recon-options{width:100%;min-width:0;border:0;margin:12px 0 0;padding:0}
+.recon-options legend{color:#c9cfdf;font:650 .68rem var(--mono);letter-spacing:.09em;text-transform:uppercase;margin-bottom:5px}
+.recon-chooser{
+  position:relative;display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:5px;
+  min-height:42px;padding:0 7px;border:1px solid #8494bb99;border-radius:7px;background:#25334b;
+}
+.recon-chooser canvas{width:62px;height:auto;image-rendering:pixelated;pointer-events:none}
+.recon-chooser::after{
+  content:'';position:absolute;right:13px;top:calc(50% - 5px);width:7px;height:7px;pointer-events:none;
+  border:solid #d7def7;border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.recon-chooser select{
+  appearance:none;min-width:0;width:100%;height:41px;color:#f0f2fe;font:650 .91rem var(--sans);
+  padding:0 26px 0 4px;background:#25334b;border:0;border-radius:5px;cursor:pointer;
+}
+.recon-chooser:focus-within{outline:2px solid #b9bfff;outline-offset:2px}
+.recon-audio{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.recon-track{
+  display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 7px;border:1px solid #647799;
+  border-radius:5px;background:#2c3c56;color:#e5ebff;font:600 .76rem var(--sans);
+}
+.recon-track:hover{border-color:#c9d9f9;background:#3b4d69}
+.recon-audio small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bbc9e4;font:.75rem var(--sans)}
+.night-flight .rail{background:#17252d;color:#c7d8df}
+.night-flight #exit-readout{color:#b6e9d8;font-variant-numeric:tabular-nums}
+.night-flight .combat-hud,.night-flight .radar-alt:not(.caution):not(.danger){border-color:#608e81b8;background:#142820ed}
+.night-flight .mission-state .status-lamp.live{background:#8fe6be;box-shadow:0 0 8px #6adf977a}
+
+@media(max-width:680px){
+  .shell.at-home .viewport{padding-top:clamp(84px,20vh,168px)}
+  .at-home .viewport.preflight .menu{padding:12px clamp(11px,3vw,19px)}
+  .at-home .sortie--night>span{min-height:43px}
+}
+@media(max-height:680px) and (min-width:681px){
+  .at-home[data-sortie=night] .menu h1{font-size:clamp(35px,7.9vh,59px)}
+  .at-home[data-sortie=night] .menu #brief{min-height:0;margin-bottom:9px}
+  .at-home .sortie--night>span{min-height:40px}
 }

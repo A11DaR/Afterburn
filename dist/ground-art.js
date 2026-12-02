@@ -1,4 +1,4 @@
-import {tr,flightName} from './interface.js?v=ui-12';
+import {tr,flightName} from './interface.js?v=night-13';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
 

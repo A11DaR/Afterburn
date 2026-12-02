@@ -1,5 +1,5 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=wing-11';
+import {missileStations} from './missile-stores.js?v=night-13';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={

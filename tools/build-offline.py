@@ -43,7 +43,6 @@ def build():
     page = re.sub(r'(style\.css|main\.js)\?v=[a-zA-Z0-9_.-]+', r"\1", page)
     page = re.sub(r'<link rel="preload"[^>]+>\s*', "", page)
     page = replace_once(page, 'href="art/icon.png"', 'href="' + assets["art/icon.png"] + '"')
-    page = replace_once(page, 'src="art/briefing.png"', 'src="' + assets["art/briefing.png"] + '"')
     page = replace_once(page, '<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
     compact = (",", ":")
     boot = "<script>const afterburnGameAssets=" + json.dumps(assets, separators=compact) + ";\n"

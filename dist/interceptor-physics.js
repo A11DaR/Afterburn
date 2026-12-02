@@ -5,7 +5,7 @@ export const KNOT=1852/3600;
 export const METRES_PER_MAP_UNIT=9*KNOT;
 export const GRAVITY_KNOTS=9.80665/KNOT;
 export function sortieAltitude(p){
-  return Math.max(0,(p.alt-p.raid.groundEye)*METRES_PER_MAP_UNIT);
+  return Math.max(0,(p.alt-(p.raid?.groundEye??0))*METRES_PER_MAP_UNIT);
 }
 export function sortieClimbRate(p){
   return p.speed*KNOT*Math.sin(p.pathPitch);
@@ -44,7 +44,7 @@ export function interceptorForces(p,dt,q,density){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return -drag;}
   if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
   else if(p.braking)p.throttle=Math.max(210,p.throttle-115*dt);
-  else if(p.profile==='arcade'&&!p.raid.director){
+  else if(p.profile==='arcade'&&!p.raid?.director){
     const cruise=climbAirspeed(p,sortieAltitude(p));
     p.throttle=approach(p.throttle,clamp(550+(cruise-p.speed)*1.1,360,745),.27,dt);
   }

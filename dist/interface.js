@@ -15,7 +15,8 @@ const aviationNames={
   'Южный пост':'South Outpost','Каменный проход':'Stone Pass','Сухое русло':'Dry Riverbed',
   'ПЕХОТА':'INFANTRY','ТАНК':'TANK','РАКЕТНАЯ УСТАНОВКА':'MISSILE SITE',
   'Задание':'Phase','Волна':'Wave','Раунд':'Round','Сектор':'Sector',
-  'Перехват':'Intercept','Патруль':'Patrol','Догфайт':'Dogfight','Штурмовка':'Ground Attack'
+  'Перехват':'Intercept','Патруль':'Patrol','Догфайт':'Dogfight','Штурмовка':'Ground Attack',
+  'Ночная разведка':'Night Recon','Полёт':'Flight','Бомбардировщик':'Heavy bomber','Учебная ракета':'Training missile'
 };
 export const flightNameEnglish=value=>aviationNames[value]??value;
 export const flightName=value=>tr(value,flightNameEnglish(value));
@@ -23,13 +24,13 @@ export const flightName=value=>tr(value,flightNameEnglish(value));
 // Keep the Russian HTML usable while the game loads. Swap only the marked strings and attributes.
 export function staticCopy(root){
   const strings=[];
-  for(const node of root.querySelectorAll('[data-en],[data-en-label],[data-en-title]')){
+  for(const node of root.querySelectorAll('[data-en],[data-en-label],[data-en-title],[data-en-group]')){
     if(node.hasAttribute('data-en')){
       const part=[...node.childNodes].find(child=>child.nodeType===3&&child.textContent.trim());
       const ru=part.textContent;
       strings.push(()=>{const value=tr(ru,node.dataset.en);if(part.textContent!==value)part.textContent=value;});
     }
-    for(const [data,attr] of [['enLabel','aria-label'],['enTitle','title']]){
+    for(const [data,attr] of [['enLabel','aria-label'],['enTitle','title'],['enGroup','label']]){
       if(!(data in node.dataset))continue;
       const ru=node.getAttribute(attr);
       strings.push(()=>node.setAttribute(attr,tr(ru,node.dataset[data])));

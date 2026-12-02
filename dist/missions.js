@@ -10,5 +10,8 @@ export const MISSIONS={
     briefingEn:'Fly three duels in a row against the Su-27, Su-30SM and Su-35. Pick your fighter before takeoff.',rockets:2,flares:3},
   desert:{name:'Штурмовка',stages:[6,7,8],stageName:'Сектор',title:'СУХОЙ<br>РУБЕЖ',
     briefing:'Зачисти три сектора с двумя ведомыми. Выпускай ловушки против ракет и уходи манёвром от танковых снарядов.',
-    briefingEn:'Clear three desert sectors with two wingmen. Use flares against missiles and break away from tank shells.',rockets:0,flares:7}
+    briefingEn:'Clear three desert sectors with two wingmen. Use flares against missiles and break away from tank shells.',rockets:0,flares:7},
+  night:{name:'Ночная разведка',stages:[],stageName:'Полёт',
+    briefing:'Свободный полёт над ночным проливом. Выбери любой самолёт. R — пуск без захвата, E — пушка. Боезапас бесконечный.',
+    briefingEn:'Free flight over the strait at night. Pick any aircraft. R fires without lock and E fires the gun. Unlimited ammo.',rockets:4,flares:6}
 };

@@ -1,8 +1,8 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
 import {createChipBank} from './chip.js?v=wing-11';
-import {FlightMusic} from './music.js?v=wing-11';
+import {FlightMusic} from './music.js?v=night-13';
 
-const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy'};
+const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy',rangeImpact:'enemyMissileImpact'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
 const strikeEngines={
   a10:{pitch:39,span:44,noise:174,hiss:305,rpm:.59,rpmSpan:.52,chip:.15,roar:.128,twin:.42,twinRatio:1.065},
@@ -34,7 +34,7 @@ export class Radio {
       this.musicEnabled=localStorage.getItem('afterburn-music')!=='off';
       if(localStorage.getItem('afterburn-warning-language')==='en')this.language='en';
     }catch{}
-    this.live=false;this.engineAudible=true;this.musicTrack='flight';this.warning=null;this.queue=new WarningQueue();
+    this.live=false;this.engineAudible=true;this.musicTrack='flight';this.nightOverride=null;this.warning=null;this.queue=new WarningQueue();
     this.playingChips=new Set();this.lastChip=new Map();
     this.voices=new Map();this.failedVoices=new Set();
     globalThis.speechSynthesis?.getVoices();
@@ -66,6 +66,7 @@ export class Radio {
         this.output=a.createGain();this.output.gain.value=.52;this.output.connect(a.destination);
         this.effects=a.createGain();this.effects.connect(this.output);
         this.music=new FlightMusic(a,this.output);
+        this.music.setNightOverride(this.nightOverride);
         this.music.setTrack(this.musicTrack);
         this.chips=createChipBank(a);
         this.chipEngineGain=a.createGain();this.chipEngineGain.gain.value=0;this.chipEngineGain.connect(this.effects);
@@ -108,6 +109,9 @@ export class Radio {
   }
   setMusicTrack(track){
     this.musicTrack=track;this.music?.setTrack(track);
+  }
+  setNightMusic(buffer){
+    this.nightOverride=buffer;this.music?.setNightOverride(buffer);
   }
   flight(live) {
     this.live=live;

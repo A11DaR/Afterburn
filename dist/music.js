@@ -1,10 +1,12 @@
 // Original chiptune arrangements. Melody notes use beat, MIDI pitch and duration.
-const RATE=16000,NORMAL_LEVEL=.71,RADIO_LEVEL=.073,FADE_IN=.16;
+const RATE=16000,NORMAL_LEVEL=.71,NIGHT_LEVEL=1.04,RADIO_LEVEL=.073,FADE_IN=.16;
 const voicing={
   dm:[38,[50,53,57,60]],bb:[34,[50,53,58,62]],f:[41,[53,57,60,65]],c:[36,[52,55,60,64]],
   gm:[43,[50,55,58,62]],a:[45,[52,57,61,64]],
   bm:[35,[47,50,54,59]],g:[43,[47,50,55,59]],d:[38,[50,54,57,62]],em:[40,[47,52,55,59]],
-  fs:[42,[49,54,58,61]],a7:[45,[49,52,55,57]]
+  fs:[42,[49,54,58,61]],a7:[45,[49,52,55,57]],
+  cm9:[36,[51,55,58,62]],abMaj7:[32,[48,55,56,60]],fm7:[41,[48,53,56,63]],
+  eb:[39,[51,55,58,63]],g7:[43,[50,53,55,59]],bbAdd9:[34,[53,58,60,62]]
 };
 const flight=[
   ['dm',[[.25,69,.74],[1.25,72,.45],[2,74,1.5]]],['bb',[[0,77,.74],[1,76,.45],[1.65,74,.68],[3,72,.72]]],
@@ -35,6 +37,17 @@ const strike=[
   ['bm',[[0,83,1.22],[1.6,78,.53],[2.3,74,.48],[3,71,.7]]]
 ];
 
+const night=[
+  ['cm9',[[.62,67,.42],[1.33,70,.73],[2.57,74,1.25]]],['abMaj7',[[.30,72,.84],[1.84,67,.91],[3.11,68,.56]]],
+  ['fm7',[[.54,65,1.16],[2.10,68,.58],[3.04,72,.71]]],['g7',[[0,71,1.40],[2.08,74,.59],[3.26,67,.41]]],
+  ['cm9',[[.62,67,.42],[1.33,70,.73],[2.57,75,1.18]]],['abMaj7',[[.32,72,1.03],[1.76,79,.64],[2.83,77,.81]]],
+  ['fm7',[[.49,75,1.05],[1.80,72,.51],[2.70,68,.64]]],['g7',[[.21,71,1.42],[2.22,67,.75],[3.34,65,.36]]],
+  ['eb',[[0,75,1.03],[1.25,79,.78],[2.75,82,.94]]],['bbAdd9',[[.35,81,.62],[1.48,77,.83],[2.99,74,.81]]],
+  ['abMaj7',[[.20,72,.88],[1.25,75,.52],[2.11,80,1.05],[3.36,79,.38]]],['cm9',[[.12,77,1.07],[1.60,74,.64],[2.80,70,.95]]],
+  ['fm7',[[.16,68,1.13],[1.66,72,.65],[2.64,75,.97]]],['abMaj7',[[0,79,.63],[1.03,75,.49],[2.17,72,1.21]]],
+  ['g7',[[.28,71,.72],[1.39,74,.43],[2.26,77,.89],[3.43,71,.32]]],['cm9',[[0,72,2.42],[2.88,67,.60]]]
+];
+
 const triangle=new Float32Array(256),lead=new Float32Array(256),brass=new Float32Array(256);
 for(let i=0;i<256;i++){
   const phase=i/256,angle=2*Math.PI*phase;
@@ -45,7 +58,8 @@ for(let i=0;i<256;i++){
 }
 
 export function renderScore(context,track='flight'){
-  const battle=track==='strike',score=battle?strike:flight,beat=60/(battle?132:110);
+  const battle=track==='strike',recon=track==='night',score=recon?night:battle?strike:flight;
+  const beat=60/(recon?90:battle?132:110);
   const buffer=context.createBuffer(2,Math.round(score.length*4*beat*RATE),RATE);
   const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
   function note(at,pitch,duration,table,volume,pan,attack=.016){
@@ -77,6 +91,23 @@ export function renderScore(context,track='flight'){
 
   score.forEach(([key,melody],i)=>{
     const [bass,chord]=voicing[key],start=i*4,peak=i>=8&&i<13;
+    if(recon){
+      for(const [j,b] of [0,1.27,2.41,3.23].entries())note(start+b,bass+(j===2?7:0),j===0?1.14:.58,triangle,.23,-.05,.033);
+      for(let j=0;j<8;j++){
+        const p=chord[[0,2,1,3,2,1,3,1][j]]+(j===3||j===6?12:0);
+        note(start+j*.5+.06,p,.49,lead,j%2?.085:.10,j%2?.49:-.57,.026);
+      }
+      for(const [j,p] of chord.entries())note(start+j*.062,p,3.71,triangle,.034,j%2?-.55:.53,.19);
+      for(const [b,p,d] of melody){
+        note(start+b,p,d,peak?brass:lead,peak?.226:.20,-.08,.035);
+        note(start+b+.38,p,d*.71,lead,.063,.71,.055);
+        if(peak)note(start+b+.052,p-12,d*.92,triangle,.054,-.38,.056);
+      }
+      percussion(start,'kick',.19,0x3a5b^i);percussion(start+2.4,'kick',.12,0x217d^i);
+      for(const b of [1.04,3.02])percussion(start+b,'snare',peak?.13:.094,0x78be^i);
+      for(const b of [.52,1.57,2.54,3.49])percussion(start+b,'hat',.027,0x7aff^i);
+      return;
+    }
     const bassBeats=battle?[0,.75,1.5,2,2.75,3.5]:[0,1.5,2.25,3.02];
     bassBeats.forEach((b,j)=>note(start+b,bass+(j===3?7:j===bassBeats.length-1&&i%4===3?12:0),
       battle?.50:.72,triangle,battle?.181:.171,-.06));
@@ -119,6 +150,7 @@ export class FlightMusic {
     this.playback=null;
     this.offset=0;
     this.ducked=false;
+    this.nightOverride=null;
   }
 
   setTrack(track){
@@ -126,6 +158,15 @@ export class FlightMusic {
     const running=Boolean(this.playback);
     this.setPlaying(false);
     this.track=track;this.offset=0;
+    this.updateLevel();
+    if(running)this.setPlaying(true);
+  }
+
+  setNightOverride(buffer){
+    const active=this.track==='night',running=active&&Boolean(this.playback);
+    if(running)this.setPlaying(false);
+    this.nightOverride=buffer;
+    if(active)this.offset=0;
     if(running)this.setPlaying(true);
   }
 
@@ -133,7 +174,7 @@ export class FlightMusic {
     if(Boolean(enabled)===Boolean(this.playback))return;
     const context=this.context,now=context.currentTime;
     if(enabled){
-      let buffer=this.buffers.get(this.track);
+      let buffer=this.track==='night'&&this.nightOverride||this.buffers.get(this.track);
       if(!buffer){buffer=renderScore(context,this.track);this.buffers.set(this.track,buffer);}
       const source=context.createBufferSource(),gate=context.createGain();
       source.buffer=buffer;source.loop=true;
@@ -157,7 +198,12 @@ export class FlightMusic {
   setDucked(ducked){
     if(this.ducked===ducked)return;
     this.ducked=ducked;
-    this.mix.gain.setTargetAtTime(ducked?RADIO_LEVEL:NORMAL_LEVEL,this.context.currentTime,ducked?.025:.24);
+    this.updateLevel();
+  }
+
+  updateLevel(){
+    const level=this.ducked?RADIO_LEVEL:this.track==='night'?NIGHT_LEVEL:NORMAL_LEVEL;
+    this.mix.gain.setTargetAtTime(level,this.context.currentTime,this.ducked?.025:.24);
   }
 
   reset(){

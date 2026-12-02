@@ -1,5 +1,6 @@
+import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=night-13';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=wing-11';
+import {missileStations} from './missile-stores.js?v=night-13';
 import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
@@ -87,7 +88,16 @@ designs.su25={skin:'879075',shadow:'555e4c',light:'b3b298',accent:'af8c64',nose:
   tail:[[.093,-.653],[.31,-.76],[.565,-.892],[.535,-1.13],[.098,-1.079]],
   fin:[0,0,-.43,.464,-.82,-1.132,-1.185],singleTail:true,
   motor:[.234,.136,.39,-1.114],motorY:-.05,canopy:[.335,.855,.108,.139],canopySill:.119};
-const bodyLength={mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
+designs.f35={skin:'82939f',shadow:'526070',light:'bac7cf',accent:'8ba5ca',nose:'647581',
+  body:[[1.54,.015,.015,.021],[1.29,.074,.062,.024],[.97,.146,.094,.049],[.65,.205,.135,.048],
+    [.31,.278,.164,.014],[-.18,.304,.149,.007],[-.68,.253,.127,.004],[-1.07,.165,.115,.008],[-1.27,.122,.11,-.005]],
+  wing:[[.24,.39],[.55,.17],[.987,-.063],[1,-.357],[.24,-.56]],
+  tail:[[.171,-.656],[.293,-.661],[.703,-.974],[.661,-1.231],[.205,-1.157]],
+  fin:[.188,.55,-.553,.544,-.837,-1.13,-1.225],twinTail:true,
+  motor:[0,.134,.35,-1.31],motorY:-.01,canopy:[.31,1.051,.125,.17],
+  shoulder:[[.62,.120,.052,.212,.10,.304,.014],[.41,.150,.105,.236,.15,.345,.03],
+    [.11,.194,.133,.247,.158,.326,.054],[-.55,.175,.093,.216,.104,.275,.04]]};
+const bodyLength={f35:1.04,mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -414,7 +424,7 @@ function makeMesh(id){
       }
       const [x,cant,rootZ,topY,topFront,topBack,rearZ]=design.fin;
       const finBase=design.finBase??.055;
-      if((!single&&!design.singleTail)||s===1)fin(s*x,cant,[[finBase,rootZ],[topY,topFront],[topY*.99,topBack],[finBase,rearZ]]);
+      if(((!single||design.twinTail)&&!design.singleTail)||s===1)fin(s*x,cant,[[finBase,rootZ],[topY,topFront],[topY*.99,topBack],[finBase,rearZ]]);
       if(id==='mig25'){
         const strake=[[.194,-.127,-.67],[.224,-.224,-.98],[.230,-.216,-1.094],[.202,-.123,-1.084]];
         for(const side of [-1,1]){
@@ -488,7 +498,7 @@ function makeMesh(id){
     loft([ring(x,y,z+.10,.022,.022),ring(x,y,z+.068,.030,.029),ring(x,y,z-.08,.034,.029)],'52615d');
     face(ring(x,y,z+.101,.021,.021),'303a3b',BODY,[0,0,1]);
   }
-  if(id==='f22'){
+  if(id==='f22'||id==='f35'){
     face([[-.183,-.166,-.38],[.183,-.166,-.38],[.183,-.166,.56],[-.183,-.166,.56]],'19232b',BAY_DARK,[0,-1,0]);
     for(const side of [-1,1]){
       const part=side<0?BAY_LEFT:BAY_RIGHT;
@@ -517,7 +527,13 @@ function makeMesh(id){
       });
     }
   }
-  return {design,verts,faces,length:bodyLength[id],stations:missileStations[id]};
+  const [engineX=0,radius=0,,tail=0]=design.motor??[];
+  const engineY=design.motorY??(engineX===0?-.115:-.033);
+  const nozzles=id==='bomber'?[-1,1].flatMap(side=>[[side*.375,-.142,.03,.077],[side*.763,-.142,-.215,.068]]):
+    (engineX===0?[0]:[-engineX,engineX]).map(x=>[x,engineY,tail,radius]);
+  const [tipX,tipZ]=design.wing.at(-3);
+  return {design,verts,faces,length:bodyLength[id],stations:missileStations[id],nozzles,
+    tip:[tipX,id==='bomber'?.078:.047,tipZ],reheat:!['bomber','a10','su25'].includes(id)};
 }
 
 const meshCache=new Map(),buffers=new Map();
@@ -580,7 +596,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const flame=.80+power*.33+flicker*.087,tailZ=model.design.motor?.[3];
   const door=(opts.bay??0)*1.37,cd=Math.cos(door),sd=Math.sin(door);
   const obscuredMount=slot=>lost&&Math.sign(model.stations[slot].x)===lost&&Math.abs(model.stations[slot].x)>.3;
-  const hide=part=>(part===BURNER&&!opts.boost)||(part===ENGINE_FIRE&&!opts.onFire)||
+  const hide=part=>(part===BURNER&&(!opts.boost||opts.night))||(part===ENGINE_FIRE&&!opts.onFire)||
     (part===CORE&&opts.powered===false)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
     (part>=STORE&&part<BAY_LEFT&&(part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
     (part>=PYLON&&part<STORE&&(!opts.showMounts||obscuredMount(part-PYLON)))||(part===BAY_DARK&&door<.015)||
@@ -648,9 +664,14 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   buf.context.putImageData(buf.image,0,0,l,t,w,h);
   const factor=fit?Math.min(span/w,(ctx.canvas.height-4)/h):span/(unit*2);
   const ox=fit?-w/2:l-center,oy=fit?-h/2:t-center;
+  const at=(u,h,z)=>({x:x+span*.5*(u*ax[0]+h*ay[0]+z*model.length*az[0]),
+    y:y+span*.5*(u*ax[1]+h*ay[1]+z*model.length*az[1])});
+  if(opts.night&&!fit)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.reheat);
   ctx.save();ctx.imageSmoothingEnabled=false;
+  if(opts.night)ctx.filter='brightness(.57) saturate(.64)';
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
   ctx.restore();
+  if(opts.night&&!fit)drawNightNavigation(ctx,at,model.tip,{...opts,span});
 }
 
 const sunlight={x:-.39,y:.84,z:-.37};
@@ -661,7 +682,7 @@ export function contactAxes(aircraft,camera){
   return [local.right,local.up,local.forward].map(axis=>[dot(axis,right),-dot(axis,up),-dot(axis,sight),dot(axis,sunlight)]);
 }
 
-export function drawCockpitAft(ctx,v,aircraftId){
+export function drawCockpitAft(ctx,v,aircraftId,night=false){
   const jet=mesh(Object.hasOwn(designs,aircraftId)?aircraftId:'f18');
   let aft=jet.aft;
   if(!aft){
@@ -680,7 +701,7 @@ export function drawCockpitAft(ctx,v,aircraftId){
   ctx.save();ctx.beginPath();
   ctx.rect(v.w*.08,v.h*.57,v.w*.84,v.h*.43);ctx.clip();
   const span=Math.min(v.w*.75,v.h*1.44);
-  paint(ctx,aft,v.cx,v.h*.97,span,Math.PI,.17,0,{reduced:true,powered:false});
+  paint(ctx,aft,v.cx,v.h*.97,span,Math.PI,.17,0,{reduced:true,powered:false,night});
   ctx.restore();
 }
 

@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=ui-12">
+<link rel="stylesheet" href="style.css?v=night-13">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -33,11 +33,11 @@
   <section class="console" aria-label="Игровой экран" data-en-label="Game display">
     <div class="rail">
       <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">К ВЫЛЕТУ ГОТОВ</span><span id="mission-name">ПЕРЕХВАТ</span></div>
-      <div class="mission-data"><span id="exit-readout" hidden></span><span><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">СБИТО</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
+      <div class="mission-data"><span id="exit-readout" hidden></span><span id="stage-count"><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">СБИТО</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
     </div>
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="Вид из кабины МиГ-25" aria-describedby="flight-help"></canvas>
-      <img class="briefing-art" src="art/briefing.png" width="720" height="400" alt="" fetchpriority="high">
+      <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
       <span id="flight-help" class="sr-only" data-en="For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. V switches camera, and holding C looks back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
@@ -49,6 +49,7 @@
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Dogfight">Догфайт</b><small data-en="One-on-one duels">Дуэли 1 × 1</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Patrol">Патруль</b><small data-en="Three waves">Три волны</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="desert"><span><canvas data-tile="desert" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Ground Attack">Штурмовка</b><small data-en="Three desert sectors">Три сектора пустыни</small></span></span></label>
+          <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Night Recon">Ночная разведка</b><small data-en="Free flight · Full fleet">Свободный полёт · весь парк</small></span></span></label>
         </fieldset>
         <fieldset id="aircraft-options" class="aircraft-options"><legend data-en="Interceptor">Самолёт перехвата</legend>
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b data-en="MiG-25">МиГ-25</b><small data-en="Speed · 4 R-40">Разгон · 4 Р-40</small></span></span></label>
@@ -66,6 +67,38 @@
         <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend data-en="Attack aircraft">Штурмовик</legend>
           <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small data-en="6 × AGM-65 · 676 km/h">6 × AGM-65 · 676 км/ч</small></span></span></label>
           <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b data-en="Su-25 Frogfoot">Су-25 Frogfoot</b><small data-en="4 × Kh-25ML · 1,000 km/h">4 × Х-25МЛ · 1000 км/ч</small></span></span></label>
+        </fieldset>
+        <fieldset id="recon-options" class="recon-options" hidden>
+          <legend data-en="Aircraft for night flight">Самолёт ночного вылета</legend>
+          <div class="recon-chooser">
+            <canvas id="recon-preview" width="94" height="46" aria-hidden="true"></canvas>
+            <select id="recon-aircraft" aria-label="Самолёт ночного вылета" data-en-label="Aircraft for night flight">
+              <optgroup label="Истребители" data-en-group="Fighters">
+                <option value="f18">F/A-18E Super Hornet</option>
+                <option value="f16">F-16C Viper</option>
+                <option value="f22">F-22 Raptor</option>
+                <option value="f35">F-35I Adir</option>
+                <option value="su27" data-en="Su-27 Flanker">Су-27 Flanker</option>
+                <option value="su30" data-en="Su-30SM Flanker-C">Су-30СМ Flanker-C</option>
+                <option value="su35" data-en="Su-35 Flanker-E">Су-35 Flanker-E</option>
+              </optgroup>
+              <optgroup label="Перехватчики" data-en-group="Interceptors">
+                <option value="mig25" data-en="MiG-25 Foxbat">МиГ-25 Foxbat</option>
+                <option value="f15c">F-15C Eagle</option>
+              </optgroup>
+              <optgroup label="Штурмовики и бомбардировщик" data-en-group="Attack and bomber">
+                <option value="a10">A-10C Thunderbolt II</option>
+                <option value="su25" data-en="Su-25 Frogfoot">Су-25 Frogfoot</option>
+                <option value="bomber" data-en="Heavy bomber">Тяжёлый бомбардировщик</option>
+              </optgroup>
+            </select>
+          </div>
+          <div class="recon-audio">
+            <button class="recon-track" id="night-pick" type="button"><canvas data-icon="music" width="16" height="16" aria-hidden="true"></canvas><span data-en="Choose local track">Выбрать свой трек</span></button>
+            <input id="night-file" type="file" accept="audio/*" hidden>
+            <button class="recon-track" id="night-default" type="button" data-en="Game track" hidden>Музыка игры</button>
+            <small id="night-track-name" role="status"></small>
+          </div>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend data-en="Controls">Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span data-en="Arcade">Аркада</span></label>
@@ -163,6 +196,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить" data-en-label="Pause or resume">Esc</button><span data-en="Pause">Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=ui-12"></script>
+<script type="module" src="main.js?v=night-13"></script>
 </body>
 </html>
