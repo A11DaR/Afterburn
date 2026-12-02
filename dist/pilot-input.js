@@ -1,7 +1,7 @@
 import {clamp} from './geometry.js?v=camera-4';
 import {pointFromScreen} from './pilot-assist.js?v=desert-10';
 
-export function bindPointControls(world,p,getDisplay,stick){
+export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
   const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&getDisplay()?.camera;
   function aimAt(e){
@@ -21,6 +21,7 @@ export function bindPointControls(world,p,getDisplay,stick){
   }
   world.addEventListener('pointerdown',e=>{
     lastDevice=e.pointerType;
+    if(e.pointerType==='touch'&&touchMode())return;
     if(!available())return;
     world.focus({preventScroll:true});
     if(e.pointerType==='touch'){
@@ -62,5 +63,71 @@ export function bindPointControls(world,p,getDisplay,stick){
     if(touchId!==null&&world.hasPointerCapture(touchId))world.releasePointerCapture(touchId);
     touchId=null;stick.hidden=true;p.releasePilot();
   };
+}
+
+export function bindFlightStick(stick,p,active){
+  let pointer=null,centerX=0,centerY=0,radius=1;
+  function move(e){
+    if(e.pointerId!==pointer)return;
+    const dx=e.clientX-centerX,dy=e.clientY-centerY,length=Math.hypot(dx,dy);
+    const gain=clamp((length/radius-.12)/.88,0,1),scale=length?gain/length:0;
+    const x=dx*scale,y=dy*scale;
+    p.pointerAim=null;
+    p.touchStick={x,y:-y};
+    stick.style.setProperty('--knob-x',x*radius*.64+'px');
+    stick.style.setProperty('--knob-y',y*radius*.64+'px');
+  }
+  function clear(){
+    const id=pointer;pointer=null;
+    if(id===null)return;
+    p.touchStick=null;
+    stick.classList.remove('held');
+    stick.style.removeProperty('--knob-x');
+    stick.style.removeProperty('--knob-y');
+    if(stick.hasPointerCapture(id))stick.releasePointerCapture(id);
+  }
+  stick.addEventListener('pointerdown',e=>{
+    if(e.button!==0||pointer!==null||!active())return;
+    const rect=stick.getBoundingClientRect();
+    e.preventDefault();
+    pointer=e.pointerId;centerX=rect.left+rect.width*.5;centerY=rect.top+rect.height*.5;
+    radius=Math.max(1,rect.width*.43);
+    stick.setPointerCapture(pointer);
+    stick.classList.add('held');move(e);
+  });
+  stick.addEventListener('pointermove',move);
+  for(const name of ['pointerup','pointercancel','lostpointercapture']){
+    stick.addEventListener(name,e=>{if(e.pointerId===pointer)clear();});
+  }
+  return clear;
+}
+
+export function bindFlightButtons(buttons,press,release){
+  const cleanups=[];
+  for(const [code,button] of buttons){
+    let pointer=null,keyTap=null;
+    const hold=()=>{button.classList.add('held');press(code);};
+    function clear(){
+      if(pointer===null&&keyTap===null)return;
+      const id=pointer;pointer=null;
+      clearTimeout(keyTap);keyTap=null;
+      button.classList.remove('held');release(code);
+      if(id!==null&&button.hasPointerCapture(id))button.releasePointerCapture(id);
+    }
+    button.addEventListener('pointerdown',e=>{
+      if(e.button!==0||pointer!==null||button.disabled)return;
+      e.preventDefault();
+      clear();pointer=e.pointerId;button.setPointerCapture(pointer);hold();
+    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture']){
+      button.addEventListener(name,e=>{if(e.pointerId===pointer)clear();});
+    }
+    button.addEventListener('click',e=>{
+      if(e.detail!==0||pointer!==null||keyTap!==null||button.disabled)return;
+      keyTap=setTimeout(clear,160);hold();
+    });
+    cleanups.push(clear);
+  }
+  return ()=>{for(const clear of cleanups)clear();};
 }
 

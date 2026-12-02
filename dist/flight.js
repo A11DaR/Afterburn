@@ -1,17 +1,17 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=ui-12';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=weather-22';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flaps-15';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=mobile-24';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=forecast-23';
+import {MISSIONS} from './missions.js?v=mobile-24';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=night-13';
 import {desertHeight} from './desert-map.js?v=desert-10';
-import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=flaps-15';
+import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=mobile-24';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -216,6 +216,10 @@ export class Flight {
     if(side||vertical||aileron)this.pointerAim=null;
     const manualPitch=vertical;
     if(this.profile==='arcade')({side,vertical}=arcadeAxes(this,dt,side,vertical));
+    else if(this.touchStick){
+      side ||= this.touchStick.x;
+      vertical ||= this.touchStick.y;
+    }
     if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
     this.rear=keys.has('KeyC');

@@ -1,12 +1,12 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=pixel-20';
 import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=weather-22';
-import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
+import {RECON_AIRFRAMES} from './recon.js?v=mobile-24';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=flaps-15';
+import {INTERCEPTORS} from './intercept.js?v=mobile-24';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {missileStations} from './missile-stores.js?v=night-13';
-import {Flight} from './flight.js?v=forecast-23';
-import {MISSIONS} from './missions.js?v=forecast-23';
+import {Flight} from './flight.js?v=mobile-24';
+import {MISSIONS} from './missions.js?v=mobile-24';
 import {angleDiff} from './geometry.js?v=camera-4';
 import {tr,flightName,interfaceLanguage} from './interface.js?v=type-21';
 

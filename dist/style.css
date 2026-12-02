@@ -573,10 +573,10 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .orbit-controls span{padding:0 4px;white-space:nowrap}
 .orbit-controls[hidden]{display:none}
 @media(pointer:fine),(pointer:none){
-  .viewport:not(.external):not(.rear-view) .combat-hud{inset:auto auto 0 50%;transform:translateX(-50%);
+  .shell:not(.touch-mode) .viewport:not(.external):not(.rear-view) .combat-hud{inset:auto auto 0 50%;transform:translateX(-50%);
     grid-auto-flow:column;height:var(--deck-strip-height);padding:0 11px;gap:12px;
     border-width:0 1px;background:#132025}
-  .viewport:not(.external):not(.rear-view) .combat-hud__stores{padding:0 0 0 11px;border-top:0;border-left:1px solid #758c8080}
+  .shell:not(.touch-mode) .viewport:not(.external):not(.rear-view) .combat-hud__stores{padding:0 0 0 11px;border-top:0;border-left:1px solid #758c8080}
 }
 .combat-alert{position:absolute;top:18%;left:50%;transform:translateX(-50%);z-index:3;max-width:70%;
   padding:4px 8px;background:#3e2525ec;border:1px solid #d28573;color:#ffe1ca;text-align:center;pointer-events:none;
@@ -587,20 +587,6 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
   .combat-hud__flight,.combat-hud__stores{gap:4px}
   .combat-alert{top:23%}
 }
-@media(pointer:coarse){
-  .viewport{--deck-strip-height:0px}
-  .in-flight .controls{position:absolute;display:flex;justify-content:space-between;align-items:end;inset:auto 12px max(7px,env(safe-area-inset-bottom));
-    min-height:0;padding:0;gap:5px;z-index:4;pointer-events:none}
-  .in-flight .controls .control-title,.in-flight .controls .esc,.in-flight .controls .binding>span{display:none}
-  .in-flight .controls button{pointer-events:auto;background:#18282de6;min-height:32px}
-  .in-flight .flight-keys,.in-flight .weapons{display:flex;flex-wrap:wrap;justify-content:end;gap:4px}
-  .in-flight .weapons .binding{min-width:36px}
-  .in-flight .weapons .binding button{height:36px;min-height:36px;padding:4px 7px}
-  .in-flight .viewport .notice{bottom:15%}
-  .orbit-controls{bottom:max(71px,calc(env(safe-area-inset-bottom) + 64px))}
-  .orbit-controls button{width:40px;height:38px}
-}
-
 /* Compact wingman cards share the radio panel during a ground sortie. */
 .wing-status{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:6px}
 .wing-status__item{
@@ -669,4 +655,101 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
   .at-home[data-sortie=night] .menu h1{font-size:clamp(35px,7.9vh,59px)}
   .at-home[data-sortie=night] .menu #brief{min-height:0;margin-bottom:9px}
   .at-home .sortie--night>span{min-height:40px}
+}
+
+.touch-controls{display:none}
+.shell.touch-mode{
+  padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right));
+  padding-block-start:env(safe-area-inset-top);
+}
+.touch-mode .controls,.touch-mode .menu-actions kbd,.touch-mode #camera kbd{display:none}
+.touch-mode .menu-actions button{min-height:44px}
+.touch-mode .mast .utilities{gap:2px}
+.touch-mode .mast .tool{
+  width:clamp(30px,9.4vw,42px);height:42px;padding:0;justify-content:center;
+}
+.touch-mode .mast .tool span{display:none}
+.touch-mode .interface-language{margin-inline-end:1px}
+.touch-mode .interface-language button{min-width:clamp(25px,7.4vw,34px);min-height:34px}
+.shell.touch-mode.in-flight{
+  height:100dvh;min-height:0;grid-template-rows:46px minmax(0,1fr);
+  padding-block-end:max(4px,env(safe-area-inset-bottom));overscroll-behavior:none;
+}
+.touch-mode.in-flight .console{grid-template-rows:25px minmax(0,1fr)}
+.touch-mode.in-flight .rail{font-size:.7rem;gap:5px;padding-inline:6px}
+.touch-mode.in-flight .mission-state,.touch-mode.in-flight .mission-data{gap:5px}
+.touch-mode .viewport{
+  --deck-strip-height:0px;--touch-edge:clamp(7px,2vw,23px);
+  --stick-size:clamp(86px,min(25vw,24vh),124px);
+  --touch-stack:calc(var(--touch-edge) + var(--stick-size) + 50px);
+}
+.touch-mode .touch-controls{display:block;position:absolute;inset:0;z-index:4;pointer-events:none;user-select:none;-webkit-user-select:none}
+.touch-flight,.touch-combat{position:absolute;bottom:var(--touch-edge);display:grid;gap:6px}
+.touch-flight{left:var(--touch-edge);justify-items:center}
+.touch-combat{right:var(--touch-edge);justify-items:end}
+.touch-actions{display:flex;gap:4px}
+.touch-controls button{
+  position:relative;display:grid;place-content:center;justify-items:center;gap:1px;
+  min-width:44px;min-height:44px;padding:2px 4px;touch-action:none;pointer-events:auto;
+  border:1px solid #81a0a29b;border-bottom-width:3px;border-radius:8px;
+  background:#172a33e8;color:#e2ebe2;font:700 clamp(.7rem,2.7vmin,.86rem)/1 var(--mono);
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+.touch-controls button:is(.held,[aria-pressed=true]){
+  border-color:#c0eadc;background:#345b5a;color:#fff;
+}
+.touch-controls button:disabled{opacity:.48}
+.touch-throttle button:last-child{border-color:#bf925e;background:#533d2be8;color:#ffe5bc}
+.touch-throttle button:last-child.held{border-color:#ffe1ab;background:#81552d}
+.touch-stores button{width:clamp(47px,13.2vw,61px);height:54px;padding-top:8px}
+.touch-stores canvas{width:23px;height:auto}
+.touch-stores b{position:absolute;right:4px;top:3px;font-size:.68rem;color:#c6d7cf;font-variant-numeric:tabular-nums}
+.touch-stores .armed{border-color:#e3e8a2;background:#394525f2;color:#f0f4c0}
+.touch-stores .armed b{color:#e9edac}
+.flight-stick{
+  position:relative;display:grid;place-items:center;width:var(--stick-size);aspect-ratio:1;touch-action:none;pointer-events:auto;
+  border:2px solid #88b6b690;border-radius:50%;background:#1429319e;
+  box-shadow:inset 0 0 0 5px #13232a80;outline-offset:3px;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+.flight-stick::before{
+  content:"";position:absolute;inset:13%;border-radius:50%;
+  background:linear-gradient(#a7c9c57a,#a7c9c57a) center / 1px 100% no-repeat,
+    linear-gradient(#a7c9c57a,#a7c9c57a) center / 100% 1px no-repeat;
+}
+.flight-stick i{
+  z-index:1;width:39%;aspect-ratio:1;border:2px solid #a7cfcb;border-radius:50%;
+  background:#4a7676;box-shadow:0 2px 0 #14262a;pointer-events:none;
+  transform:translate(var(--knob-x,0px),var(--knob-y,0px));
+}
+.flight-stick.held{border-color:#afd6d0}.flight-stick.held i{background:#63948e}
+.touch-mode .combat-hud{top:7px;right:7px;padding:5px 6px;font-size:.79rem}
+.touch-mode .combat-hud__stores{display:none}
+.touch-mode .orbit-controls{bottom:var(--touch-stack);left:var(--touch-edge);border-radius:6px;padding:2px}
+.touch-mode .orbit-controls button{width:44px;height:44px}
+.touch-mode .orbit-controls span{font-size:.72rem}
+.touch-mode .viewport .notice{bottom:calc(var(--touch-stack) + 53px);width:max-content;max-width:90%;white-space:normal}
+.touch-mode .engine-procedure{
+  left:50%;bottom:calc(var(--touch-stack) + 53px);width:max-content;max-width:92%;
+  transform:translateX(-50%);z-index:5;
+}
+.touch-mode .engine-procedure button{min-height:44px}
+.touch-mode .engine-procedure kbd{display:none}
+.touch-mode .threat{top:36px;width:max-content;max-width:96%;gap:5px;white-space:normal;padding:5px 7px}
+.touch-mode:is([data-sortie=intercept],[data-sortie=desert]) .threat{top:78px}
+.touch-mode .threat-action{padding-left:5px}
+.touch-mode .viewport:has(.threat:not([hidden])) .lesson-guide{bottom:calc(var(--touch-stack) + 59px)}
+
+@media(max-width:435px){
+  .touch-mode .mast .wing{display:none}
+  .touch-mode .mast .wordmark{font-size:clamp(13px,3.75vw,16px)}
+}
+@media(max-width:375px){
+  .touch-mode .touch-controls button{font-size:.66rem}
+}
+@media(max-width:340px){.touch-mode.in-flight .mast .wordmark{font-size:12px}}
+@media(orientation:landscape){
+  .touch-mode .orbit-controls{bottom:var(--touch-edge);left:50%;transform:translateX(-50%)}
+  .touch-mode .viewport .notice,.touch-mode .engine-procedure{bottom:calc(var(--touch-edge) + 54px)}
+  .touch-mode .viewport:has(.threat:not([hidden])) .lesson-guide{bottom:calc(var(--touch-edge) + 57px)}
+  .touch-mode:is([data-sortie=intercept],[data-sortie=desert]) .threat{top:13px;max-width:48%}
 }

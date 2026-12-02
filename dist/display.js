@@ -1,8 +1,8 @@
 import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=weather-22';
-import {RenderBudget} from './render-budget.js?v=smooth-14';
+import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=type-21';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=flaps-15';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=mobile-24';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=weather-22';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
 import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=weather-22';
@@ -10,8 +10,8 @@ import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=forecast-23';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=forecast-23';
-import {Scenery} from './scenery.js?v=orbit-16';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=mobile-24';
+import {Scenery} from './scenery.js?v=mobile-24';
 import {Coast} from './coast.js?v=forecast-23';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
@@ -99,14 +99,19 @@ function attractJet(base,cam,t,i){
 }
 
 export class Display {
-  constructor(canvas,art) {
+  constructor(canvas,art,mobile=false) {
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
     this.art=art;this.scenery=new Scenery(art);this.coast=new Coast(art,this.scenery);
     this.scenery.cloudLayer=(ctx,cam,view,time)=>this.coast.sky(ctx,cam,view,time,false,this.weather);
     this.fx=[];this.clock=0;this.demoTime=0;this.endAge=0;this.impact=null;
     this.reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.external=false;this.orbit=this.orbitTarget=0;
-    this.warningLanguage='en';this.budget=new RenderBudget();this.dirty=true;
+    this.warningLanguage='en';this.mobile=mobile;this.budget=new RenderBudget(mobile);this.dirty=true;
+    this.resize();
+  }
+  setMobile(value){
+    if(this.mobile===value)return;
+    this.mobile=value;this.budget=new RenderBudget(value);this.dirty=true;
     this.resize();
   }
   setExternal(value){
@@ -140,8 +145,7 @@ export class Display {
   resize() {
     const r=this.canvas.getBoundingClientRect();
     if(!r.width || !r.height)return;
-    const w=clamp(Math.round(r.width*.71),Math.min(320,Math.round(r.width)),916);
-    const h=Math.max(160,Math.round(w*r.height/r.width));
+    const {w,h}=canvasSize(r.width,r.height,this.mobile);
     const strip=parseFloat(getComputedStyle(this.canvas).getPropertyValue('--deck-strip-height'))||0;
     this.deckStripHeight=Math.round(strip*h/r.height);
     if(this.v?.w===w && this.v.h===h)return;

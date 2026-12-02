@@ -1,8 +1,8 @@
-import {levelAirfield} from './intercept.js?v=flaps-15';
+import {levelAirfield} from './intercept.js?v=mobile-24';
 import {SteepTerrain} from './steep-terrain.js?v=orbit-16';
 import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
-import {GRAPHICS_LEVELS} from './render-budget.js?v=smooth-14';
+import {GRAPHICS_LEVELS} from './render-budget.js?v=mobile-24';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const MAP=1024, MASK=MAP-1;

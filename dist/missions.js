@@ -1,4 +1,4 @@
-import {SANDSTORM_CHANCE} from './weather.js?v=forecast-23';
+import {SANDSTORM_CHANCE} from './weather.js?v=mobile-24';
 
 const sandstormOdds=Math.round(SANDSTORM_CHANCE*100)+'%';
 

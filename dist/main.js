@@ -1,11 +1,11 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=flaps-15';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=mobile-24';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=forecast-23';
-import {loadArt} from './scenery.js?v=orbit-16';
-import {Display} from './display.js?v=forecast-23';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=mobile-24';
+import {loadArt} from './scenery.js?v=mobile-24';
+import {Display} from './display.js?v=mobile-24';
 import {Radio} from './audio.js?v=forecast-23';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
@@ -13,12 +13,12 @@ import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=weather-22';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls} from './pilot-input.js?v=orbit-16';
-import {HangarScene} from './hangar-scene.js?v=weather-22';
-import {bindHangar} from './hangar.js?v=forecast-23';
-import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=mobile-24';
+import {HangarScene} from './hangar-scene.js?v=mobile-24';
+import {bindHangar} from './hangar.js?v=mobile-24';
+import {RECON_AIRFRAMES} from './recon.js?v=mobile-24';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
-import {SortieWeather} from './weather.js?v=forecast-23';
+import {SortieWeather} from './weather.js?v=mobile-24';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -26,13 +26,14 @@ const radio=new Radio(),localizeStatic=staticCopy(document);
 const interfaceButtons=[...el('interface-language').querySelectorAll('button')];
 try{setInterfaceLanguage(localStorage.getItem('afterburn-interface'));}catch{}
 const keys=new Set(), keyButtons=new Map([...document.querySelectorAll('[data-code]')].map(b=>[b.dataset.code,b]));
+const touchMode=window.matchMedia('(pointer: coarse)');
 for(const canvas of document.querySelectorAll('canvas[data-icon]'))paintIcon(canvas);
 const pad=n=>String(n).padStart(2,'0');
 function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
 function setText(node,s){if(node.textContent!==String(s))node.textContent=String(s);}
 let display,loadError=false,noticeLife=0,noticeCopy='',lastFrame=performance.now(),readoutTimer=0;
 let lastDraw=0,nextDraw=0,nightWarmPending=false;
-const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'));
+const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'),touchMode.matches);
 const weatherStatus=el('weather-status'),weatherForecast=el('weather-forecast'),forecastCopy=el('forecast-copy');
 const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],cloud:['ОБЛАКА','CLOUD BANK'],dust:['ПЫЛЬ','DUST FRONT'],
   rain:['ДОЖДЬ','RAIN'],downpour:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
@@ -130,20 +131,35 @@ function stepSupport(){
   }
   if(age>=SUPPORT_DURATION){supportRun=null;game.supportJet=null;paintSupport();}
 }
-const coarse=window.matchMedia('(pointer:coarse)');
 const profileOptions=el('profiles'),profiles=[...profileOptions.querySelectorAll('input')];
 try{game.setProfile(localStorage.getItem('afterburn-controls')??'arcade');}catch{}
-const clearPointControls=bindPointControls(ui.world,game,()=>display,el('touch-stick'));
+const touchControls=el('touch-controls');
+const touchButtons=new Map([...touchControls.querySelectorAll('[data-action]')].map(b=>[b.dataset.action,b]));
+const touchFields=Object.fromEntries(['rockets','rounds','flares'].map(id=>[id,el('touch-'+id)]));
+const touchHeld=new Set(),touchKeyboard=new Set();
+const clearPointControls=bindPointControls(ui.world,game,()=>display,el('touch-stick'),()=>touchMode.matches);
+const clearFlightStick=bindFlightStick(el('flight-stick'),game,()=>touchMode.matches&&game.mode==='live'&&!game.wingLoss);
+const clearTouchButtons=bindFlightButtons(touchButtons,code=>{touchHeld.add(code);press(code);},code=>{
+  touchHeld.delete(code);
+  if(!touchKeyboard.has(code))release(code);
+});
+function paintInputMode(){
+  const mobile=touchMode.matches;
+  ui.shell.classList.toggle('touch-mode',mobile);
+  el('flight-help').hidden=mobile;
+  el('flight-help-touch').hidden=!mobile;
+  ui.world.setAttribute('aria-describedby',mobile?'flight-help-touch':'flight-help');
+}
 function profileState(){
   const arcade=game.profile==='arcade';
   for(const input of profiles)input.checked=input.value===game.profile;
   ui.shell.classList.toggle('arcade',arcade);
-  const hint=arcade?(coarse.matches
-    ?tr('Веди пальцем по левой части экрана. Отпусти, чтобы выровняться.','Drag on the left side of the screen to steer. Release to level out.')
-    :tr('Мышь или WASD — курс. W / S — петля, ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. W / S to loop, ← / → to roll. Left / right click to fire.'))
+  const hint=touchMode.matches?tr('Джойстик слева — курс и высота. Огонь и форсаж справа.','Left stick to steer and pitch. Weapons and boost on the right.'):
+    arcade?tr('Мышь или WASD — курс. W / S — петля, ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. W / S to loop, ← / → to roll. Left / right click to fire.')
     :tr('W / S — петля, A / D — вираж, ← / → — крен. Q — бочка.','W / S to loop, A / D to turn, ← / → to roll, Q for a barrel roll.');
   setText(el('profile-help'),hint);
-  setText(el('home-hint'),arcade?(coarse.matches?tr('Веди самолёт пальцем','Drag to steer'):tr('Мышь или WASD для пилотирования','Fly with mouse or WASD')):tr('WASD для пилотирования','Fly with WASD'));
+  setText(el('home-hint'),touchMode.matches?tr('Управляй джойстиком','Fly with the joystick'):
+    arcade?tr('Мышь или WASD для пилотирования','Fly with mouse or WASD'):tr('WASD для пилотирования','Fly with WASD'));
   keyButtons.get('KeyQ').title=arcade?tr('Бочка по Q','Q for a barrel roll'):tr('Q или двойное нажатие A / D','Q or double-tap A / D');
 }
 for(const input of profiles)input.addEventListener('change',()=>{
@@ -152,8 +168,13 @@ for(const input of profiles)input.addEventListener('change',()=>{
   try{localStorage.setItem('afterburn-controls',game.profile);}catch{}
   clearKeys();profileState();refreshReadouts();
 });
-coarse.addEventListener('change',profileState);
-profileState();
+touchMode.addEventListener('change',()=>{
+  clearKeys();paintInputMode();profileState();
+  display?.setMobile(touchMode.matches);hangarScene.mobile=touchMode.matches;
+  screen();
+});
+matchMedia('(orientation: portrait)').addEventListener('change',()=>{if(touchMode.matches)clearKeys();});
+paintInputMode();profileState();
 const cameraButton=el('camera');
 const orbitControls=el('orbit-controls'),orbitAngle=el('orbit-angle');
 const orbitKeys=new Map([['Digit1',-1],['Digit2',0],['Digit3',1]]);
@@ -171,7 +192,7 @@ function cameraState(){
   display?.setExternal(external);
   const name=external?tr('Вид от третьего лица','Third-person view'):tr('Вид из кабины','Cockpit view');
   cameraButton.setAttribute('aria-pressed',String(external));
-  cameraButton.title=external?tr('Вернуться в кабину (V)','Return to cockpit (V)'):tr('Вид от третьего лица (V)','Switch to third person (V)');
+  cameraButton.title=(external?tr('Вернуться в кабину','Return to cockpit'):tr('Вид от третьего лица','Switch to third person'))+(touchMode.matches?'':' (V)');
   cameraButton.setAttribute('aria-label',cameraButton.title);
   paintIcon(cameraButton.querySelector('canvas'),external);
   ui.world.setAttribute('aria-label',name+' '+flightName(selectedPlane()?.name??'F/A-18E'));
@@ -179,7 +200,9 @@ function cameraState(){
   paintOrbit();
 }
 function switchCamera(){
+  const steering=game.touchStick;
   clearPointControls();
+  if(touchMode.matches)game.touchStick=steering;
   external=!external;
   try{localStorage.setItem('afterburn-view',external?'chase':'cockpit');}catch{}
   cameraState();
@@ -366,7 +389,11 @@ function info(copy,seconds=1.65){
   noticeCopy=copy;paintNotice();noticeLife=seconds;ui.notice.classList.add('visible');
 }
 function clearNotice(){noticeCopy='';noticeLife=0;ui.notice.classList.remove('visible');paintNotice();}
-function clearKeys(){tapCode='';tapAt=-Infinity;keys.clear();clearPointControls();game.setRear(false);for(const b of keyButtons.values())b.classList.remove('held');}
+function clearKeys(){
+  tapCode='';tapAt=-Infinity;keys.clear();touchKeyboard.clear();
+  clearTouchButtons();clearFlightStick();clearPointControls();game.setRear(false);
+  for(const b of keyButtons.values())b.classList.remove('held');
+}
 function updateEnginePanel(live,lang){
   const step=WARNING_UI[lang].engine[game.engineState];
   enginePanel.hidden=!live||!step||Boolean(game.wingLoss);
@@ -375,7 +402,7 @@ function updateEnginePanel(live,lang){
   setText(el('engine-status'),step.title);engineAction.hidden=!step.key;
   if(step.key){
     setText(engineAction.firstElementChild,step.key);
-    setText(engineAction.lastElementChild,step.action);
+    setText(engineAction.lastElementChild,touchMode.matches&&game.engineState==='off'?tr('Двойное нажатие для запуска','Double-tap to restart'):step.action);
   }
 }
 const wingRows=[...el('strike-wing').querySelectorAll('[data-wing]')];
@@ -395,7 +422,8 @@ const lessonName=stage=>tr(LESSONS[stage],LESSONS_EN[stage]);
 function refreshReadouts(){
   paintWarnings();
   paintSupport();
-  const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live';
+  const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live',mobile=touchMode.matches;
+  touchControls.hidden=!mobile||!live;
   const weather=game.weather;
   const conditions=weather.intensity>.13?(weather.kind==='rain'&&weather.intensity>.64?'downpour':weather.kind):
     weather.cloudiness>.26?(weather.kind==='sand'?'dust':'cloud'):weather.gust>.38?'gust':null;
@@ -419,7 +447,7 @@ function refreshReadouts(){
   climbKey.setAttribute('aria-pressed',String(Boolean(raid?.director)));
   if(raid&&live){
     setText(el('awacs-time'),tr('КАНАЛ','CHANNEL')+' 04 · '+clock(raid.sentAt));
-    setText(el('awacs-message'),tr(raid.message,raid.messageEn));
+    setText(el('awacs-message'),tr(...(mobile&&raid.touchCopy||[raid.message,raid.messageEn])));
     const fix=localContact(game,raid.bomber)?raid.bomber:raid.fix;
     const dx=fix.x-game.x,dz=fix.z-game.z,distance=Math.hypot(dx,dz);
     const course=Math.round(headingDegrees(Math.atan2(dx,dz)))%360;
@@ -431,7 +459,9 @@ function refreshReadouts(){
     const height=sortieAltitude(game),km=decimal(height/1000);
     const climbLabel=!raid.director?tr('РУЧНОЙ НАБОР','MANUAL CLIMB'):!game.enginePowered?tr('ПЛАНИРОВАНИЕ','GLIDE'):
       height<6500?tr('ФОРСАЖ · НАБОР','AFTERBURNER CLIMB'):height<13500?tr('РАЗГОН В НАБОРЕ','ACCELERATING CLIMB'):tr('ВЫСОТНЫЙ НАБОР','HIGH-ALTITUDE CLIMB');
-    const runway=game.speed>=game.airframe.rotate?tr('СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА','ROTATE · PRESS W'):tr('ВПП · УДЕРЖИВАЙ SHIFT','RUNWAY · HOLD SHIFT');
+    const rotate=mobile?tr('ОТРЫВ · ДЖОЙСТИК ВВЕРХ','LIFTOFF · STICK UP'):tr('СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА','ROTATE · PRESS W');
+    const accelerate=mobile?tr('ВПП · УДЕРЖИВАЙ ФОРСАЖ','RUNWAY · HOLD BOOST'):tr('ВПП · УДЕРЖИВАЙ SHIFT','RUNWAY · HOLD SHIFT');
+    const runway=game.speed>=game.airframe.rotate?rotate:accelerate;
     setText(el('intercept-phase'),raid.onGround?runway:raid.qualified?tr('ЭШЕЛОН ЗАНЯТ','AT ALTITUDE')+' · '+flightName(game.missileName)+' × '+game.rockets:climbLabel+' · '+km+' / 25 '+tr('КМ','KM'));
   }
   setText(ui.wave,pad((raid?.stage??lesson?.stage??game.wave)+1));setText(ui.kills,pad(game.kills));
@@ -450,11 +480,15 @@ function refreshReadouts(){
   const guide=el('lesson-guide');guide.hidden=!lesson||game.mode!=='live';
   if(!guide.hidden){
     setText(el('lesson-name'),lessonName(lesson.stage));
-    const steer=game.profile==='classic'?tr('Веди самолёт клавишами WASD','Steer with WASD'):coarse.matches?tr('Веди пальцем слева','Drag on the left to steer'):tr('Веди самолёт мышью или WASD','Steer with the mouse or WASD');
+    const steer=mobile?tr('Управляй джойстиком слева','Steer with the left joystick'):
+      game.profile==='classic'?tr('Веди самолёт клавишами WASD','Steer with WASD'):tr('Веди самолёт мышью или WASD','Steer with the mouse or WASD');
+    const locked=mobile?tr('Цель захвачена · нажми «Ракета»','Locked · tap Missile'):tr('Кольцо замкнулось · нажми R','Locked · press R');
+    const defend=mobile?tr('По сигналу нажми «Ловушки» или «Бочка»','On the warning, tap Flares or Roll'):
+      tr('F — ловушки · Q — бочка по сигналу','F for flares · Q to barrel roll on the warning');
     const actions=[steer+tr(' · ворота ',' · gate ')+Math.min(2,lesson.passed+1)+'/2',
-      game.missiles.some(m=>m.target)?tr('Ракета в пути','Missile in flight'):game.lock>=LOCK_SECONDS?tr('Кольцо замкнулось · нажми R','Locked · press R'):
+      game.missiles.some(m=>m.target)?tr('Ракета в пути','Missile in flight'):game.lock>=LOCK_SECONDS?locked:
         game.lockId!==null?tr('Удерживай мишень в кольце ','Keep the target in the ring for ')+LOCK_SECONDS+tr(' с',' s'):tr('Наведи ракетное кольцо на мишень','Put the target inside the missile ring'),
-      game.threats.some(t=>!t.free)?tr('F — ловушки · Q — бочка по сигналу','F for flares · Q to barrel roll on the warning'):tr('Приготовься к сигналу тревоги','Get ready for the missile warning')];
+      game.threats.some(t=>!t.free)?defend:tr('Приготовься к сигналу тревоги','Get ready for the missile warning')];
     setText(el('lesson-action'),actions[lesson.stage]);
   }
   setText(el('g-load'),decimal(game.gLoad));setText(el('aoa'),'α '+Math.round(game.aoa)+'°');
@@ -466,7 +500,13 @@ function refreshReadouts(){
   ui.healthbar.style.setProperty('--hp',game.hull+'%');
   ui.hull.style.color=game.hull<35?'#ffac87':'';
   const tracking=game.lockId!==null;
-  const lockMessage=game.night?tr('Свободный пуск · R. Пушка · E.','R fires without lock. E fires the gun.'):!game.rockets?tr('Ракеты закончились. E — пушка.','Missiles depleted. Press E to fire the gun.'):game.lock>=game.lockSeconds?tr('Цель захвачена. Нажми R для пуска.','Target locked. Press R to fire.'):
+  const fireHint=mobile?tr('Цель захвачена. Нажми «Ракета».','Target locked. Tap Missile.'):
+    tr('Цель захвачена. Нажми R для пуска.','Target locked. Press R to fire.');
+  const gunHint=mobile?tr('Ракеты закончились. Удерживай кнопку «Пушка» для очереди.','Missiles depleted. Hold Gun for a burst.'):
+    tr('Ракеты закончились. E — пушка.','Missiles depleted. Press E to fire the gun.');
+  const freeHint=mobile?tr('Нажми «Ракета» для пуска без захвата.','Tap Missile to launch without lock.'):
+    tr('Свободный пуск · R. Пушка · E.','R fires without lock. E fires the gun.');
+  const lockMessage=game.night?freeHint:!game.rockets?gunHint:game.lock>=game.lockSeconds?fireHint:
     tracking?tr('Идёт захват цели.','Acquiring target.'):ground?tr('Наземные цели · ','Ground targets · ')+flightName(game.missileName):
       game.equipment?(game.bots.some(b=>localContact(game,b))?tr('Поиск · ','Searching · '):tr('Нет контакта · ','No contact · '))+flightName(game.missileName):tr('Поиск цели.','Searching for target.');
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
@@ -483,6 +523,13 @@ function refreshReadouts(){
     setText(combatFields.flares,pad(game.flares));
     combatFields.rockets.classList.toggle('hot',!game.rockets);
     combatFields.flares.classList.toggle('hot',!game.flares);
+    if(mobile){
+      setText(touchFields.rockets,rockets);setText(touchFields.rounds,rounds);setText(touchFields.flares,pad(game.flares));
+      touchButtons.get('KeyR').classList.toggle('armed',!game.rear&&!game.wingLoss&&(game.night||game.rockets>0&&game.lock>=game.lockSeconds));
+      const climb=touchButtons.get('KeyH');climb.hidden=!raid;climb.disabled=Boolean(raid?.onGround||game.wingLoss);
+      climb.setAttribute('aria-pressed',String(Boolean(raid?.director)));
+      const support=touchButtons.get('KeyB');support.hidden=supportBinding.hidden;support.disabled=supportButton.disabled;
+    }
   }
   ui.powerbar.style.setProperty('--power',(Math.max(0,Math.min(1,(game.speed-116)/704))*100).toFixed(1)+'%');
   ui.powerbar.classList.toggle('boost',game.boost && game.mode==='live');
@@ -510,7 +557,7 @@ function refreshReadouts(){
   const groundAlert=ui['ground-alert'];groundAlert.hidden=!live||(!game.groundWarning&&!terrainTurn);
   if(!groundAlert.hidden){
     groundAlert.lang=lang;groundAlert.classList.toggle('directional',!game.groundWarning);
-    setText(el('ground-message'),game.groundWarning?words.terrain:(turn<0?'A · ':'D · ')+turnLabel[lang].label);
+    setText(el('ground-message'),game.groundWarning?words.terrain:(mobile?'':turn<0?'A · ':'D · ')+turnLabel[lang].label);
   }
   const shell=ground?.shots.find(t=>t.kind==='shell'&&!t.target&&t.ttl>.06);
   const guided=game.threats.find(t=>!t.free),threat=guided??shell;
@@ -523,11 +570,13 @@ function refreshReadouts(){
       Math.cos(bearing-game.yaw)<0?words.back:words.front;
     setText(ui['threat-bearing'],name);
     const canRoll=!game.roll;
-    const maneuver=turnLabel?turnLabel[lang].action:threat.ttl>2.25?words.ready:canRoll?words.roll:words.turn;
+    const roll=mobile?tr('Бочка сейчас','Roll now'):words.roll;
+    const maneuver=turnLabel?(mobile?turnLabel[lang].label:turnLabel[lang].action):threat.ttl>2.25?words.ready:canRoll?roll:words.turn;
     ui.threat.classList.toggle('close',threat.ttl<=2.25);
-    const evadeShell=lang==='ru'?'A/D — манёвр':'A/D — break turn';
-    setText(ui['threat-action'],mixed&&game.flares?words.flares+' · '+evadeShell:
-      shell?evadeShell:game.flares?words.flares+' · '+maneuver:maneuver);
+    const evadeShell=mobile?words.turn:tr('A/D — манёвр','A/D — break turn');
+    const flares=mobile?tr('Ловушки','Flares'):words.flares;
+    setText(ui['threat-action'],mixed&&game.flares?flares+' · '+evadeShell:
+      shell?evadeShell:game.flares?flares+' · '+maneuver:maneuver);
   }
   ui.threat.hidden=!threat || game.mode!=='live';
   if(threat)setText(ui['threat-time'],decimal(Math.max(0,threat.ttl))+' '+words.seconds);
@@ -555,16 +604,25 @@ const lossTips={
   runway:['Удерживай Shift и нажми W, когда АВАКС разрешит отрыв.','Hold Shift and press W when AWACS calls for rotation.'],
   wing:['При опасной перегрузке отпусти W, чтобы разгрузить крыло.','Release W to unload the wing when the G-load becomes critical.']
 };
+const touchLossTips={
+  terrain:['При сближении со склоном потяни джойстик вверх.','Push the stick up when approaching a slope.'],
+  water:['Потяни джойстик вверх.','Push the stick up.'],
+  missile:['Следи за отсчётом. Нажми «Ловушки» при сближении ракеты.','Watch the countdown. Tap Flares as the missile closes in.'],
+  fire:['Нажми «Выключить тягу», затем «Потушить пожар».','Tap Cut thrust, then Extinguish fire.'],
+  runway:['Удерживай «Форсаж» и потяни джойстик вверх, когда АВАКС разрешит отрыв.','Hold Boost and push the stick up when AWACS calls for rotation.'],
+  wing:['Верни джойстик к центру, чтобы разгрузить крыло.','Center the stick to unload the wing.']
+};
 function lossDetails(){
   const cause=game.deathCause,w=game.wingLoss;
+  const tips=touchMode.matches?touchLossTips:lossTips;
   if(cause==='escape')return game.raid
     ?tr('Бомбардировщик пересёк границу. Ищи голубую метку АВАКС для дальнего контакта.','The bomber crossed the border. Look for the blue AWACS marker to find it at long range.')
     :tr('Ведущий пересёк рубеж выхода. Ищи его по золотой метке.','The lead aircraft reached the boundary. Look for its gold marker.');
   if(cause==='wing'&&w){
     const side=w.side<0?tr('левое','left'):tr('правое','right');
-    return tr('При '+decimal(w.load)+' g оторвалось '+side+' крыло.','The '+side+' wing broke at '+decimal(w.load)+' g.')+' '+tr(...lossTips.wing);
+    return tr('При '+decimal(w.load)+' g оторвалось '+side+' крыло.','The '+side+' wing broke at '+decimal(w.load)+' g.')+' '+tr(...tips.wing);
   }
-  const details=lossCopy[cause],tip=lossTips[cause];
+  const details=lossCopy[cause],tip=tips[cause];
   return [details&&tr(...details),tip&&tr(...tip)].filter(Boolean).join(' ');
 }
 const sortieLocations={
@@ -580,7 +638,7 @@ function paintForecast(){
   const {front}=game.weather.forecast(game.missionId);
   weatherForecast.dataset.kind=front?.kind??'clear';
   if(!front){
-    setText(forecastCopy,tr('Сухо, временами порывы ветра','Dry with occasional gusts'));
+    setText(forecastCopy,tr('Без осадков · редкие порывы ветра','Dry · occasional gusts'));
     return;
   }
   const highStart=game.missionId==='intercept'&&game.interceptStart==='air';
@@ -687,7 +745,8 @@ function onEvent(type,data) {
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
-      if(game.night)info(['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
+      if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
+        ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
       else if(!game.raid&&!game.ground)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]:game.missionId==='patrol'
         ?['Золотая метка — ведущий. Сбей его до рубежа.','The gold marker is the lead aircraft. Take it down before the boundary.']
         :['Подведи кольцо к цели · '+LOCK_SECONDS+' с до пуска','Keep the target in the ring for '+LOCK_SECONDS+' s to lock'],3.2);
@@ -753,7 +812,11 @@ function press(code){
     if(display.turnOrbit(orbitKeys.get(code))){game.pointerAim=null;paintOrbit();}
     return;
   }
-  if(code==='KeyC'){clearPointControls();game.setRear(true);}
+  if(code==='KeyC'){
+    const steering=game.touchStick;
+    clearPointControls();game.setRear(true);
+    if(touchMode.matches)game.touchStick=steering;
+  }
   if(['KeyW','KeyA','KeyS','KeyD'].includes(code))game.pointerAim=null;
   if(code==='KeyO')game.cutThrust();
   if(code==='KeyP'&&!game.extinguishEngine()&&game.engineState==='fire')info([WARNING_UI.ru.cutFirst,WARNING_UI.en.cutFirst]);
@@ -787,9 +850,18 @@ window.addEventListener('keydown',event=>{
     event.preventDefault();if(!event.repeat)startOrResume();return;
   }
   if(!keycap(event.code))return;
-  event.preventDefault();if(!event.repeat)press(event.code);
+  event.preventDefault();
+  if(!event.repeat){
+    if(touchMode.matches&&game.mode==='live')touchKeyboard.add(event.code);
+    press(event.code);
+  }
 });
-window.addEventListener('keyup',e=>{if(keycap(e.code)){if(game.mode==='live')e.preventDefault();release(e.code);}});
+window.addEventListener('keyup',e=>{
+  if(!keycap(e.code))return;
+  if(game.mode==='live')e.preventDefault();
+  touchKeyboard.delete(e.code);
+  if(!touchHeld.has(e.code))release(e.code);
+});
 for(const [code,b] of keyButtons){
   b.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);press(code);
@@ -850,14 +922,14 @@ function frame(now){
     if(noticeLife>0){noticeLife-=elapsed;if(noticeLife<=0)clearNotice();}
     if(game.mode==='live'){
       readoutTimer-=elapsed;
-      if(readoutTimer<=0){refreshReadouts();radio.engineSpeed(game);readoutTimer=.09;}
+      if(readoutTimer<=0){refreshReadouts();radio.engineSpeed(game);readoutTimer=touchMode.matches?.13:.09;}
     }
     if(game.mode==='ready')paintHangar(now);
     else if(display.needsFrame(game.mode)&&now+1>=nextDraw){
       const gap=(now-lastDraw)/1000;
       display.draw(game,Math.min(gap,5/60));
       if(game.mode==='live')display.budget.sample(gap,performance.now()-started);
-      lastDraw=now;nextDraw=Math.max(now,nextDraw+1000/60);
+      lastDraw=now;nextDraw=Math.max(now,nextDraw+1000*display.budget.frameTime);
     }
   }
   requestAnimationFrame(frame);
@@ -866,7 +938,7 @@ async function init(){
   loadError=false;ui.launch.disabled=true;setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   try{
     const hudFont=document.fonts.load('700 16px '+PIXEL_FONT).catch(()=>[]);
-    const [art]=await Promise.all([loadArt(),document.fonts.ready,hudFont]);display=new Display(ui.world,art);
+    const [art]=await Promise.all([loadArt(),document.fonts.ready,hudFont]);display=new Display(ui.world,art,touchMode.matches);
     game.coastalHeightAt=(x,z)=>display.scenery.heightAt(x,z);
     cameraState();paintedMask=-1;
     screen();ui.launch.disabled=false;

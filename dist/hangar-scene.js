@@ -161,14 +161,15 @@ function paintAircraft(c,w,h,scene,mode,id,time,reduced){
 }
 
 export class HangarScene{
-  constructor(canvas){
+  constructor(canvas,mobile=false){
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
-    this.motion=matchMedia('(prefers-reduced-motion: reduce)');this.last=-Infinity;
+    this.motion=matchMedia('(prefers-reduced-motion: reduce)');this.last=-Infinity;this.mobile=mobile;
   }
   resize(){
     const {clientWidth,clientHeight}=this.canvas;
     if(!clientWidth||!clientHeight)return;
-    const w=clamp(Math.round(clientWidth*.39),238,560),h=Math.round(w*clientHeight/clientWidth);
+    const w=this.mobile?clamp(Math.round(clientWidth*.34),176,382):clamp(Math.round(clientWidth*.39),238,560);
+    const h=Math.round(w*clientHeight/clientWidth);
     if(w===this.canvas.width&&h===this.canvas.height)return;
     this.canvas.width=w;this.canvas.height=h;this.sky=null;this.previous=null;this.last=-Infinity;
   }
@@ -183,7 +184,7 @@ export class HangarScene{
         this.previous=texture(w,h);this.previous.getContext('2d').drawImage(canvas,0,0);this.changedAt=now;
       }
       this.mode=mode;this.sky=makeSky(w,h,scene,mode);this.ridges=makeRidges(w,h,scene,mode);
-    }else if(this.id===id&&reduced===this.reduced&&(reduced||now-this.last<1000/25))return;
+    }else if(this.id===id&&reduced===this.reduced&&(reduced||now-this.last<1000/(this.mobile?18:25)))return;
     this.id=id;this.reduced=reduced;this.last=now;
     const time=reduced?0:now/1000;
     c.imageSmoothingEnabled=false;c.drawImage(this.sky,0,0);

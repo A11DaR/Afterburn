@@ -40,9 +40,9 @@ function sector(p,point,language){
   if(Math.abs(d)>2.52)return language==='en'?'behind you':'позади';
   return d<0?(language==='en'?'left of course':'слева от курса'):(language==='en'?'right of course':'справа от курса');
 }
-export function report(p,text,english){
+export function report(p,text,english,touchCopy=null){
   const r=p.raid;
-  r.message=text;r.messageEn=english;r.transmission++;r.sentAt=p.time;
+  r.message=text;r.messageEn=english;r.touchCopy=touchCopy;r.transmission++;r.sentAt=p.time;
   p.emit('awacs',text);
 }
 function radarFix(p){
@@ -81,6 +81,9 @@ export function beginIntercept(p){
   r.messageEn=airborne
     ?'You are at 21 km. Five minutes to the border. Climb to 25 km. H toggles climb assist.'
     :'Runway clear. Hold Shift to accelerate, then press W to lift off.';
+  r.touchCopy=airborne
+    ?['Ты на 21 км. До границы пять минут. Кнопка «Набор» помогает подняться до 25 км.','Start at 21 km. Five minutes to the border. Climb assist can take you to 25 km.']
+    :['Полоса свободна. Удерживай «Форсаж», затем потяни джойстик вверх.','Runway clear. Hold Boost, then push the stick up.'];
   r.transmission=1;
 }
 export function rollOnRunway(p,dt,keys){
@@ -103,7 +106,8 @@ export function rollOnRunway(p,dt,keys){
     r.onGround=false;r.airborneAt=p.time;r.stage=1;r.director=p.profile==='arcade';r.ignorePull=true;p.pointerAim=null;
     p.pathPitch=0;p.lowSpeed=false;
     report(p,r.director?'Отрыв. Держу набор до 25 км. H — отключить помощь.':'Отрыв. Набери 25 км. H включает помощь в наборе.',
-      r.director?'Liftoff. Climb assist is holding a climb to 25 km. Press H to turn it off.':'Liftoff. Climb to 25 km. Press H to enable climb assist.');
+      r.director?'Liftoff. Climb assist is holding a climb to 25 km. Press H to turn it off.':'Liftoff. Climb to 25 km. Press H to enable climb assist.',
+      r.director?['Отрыв. Набор до 25 км включён.','Liftoff. Climb assist to 25 km active.']:['Отрыв. Кнопка «Набор» включает помощь.','Liftoff. Tap Climb for assistance.']);
   }
 }
 export function localContact(p,b){
@@ -185,7 +189,8 @@ export function advanceIntercept(p,dt){
     report(p,'Группа на радаре. Держи бомбардировщик у центра прицела.','Group on radar. Keep the bomber near the center of your sight.');
   }else if(!r.launchWindow&&availableTarget(p,b)){
     r.launchWindow=true;
-    report(p,'Цель в зоне пуска. Удерживай захват, затем R.','Target in range. Hold lock, then press R.');
+    report(p,'Цель в зоне пуска. Удерживай захват, затем R.','Target in range. Hold lock, then press R.',
+      ['Цель в зоне пуска. Дождись захвата и нажми «Ракета».','Target in range. Wait for lock, then tap Missile.']);
   }else if(!r.escortCall&&p.bots.some(j=>j.defending)){
     r.escortCall=true;report(p,'Два Су-30СМ разошлись для прикрытия цели.','Two Su-30SMs are splitting to cover the bomber.');
   }else if((remaining<.15&&r.borderCall<2)||(remaining<.38&&r.borderCall<1)){

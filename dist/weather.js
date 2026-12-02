@@ -1,7 +1,13 @@
 import {TAU,clamp} from './geometry.js?v=camera-4';
 
 export const SANDSTORM_CHANCE=.30;
-const firstFront={dogfight:[17,28],patrol:[24,41],intercept:[29,52],night:[23,39],desert:[24,40]};
+const firstFront={
+  dogfight:{chance:.50,arrival:[65,100]},
+  patrol:{chance:.65,arrival:[64,100]},
+  intercept:{chance:.78,arrival:[105,165]},
+  night:{chance:.72,arrival:[75,120]},
+  desert:{chance:SANDSTORM_CHANCE,arrival:[58,92]}
+};
 const frontTiming={
   rain:{lead:17,rise:13,hold:[12,23],fade:14,tail:10},
   storm:{lead:20,rise:14,hold:[18,29],fade:17,tail:12},
@@ -35,9 +41,8 @@ export class SortieWeather{
   forecast(mission){
     if(!this.forecasts.has(mission)){
       const window=firstFront[mission];
-      const canForm=window&&(mission!=='desert'||this.random()<SANDSTORM_CHANCE);
-      const front=canForm?this.makeFront(mission,this.between(...window)):null;
-      this.forecasts.set(mission,{front,course:this.between(0,TAU),phase:this.between(0,TAU),gustAt:this.between(7,13)});
+      const front=window&&this.random()<window.chance?this.makeFront(mission,this.between(...window.arrival)):null;
+      this.forecasts.set(mission,{front,course:this.between(0,TAU),phase:this.between(0,TAU),gustAt:this.between(20,37)});
     }
     return this.forecasts.get(mission);
   }
@@ -59,7 +64,10 @@ export class SortieWeather{
   advance(dt,height,yaw){
     if(!this.mission)return null;
     const t=this.time+=dt,sand=this.mission==='desert';
-    if(this.front&&t>=this.front.clear)this.setFront(sand?null:this.makeFront(this.mission,t+this.between(54,94)),yaw);
+    if(this.front&&t>=this.front.clear){
+      const longSortie=this.mission==='intercept'||this.mission==='night';
+      this.setFront(longSortie?this.makeFront(this.mission,t+this.between(150,240)):null,yaw);
+    }
     const front=this.front;
     const weatherLayer=1-smooth((height-(sand?360:5100))/(sand?800:3500));
     this.kind=front&&t>=front.cloudAt?front.kind:'clear';
@@ -67,7 +75,7 @@ export class SortieWeather{
     this.intensity=front?swell(t,front.arrival,front.peak,front.ease,front.end)*weatherLayer:0;
     let notice=front&&t>=front.arrival&&t-dt<front.arrival?front.kind:null;
     if(t>=this.gustAt){
-      this.gustStart=t;this.gustLength=this.between(3.2,5.1);this.gustAt=t+this.between(14,28);
+      this.gustStart=t;this.gustLength=this.between(3.2,5.1);this.gustAt=t+this.between(46,78);
       if(!this.warnedGust){notice??='gust';this.warnedGust=true;}
     }
     const wave=Math.sin(this.phase+t*3.4),burst=Math.sin(Math.PI*clamp((t-this.gustStart)/this.gustLength,0,1))**2;
