@@ -1,17 +1,18 @@
-import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=night-13';
+import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=smooth-14';
+import {RenderBudget} from './render-budget.js?v=smooth-14';
 import {tr,decimal,flightName} from './interface.js?v=night-13';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=night-13';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=night-13';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=night-13';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=smooth-14';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=night-13';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=smooth-14';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=night-13';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
 import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=night-13';
-import {Scenery} from './scenery.js?v=night-13';
-import {Coast} from './coast.js';
+import {Scenery} from './scenery.js?v=smooth-14';
+import {Coast} from './coast.js?v=smooth-14';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=night-13';
@@ -78,16 +79,17 @@ function attractJet(base,cam,t,i){
 
 export class Display {
   constructor(canvas,art) {
-    this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
+    this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
     this.art=art;this.scenery=new Scenery(art);this.coast=new Coast(art,this.scenery);
     this.scenery.cloudLayer=(ctx,cam,view,time)=>this.coast.sky(ctx,cam,view,time);this.fx=[];this.clock=0;this.demoTime=0;this.endAge=0;this.impact=null;
     this.reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.external=false;this.warningLanguage='ru';
+    this.external=false;this.warningLanguage='ru';this.budget=new RenderBudget();this.dirty=true;
     this.resize();
   }
   setExternal(value){
     if(this.external===value)return;
     this.external=value;
+    this.dirty=true;
     this.scenery.lastPaint=this.scenery.steep.clock=-Infinity;
     if(this.desert)this.desert.lastPaint=this.desert.steep.clock=-Infinity;
     if(this.night)this.night.lastPaint=this.night.steep.clock=-Infinity;
@@ -101,10 +103,22 @@ export class Display {
     this.deckStripHeight=Math.round(strip*h/r.height);
     if(this.v?.w===w && this.v.h===h)return;
     this.canvas.width=w;this.canvas.height=h;this.c.imageSmoothingEnabled=false;
-    this.v=viewFor(w,h);this.scenery.resize(this.v);this.desert?.resize(this.v);this.night?.resize(this.v);
+    this.v=viewFor(w,h);this.dirty=true;
+  }
+  prepareNight(){
+    if(this.night)return;
+    this.coast.prepareNight();
+    this.night=new Scenery(nightLandscape(this.art),this.scenery);
+    this.nightLights=nightGroundLights((x,z)=>this.scenery.heightAt(x,z));
+    this.night.cloudLayer=(ctx,cam,view,time)=>this.coast.sky(ctx,cam,view,time,true);
+  }
+  needsFrame(mode){
+    return this.dirty||mode==='live'||(mode==='lost'&&(this.endAge<1.6||this.fx.length>0))||(mode==='won'&&this.fx.length>0);
   }
   event(type,data) {
+    if(['start','pause','resume','won','lost','briefing','lessonRetry'].includes(type))this.dirty=true;
     if(type==='start'||type==='briefing'||type==='lessonRetry'){
+      this.budget.reset();
       this.fx=[];this.impact=null;this.endAge=0;this.scenery.lastPaint=this.scenery.steep.clock=-Infinity;
       if(this.desert)this.desert.lastPaint=this.desert.steep.clock=-Infinity;
       if(this.night)this.night.lastPaint=this.night.steep.clock=-Infinity;
@@ -150,6 +164,8 @@ export class Display {
     }
     const t=this.demoTime, v=this.v,c=this.c;
     if(!v)return;
+    this.dirty=false;
+    const profile=this.budget.profile;
     let plane=game,bots=game.bots;
     if(menu){
       const motion=this.reduce?0:1;
@@ -175,22 +191,17 @@ export class Display {
       c.translate(Math.round(Math.sin(game.time*35)*1.1),Math.round(Math.sin(game.time*43)*1.5));
     }
     if(ground){
-      if(!this.desert){this.desert=new Scenery(desertArt(this.art));this.desert.resize(v);}
+      this.desert??=new Scenery(desertArt(this.art));
+      this.desert.resize(v,profile);
       this.desert.draw(c,cam,v,this.clock);drawGroundScene(c,cam,v,game,menu);
     }else if(night){
-      if(!this.night){
-        this.night=new Scenery(nightLandscape(this.art));this.night.resize(v);
-        this.nightLights=nightGroundLights(game.heightAt);
-        this.night.cloudLayer=(ctx,plane,view,time)=>{
-          ctx.save();ctx.globalAlpha*=.31;ctx.filter='grayscale(.72) sepia(.23) hue-rotate(177deg) brightness(.63)';
-          this.coast.sky(ctx,plane,view,time);ctx.restore();
-        };
-      }
+      this.prepareNight();this.night.resize(v,profile);
       this.night.draw(c,cam,v,this.clock);
-      c.save();c.globalAlpha=.32;c.filter='brightness(.47)';this.coast.surface(c,cam,v,this.clock);c.restore();
+      this.coast.surface(c,cam,v,this.clock,true,profile.props);
       drawNightGroundLights(c,cam,v,game,this.nightLights);
     }else{
-      this.scenery.draw(c,cam,v,this.clock,Boolean(game.raid));this.coast.surface(c,cam,v,this.clock);
+      this.scenery.resize(v,profile);
+      this.scenery.draw(c,cam,v,this.clock,Boolean(game.raid));this.coast.surface(c,cam,v,this.clock,false,profile.props);
     }
     if(menu&&ground){c.restore();return;}
     if(game.raid){

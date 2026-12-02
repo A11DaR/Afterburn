@@ -2,11 +2,11 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=night-13';
+import {drawAircraftCard} from './intercept-art.js?v=smooth-14';
 import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=night-13';
-import {loadArt} from './scenery.js?v=night-13';
-import {Display} from './display.js?v=night-13';
-import {Radio} from './audio.js?v=night-13';
+import {loadArt} from './scenery.js?v=smooth-14';
+import {Display} from './display.js?v=smooth-14';
+import {Radio} from './audio.js?v=smooth-14';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
@@ -14,7 +14,7 @@ import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=night-13';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js';
-import {HangarScene} from './hangar-scene.js?v=night-13';
+import {HangarScene} from './hangar-scene.js?v=smooth-14';
 import {RECON_AIRFRAMES} from './recon.js?v=night-13';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
 
@@ -29,6 +29,7 @@ const pad=n=>String(n).padStart(2,'0');
 function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
 function setText(node,s){if(node.textContent!==String(s))node.textContent=String(s);}
 let display,loadError=false,noticeLife=0,noticeCopy='',lastFrame=performance.now(),readoutTimer=0;
+let lastDraw=0,nextDraw=0,nightWarmPending=false;
 const game=new Flight(onEvent),hangarScene=new HangarScene(el('hangar-art'));
 try{
   game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
@@ -225,6 +226,17 @@ reconAircraft.addEventListener('change',()=>{
 const hangarAirframes={intercept:'interceptAircraft',dogfight:'duelAircraft',desert:'strikeAircraft',night:'nightAircraft'};
 function paintHangar(now){
   hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18');
+}
+function prepareNightInMenu(){
+  if(!display||!game.night||nightWarmPending)return;
+  nightWarmPending=true;
+  const idle=window.requestIdleCallback?.bind(window)??(callback=>setTimeout(callback,32));
+  idle(()=>{
+    nightWarmPending=false;
+    if(game.mode!=='ready'||!game.night)return;
+    display.prepareNight();
+    if(radio.musicEnabled)radio.music?.bufferFor('night');
+  },{timeout:350});
 }
 const interceptStarts=el('intercept-start');
 for(const input of interceptStarts.querySelectorAll('input'))input.addEventListener('change',()=>{
@@ -602,7 +614,7 @@ function screen(){
     }else if(!display)setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   }
   refreshReadouts();
-  if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());}
+  if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());prepareNightInMenu();}
 }
 function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
@@ -761,15 +773,25 @@ new ResizeObserver(()=>{
   if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());}
 }).observe(ui.viewport);
 function frame(now){
-  const dt=Math.max(0,Math.min(.5,(now-lastFrame)/1000));lastFrame=now;
+  const elapsed=Math.max(0,(now-lastFrame)/1000),dt=Math.min(elapsed,5/60);lastFrame=now;
   if(!document.hidden && display){
+    const started=performance.now();
     if(game.mode==='live'){
       const n=Math.max(1,Math.ceil(dt*60));
       for(let k=0;k<n;k++){game.step(dt/n,keys,display.v);stepSupport();}
     }
-    if(noticeLife>0){noticeLife-=dt;if(noticeLife<=0)clearNotice();}
-    readoutTimer-=dt;if(readoutTimer<=0){refreshReadouts();readoutTimer=.09;if(game.mode==='live')radio.engineSpeed(game);}
-    if(game.mode==='ready')paintHangar(now);else display.draw(game,dt);
+    if(noticeLife>0){noticeLife-=elapsed;if(noticeLife<=0)clearNotice();}
+    if(game.mode==='live'){
+      readoutTimer-=elapsed;
+      if(readoutTimer<=0){refreshReadouts();radio.engineSpeed(game);readoutTimer=.09;}
+    }
+    if(game.mode==='ready')paintHangar(now);
+    else if(display.needsFrame(game.mode)&&now+1>=nextDraw){
+      const gap=(now-lastDraw)/1000;
+      display.draw(game,Math.min(gap,5/60));
+      if(game.mode==='live')display.budget.sample(gap,performance.now()-started);
+      lastDraw=now;nextDraw=Math.max(now,nextDraw+1000/60);
+    }
   }
   requestAnimationFrame(frame);
 }

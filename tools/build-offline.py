@@ -1,4 +1,4 @@
-"""Build a self-contained copy of AFTERBURN from dist. Usage: python tools/build-offline.py PLAY.html"""
+"""Build one self-contained game file. Usage: python tools/build-offline.py AFTERBURN.html"""
 import argparse
 import base64
 import json
@@ -7,6 +7,11 @@ from pathlib import Path
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
 MIME = {".png": "image/png", ".ttf": "font/ttf", ".wav": "audio/wav", ".json": "application/json"}
+IMAGES = ["terrain.png", "horizon.png", "bandits.png", "coast.png", "icon.png"]
+OFFLINE_POLICY = (
+    "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; "
+    "img-src data:; font-src data:; connect-src data:; base-uri 'none'; form-action 'none'"
+)
 
 
 def data_url(media_type, raw):
@@ -20,9 +25,12 @@ def replace_once(source, old, new):
 
 
 def build():
+    art = DIST / "art"
+    active = [art / name for name in IMAGES + ["palette.json", "afterburn-grid.ttf"]]
+    active.extend(sorted((art / "voice").rglob("*.wav")))
     assets = {
         path.relative_to(DIST).as_posix(): data_url(MIME[path.suffix], path.read_bytes())
-        for path in sorted((DIST / "art").rglob("*")) if path.is_file()
+        for path in active
     }
     modules = {}
     for path in sorted(DIST.glob("*.js")):
@@ -30,23 +38,18 @@ def build():
         # Bare import-map entries work from an embedded module even on file://.
         source = re.sub(r"""(\bfrom\s+['"])\./""", r"\1afterburn/", source)
         source = re.sub(r"(afterburn/[a-z0-9-]+\.js)\?v=[a-zA-Z0-9_.-]+", r"\1", source)
-        if path.name == "scenery.js":
-            source = replace_once(source, "img.src='art/'+path", "img.src=afterburnAsset('art/'+path)")
-            source = replace_once(source, "fetch('art/palette.json')", "fetch(afterburnAsset('art/palette.json'))")
-        if path.name == "audio.js":
-            source = replace_once(source, "new URL(path,import.meta.url)", "afterburnAsset(path)")
         modules["afterburn/" + path.name] = data_url("text/javascript", source.encode("utf-8"))
 
     css = (DIST / "style.css").read_text(encoding="utf-8")
     css = replace_once(css, "art/afterburn-grid.ttf", assets["art/afterburn-grid.ttf"])
     page = (DIST / "index.html").read_text(encoding="utf-8")
+    page = replace_once(page, '<head>', f'<head>\n<meta http-equiv="Content-Security-Policy" content="{OFFLINE_POLICY}">')
     page = re.sub(r'(style\.css|main\.js)\?v=[a-zA-Z0-9_.-]+', r"\1", page)
     page = re.sub(r'<link rel="preload"[^>]+>\s*', "", page)
     page = replace_once(page, 'href="art/icon.png"', 'href="' + assets["art/icon.png"] + '"')
     page = replace_once(page, '<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
     compact = (",", ":")
-    boot = "<script>const afterburnGameAssets=" + json.dumps(assets, separators=compact) + ";\n"
-    boot += "globalThis.afterburnAsset=path=>afterburnGameAssets[path.startsWith('./')?path.slice(2):path];</script>\n"
+    boot = "<script>globalThis.afterburnGameAssets=" + json.dumps(assets, separators=compact) + ";</script>\n"
     boot += '<script type="importmap">' + json.dumps({"imports": modules}, separators=compact) + "</script>\n"
     boot += '<script type="module">import "afterburn/main.js";</script>'
     return replace_once(page, '<script type="module" src="main.js"></script>', boot)

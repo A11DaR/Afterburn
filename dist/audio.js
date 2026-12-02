@@ -1,6 +1,7 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
 import {createChipBank} from './chip.js?v=wing-11';
-import {FlightMusic} from './music.js?v=night-13';
+import {FlightMusic} from './music.js?v=smooth-14';
+import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy',rangeImpact:'enemyMissileImpact'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
@@ -42,7 +43,7 @@ export class Radio {
   voiceBuffer(w) {
     const path=warningClip(w,this.language);
     if(!this.voices.has(path)){
-      const buffer=fetch(new URL(path,import.meta.url)).then(r=>r.ok?r.arrayBuffer():null)
+      const buffer=fetch(gameAsset(path)).then(r=>r.ok?r.arrayBuffer():null)
         .then(bytes=>bytes?this.ctx.decodeAudioData(bytes):null).catch(()=>null);
       this.voices.set(path,buffer);
     }

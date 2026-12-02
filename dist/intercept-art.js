@@ -1,4 +1,4 @@
-import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=night-13';
+import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=smooth-14';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=night-13';
 import {missileFacets} from './missile-art.js?v=missiles-9';
@@ -101,15 +101,19 @@ const bodyLength={f35:1.04,mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,es
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+const pixel=(r,g,b)=>littleEndian?(r|g<<8|b<<16|255<<24)>>>0:(r<<24|g<<16|b<<8|255)>>>0;
 const colourCache=new Map();
 function palette(hex){
   if(colourCache.has(hex))return colourCache.get(hex);
-  const raw=parseInt(hex,16),ramp=[];
+  const raw=parseInt(hex,16),day=[],night=[];
   for(let i=0;i<12;i++){
     const level=.64+.050*i;
     const [r,g,b]=[raw>>16,(raw>>8)&255,raw&255].map(v=>Math.min(255,Math.round(v*level)));
-    ramp.push(littleEndian?(r|g<<8|b<<16|255<<24)>>>0:(r<<24|g<<16|b<<8|255)>>>0);
+    day.push(pixel(r,g,b));
+    const l=r*.21+g*.71+b*.08;
+    night.push(pixel(Math.round(r*.345+l*.17),Math.round(g*.36+l*.18+1),Math.round(b*.42+l*.16+4)));
   }
+  const ramp={day,night};
   colourCache.set(hex,ramp);return ramp;
 }
 
@@ -134,7 +138,7 @@ function meshWriter(){
 function makeMesh(id){
   const design=designs[id],{verts,faces,face:writeFace}=meshWriter();
   const isFlanker=id==='escort'||id.startsWith('su'),tandem=id==='escort'||id==='su30';
-  const single=id==='f16',tailFinPart=TAIL;
+  const single=id==='f16'||id==='f35',tailFinPart=TAIL;
   const tipRise={mig25:-.072,f15c:.017,escort:-.038,bomber:.105}[id]??(isFlanker?-.038:.025);
   const wingLift=design.wingLift??0,wingThickness=design.wingThickness??.035;
   const wingOffset=x=>{
@@ -650,8 +654,8 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     if(hide(face.part))continue;
     const [nx,ny,nz]=face.normal,light=ax[3]*nx+ay[3]*ny+az[3]*nz;
     const shade=face.part===BURNER||face.part===ENGINE_FIRE||face.part===CORE?9:cap(Math.round(5.2+5.0*light),0,11);
-    const ids=face.points;
-    for(let i=2;i<ids.length;i++)triangle(buf,points[ids[0]],points[ids[i-1]],points[ids[i]],face.ramp[shade]);
+    const ids=face.points,colour=(opts.night?face.ramp.night:face.ramp.day)[shade];
+    for(let i=2;i<ids.length;i++)triangle(buf,points[ids[0]],points[ids[i-1]],points[ids[i]],colour);
   }
   l=cap(Math.floor(l)-2,1,buf.size-2);r=cap(Math.ceil(r)+2,1,buf.size-2);
   t=cap(Math.floor(t)-2,1,buf.size-2);b=cap(Math.ceil(b)+2,1,buf.size-2);
@@ -668,7 +672,6 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     y:y+span*.5*(u*ax[1]+h*ay[1]+z*model.length*az[1])});
   if(opts.night&&!fit)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.reheat);
   ctx.save();ctx.imageSmoothingEnabled=false;
-  if(opts.night)ctx.filter='brightness(.57) saturate(.64)';
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
   ctx.restore();
   if(opts.night&&!fit)drawNightNavigation(ctx,at,model.tip,{...opts,span});

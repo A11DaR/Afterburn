@@ -170,14 +170,19 @@ export class FlightMusic {
     if(running)this.setPlaying(true);
   }
 
+  bufferFor(track){
+    if(track==='night'&&this.nightOverride)return this.nightOverride;
+    let buffer=this.buffers.get(track);
+    if(!buffer){buffer=renderScore(this.context,track);this.buffers.set(track,buffer);}
+    return buffer;
+  }
+
   setPlaying(enabled){
     if(Boolean(enabled)===Boolean(this.playback))return;
     const context=this.context,now=context.currentTime;
     if(enabled){
-      let buffer=this.track==='night'&&this.nightOverride||this.buffers.get(this.track);
-      if(!buffer){buffer=renderScore(context,this.track);this.buffers.set(this.track,buffer);}
       const source=context.createBufferSource(),gate=context.createGain();
-      source.buffer=buffer;source.loop=true;
+      source.buffer=this.bufferFor(this.track);source.loop=true;
       gate.gain.setValueAtTime(0,now);
       gate.gain.linearRampToValueAtTime(1,now+FADE_IN);
       source.connect(gate);gate.connect(this.mix);

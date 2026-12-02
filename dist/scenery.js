@@ -1,12 +1,20 @@
 import {levelAirfield} from './intercept.js?v=night-13';
-import {SteepTerrain} from './steep-terrain.js?v=night-13';
+import {SteepTerrain} from './steep-terrain.js?v=smooth-14';
 import {angleDiff,clamp} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
+import {GRAPHICS_LEVELS} from './render-budget.js?v=smooth-14';
+import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const MAP=1024, MASK=MAP-1, PANO_SCALE=4096/(Math.PI*2);
 const packed=(r,g,b)=>(255<<24)|(b<<16)|(g<<8)|r;
 const shadowStride=32*96;
 const occlusionRanges=[35,65,100,150,220,315,440,620,840,1120,1480];
+const MAX_VOXEL_BANK=.36;
+
+function rollExtent(axis,across){
+  const angle=Math.min(MAX_VOXEL_BANK,Math.atan2(across,axis));
+  return axis*Math.cos(angle)+across*Math.sin(angle);
+}
 
 function shadowPalette(fog){
   const table=new Uint32Array(shadowStride*7);
@@ -24,13 +32,13 @@ function shadowPalette(fog){
   return table;
 }
 async function loadImage(path) {
-  const img=new Image();img.src='art/'+path;
+  const img=new Image();img.src=gameAsset('art/'+path);
   await img.decode();return img;
 }
 export async function loadArt() {
-  const [heightData,horizon,panel,jets,weather,coast,palette]=await Promise.all([
-    loadImage('terrain.png'),loadImage('horizon.png'),loadImage('cockpit.png'),loadImage('bandits.png'),loadImage('weather.png'),loadImage('coast.png'),
-    fetch('art/palette.json').then(r=>{if(!r.ok)throw new Error('palette');return r.json();})
+  const [heightData,horizon,jets,coast,palette]=await Promise.all([
+    loadImage('terrain.png'),loadImage('horizon.png'),loadImage('bandits.png'),loadImage('coast.png'),
+    fetch(gameAsset('art/palette.json')).then(r=>{if(!r.ok)throw new Error('palette');return r.json();})
   ]);
   const raw=document.createElement('canvas');raw.width=MAP;raw.height=MAP;
   const ctx=raw.getContext('2d',{willReadFrequently:true});ctx.drawImage(heightData,0,0);
@@ -47,18 +55,19 @@ export async function loadArt() {
     palette.forEach(([r,g,b],id)=>fog[level*96+id]=packed(
       Math.round(r*(1-t)+181*t),Math.round(g*(1-t)+143*t),Math.round(b*(1-t)+151*t)));
   }
-  return {heights,terrain,ripple,fog,horizon,panel,jets,weather,coast};
+  return {heights,terrain,ripple,fog,horizon,jets,coast};
 }
 
 export class Scenery {
-  constructor(art) {
+  constructor(art,shared=null) {
     this.art=art;
     this.land=document.createElement('canvas');
     this.ctx=this.land.getContext('2d',{willReadFrequently:true});
     this.world=document.createElement('canvas');
-    this.wc=this.world.getContext('2d',{alpha:false,willReadFrequently:true});
-    this.paintMap=surfacePaint(art.terrain,art.ripple);
-    this.weather=weatherField();this.shadedFog=shadowPalette(art.fog);
+    this.wc=this.world.getContext('2d',{alpha:false});
+    this.paintMap=shared?.paintMap??surfacePaint(art.terrain,art.ripple);
+    this.bounds=shared?.bounds;
+    this.weather=shared?.weather??weatherField();this.shadedFog=shadowPalette(art.fog);
     this.lastPaint=-Infinity;this.steep=new SteepTerrain(this);
     this.samples=[];
     for(let z=1.8;z<1480;z+=.80+z*.0158) this.samples.push({z,fog:Math.round((1-Math.exp(-z*.00155))*31)});
@@ -70,15 +79,22 @@ export class Scenery {
     const b=h[forward+col]+(h[forward+next]-h[forward+col])*fx;
     return a+(b-a)*fz;
   }
-  resize(v) {
-    const radius=Math.ceil(Math.hypot(Math.max(v.cx,v.w-v.cx),Math.max(v.cy,v.h-v.cy)))+3;
-    this.padX=Math.ceil(radius-Math.min(v.cx,v.w-v.cx));this.padY=Math.ceil(radius-Math.min(v.cy,v.h-v.cy));
+  resize(view,profile=GRAPHICS_LEVELS[0]) {
+    if(view===this.view&&profile===this.profile)return;
+    this.view=view;this.profile=profile;
+    const scale=this.art.night?profile.nightTerrain:profile.terrain;
+    this.scale=scale;
+    const v=this.renderView={w:Math.round(view.w*scale),h:Math.round(view.h*scale),
+      cx:view.cx*scale,cy:view.cy*scale,f:view.f*scale};
+    const x=Math.max(v.cx,v.w-v.cx),top=v.cy,bottom=v.h-top;
+    this.padX=Math.ceil(rollExtent(x,Math.max(top,bottom))-Math.min(v.cx,v.w-v.cx))+4;
+    this.padY=Math.ceil(Math.max(rollExtent(top,x)-top,rollExtent(bottom,x)-bottom))+4;
     const w=v.w+this.padX*2,h=v.h+this.padY*2;
     this.world.width=this.land.width=w;this.world.height=this.land.height=h;
     this.wc.imageSmoothingEnabled=false;this.ctx.imageSmoothingEnabled=false;
     this.data=this.ctx.createImageData(w,h);this.columns=new Int16Array(w);
     this.occluders=occlusionRanges.map(range=>({range,columns:new Int16Array(w)}));
-    this.colors=new Uint32Array(this.data.data.buffer);this.lastPaint=-Infinity;
+    this.colors=new Uint32Array(this.data.data.buffer);this.lastPaint=-Infinity;this.steep.clock=-Infinity;
   }
   paint(cam,v,clock) {
     const w=this.world.width,h=this.world.height,cx=v.cx+this.padX,cy=v.cy+this.padY;
@@ -115,6 +131,8 @@ export class Scenery {
       const rowShift=10-shift,levelFog=Math.min(31,layer.fog+aerial)*96,close=d<v.f*.18;
       let wx=cam.x+d*xStart, wz=cam.z+d*zStart;
       for(let x=0;x<w;x++,wx+=dx,wz+=dz) {
+        const old=columns[x];
+        if(old===0)continue;
         const ix=Math.floor(wx),iz=Math.floor(wz),row=(iz&MASK)<<10,col=ix&MASK;
         const index=row+col,base=heights[index];
         let level=base;
@@ -125,7 +143,6 @@ export class Scenery {
           level=top+(lower-top)*fz;
         }
         let y=(horizon+(cam.alt-level)*projected)|0;
-        const old=columns[x];
         if(y>=old)continue;
         if(y<0)y=0;
         let colour=map[(((iz&MASK)>>shift)<<rowShift)+(col>>shift)];
@@ -152,21 +169,22 @@ export class Scenery {
   }
   draw(c,cam,v,clock,extendedHorizon=false) {
     const distant=extendedHorizon?clamp((cam.alt-370)/440,0,1):0;
-    const blend=Math.max(distant,clamp((Math.abs(cam.pitch)-.27)/.18,0,1));
+    const roll=clamp((Math.abs(cam.bank)-.20)/(MAX_VOXEL_BANK-.20),0,1);
+    const blend=Math.max(distant,roll,clamp((Math.abs(cam.pitch)-.27)/.18,0,1));
     if(blend>=1){
       this.steep.draw(c,cam,v,clock,distant>0);
-      if(this.cloudLayer)this.cloudLayer(c,cam,v,clock);
       return;
     }
-    if(clock-this.lastPaint>=1/35 || clock<this.lastPaint || Math.abs(angleDiff(cam.yaw,this.lastYaw??cam.yaw))>.26) {
-      this.paint(cam,v,clock);this.lastPaint=clock;this.lastYaw=cam.yaw;
+    const repainted=clock-this.lastPaint>=1/this.profile.refresh||clock<this.lastPaint||Math.abs(angleDiff(cam.yaw,this.lastYaw??cam.yaw))>.22;
+    if(repainted){
+      this.paint(cam,this.renderView,clock);this.lastPaint=clock;this.lastYaw=cam.yaw;
     }
     c.save();c.translate(Math.round(v.cx),Math.round(v.cy));c.rotate(-cam.bank);
-    c.drawImage(this.world,Math.round(-v.cx-this.padX),Math.round(-v.cy-this.padY));c.restore();
+    c.scale(1/this.scale,1/this.scale);
+    c.drawImage(this.world,Math.round(-this.renderView.cx-this.padX),Math.round(-this.renderView.cy-this.padY));c.restore();
     if(blend>0){
       c.save();c.globalAlpha=blend*blend*(3-2*blend);
-      this.steep.draw(c,cam,v,clock,distant>0);
-      if(this.cloudLayer)this.cloudLayer(c,cam,v,clock);
+      this.steep.draw(c,cam,v,clock,distant>0,!repainted);
       c.restore();
     }
   }

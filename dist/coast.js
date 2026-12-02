@@ -21,6 +21,21 @@ function fileProp(field,prop){
   field.bins[((prop.z>>6)<<4)+(prop.x>>6)].push(prop);
 }
 
+function nightTexture(image,cloud=false){
+  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+  const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
+  const pixels=c.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+    if(!data[i+3])continue;
+    const r=data[i],g=data[i+1],b=data[i+2];
+    const light=r*.23+g*.64+b*.13;
+    data[i]=cloud?light*.40+9:r*.28;
+    data[i+1]=cloud?light*.44+11:g*.37;
+    data[i+2]=cloud?light*.55+19:b*.52+5;
+  }
+  c.putImageData(pixels,0,0);return canvas;
+}
+
 // The voxel renderer records the skyline at several distances. A high cloud can now
 // cover distant land while a nearer canyon wall can still pass in front of it.
 function cloudClip(c,v,depth,x0,x1,top,bottom){
@@ -75,7 +90,14 @@ export class Coast {
     }
   }
 
-  sky(c,cam,v,clock){
+  prepareNight(){
+    this.nightCloudArt??=nightTexture(this.cloudArt,true);
+    this.nightCoastArt??=nightTexture(this.art.coast);
+    this.nightSmallArt??=nightTexture(this.smallArt);
+  }
+
+  sky(c,cam,v,clock,night=false){
+    const image=night?this.nightCloudArt:this.cloudArt,opacity=c.globalAlpha*(night?.36:1);
     const view=axes(cam),draw=[],driftX=clock*windX,driftZ=clock*windZ;
     for(const bank of this.scenery.weather.banks){
       const dx=wrap(bank.x+driftX-cam.x,WEATHER_PERIOD),dz=wrap(bank.z+driftZ-cam.z,WEATHER_PERIOD);
@@ -107,10 +129,15 @@ export class Coast {
         const haze=(1-.49*smooth(180,950,b.distance))*(1-smooth(900,1120,b.distance));
         for(const p of b.puffs){
           const row=clamp(Math.round(Math.atan(p.slope)/.42)+1,0,3);
-          c.save();c.globalAlpha*=haze*(.18+.80*smooth(18,83,p.depth));
-          c.translate(p.left+p.w/2,p.top+p.h/2);c.rotate(-cam.bank);
-          c.drawImage(this.cloudArt,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,
-            Math.round(-p.w/2),Math.round(-p.h/2),Math.max(1,Math.round(p.w)),Math.max(1,Math.round(p.h)));c.restore();
+          const w=Math.max(1,Math.round(p.w)),h=Math.max(1,Math.round(p.h));
+          c.globalAlpha=opacity*haze*(.18+.80*smooth(18,83,p.depth));
+          if(!cam.bank){
+            c.drawImage(image,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(p.left),Math.round(p.top),w,h);
+          }else{
+            c.save();c.translate(p.left+p.w/2,p.top+p.h/2);c.rotate(-cam.bank);
+            c.drawImage(image,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(-p.w/2),Math.round(-p.h/2),w,h);
+            c.restore();
+          }
         }
       }
       c.restore();
@@ -130,8 +157,10 @@ export class Coast {
     return false;
   }
 
-  surface(c,cam,v,clock){
+  surface(c,cam,v,clock,night=false,detail=1){
     const draw=[],view=axes(cam);
+    const small=night?this.nightSmallArt:this.smallArt,coast=night?this.nightCoastArt:this.art.coast;
+    const opacity=c.globalAlpha*(night?.74:1),rangeScale=detail*(night?.88:1);
     const add=(prop,x,z,range)=>{
       const dx=x-cam.x,dz=z-cam.z,sea=prop.kind===9,alt=prop.alt+(sea ? .24 : .1);
       const depth=depthAt(view,dx,alt-cam.alt,dz);
@@ -145,7 +174,7 @@ export class Coast {
       draw.push({prop,x,z,depth,size,p,range,dist});
     };
     for(const field of this.fields){
-      const radius=field.range;
+      const radius=field.range*rangeScale;
       for(let gz=Math.floor((cam.z-radius)/64);gz<=Math.floor((cam.z+radius)/64);gz++){
         const zbase=Math.floor(gz/16)*period;
         for(let gx=Math.floor((cam.x-radius)/64);gx<=Math.floor((cam.x+radius)/64);gx++){
@@ -157,24 +186,25 @@ export class Coast {
     for(let i=0;i<this.vessels.length;i++){
       const boat=this.vessels[i],phase=clock*.016+i;
       const x=cam.x+wrap(boat.x+Math.sin(phase)*15-cam.x,period),z=cam.z+wrap(boat.z+Math.sin(phase*.8)*47-cam.z,period);
-      if(this.scenery.heightAt(x,z)<.6)add({kind:1,size:17,course:boat.course,alt:.35},x,z,420);
+      if(this.scenery.heightAt(x,z)<.6)add({kind:1,size:17,course:boat.course,alt:.35},x,z,420*rangeScale);
     }
     draw.sort((a,b)=>b.depth-a.depth);
     for(const item of draw){
       const {prop,x,z,p,size,dist,range}=item;
       c.save();
       if(prop.kind===9){
-        this.crest(c,cam,v,view,item,clock);
+        this.crest(c,cam,v,view,item,clock,night?opacity*.50:opacity);
       }else{
+        c.globalAlpha=opacity;
         if(prop.kind===1)this.wake(c,cam,v,view,x,z,prop.course);
         c.translate(Math.round(p.x),Math.round(p.y));c.rotate(-cam.bank);
-        c.globalAlpha=(1-.38*smooth(80,range,dist))*(1-smooth(range*.85,range,dist));
+        c.globalAlpha=opacity*(1-.38*smooth(80,range,dist))*(1-smooth(range*.85,range,dist));
         if(prop.kind>=5){
-          c.drawImage(this.smallArt,(prop.kind-5)*32,0,32,32,-size*.68,-size,size*1.36,size);
+          c.drawImage(small,(prop.kind-5)*32,0,32,32,-size*.68,-size,size*1.36,size);
         }else{
           const w=size*.8;
           if(prop.kind===1&&Math.cos(cam.yaw-prop.course)<0)c.scale(-1,1);
-          c.drawImage(this.art.coast,prop.kind*64,0,64,80,-w/2,-size,w,size);
+          c.drawImage(coast,prop.kind*64,0,64,80,-w/2,-size,w,size);
           if(prop.kind===0){
             c.globalAlpha*=.25+.5*(.5+.5*Math.cos(clock*1.46))**6;
             c.fillStyle='#ffe5a8';c.fillRect(-w*.15,-size*.82,w*.30,Math.max(1,size*.014));
@@ -185,7 +215,7 @@ export class Coast {
     }
   }
 
-  crest(c,cam,v,view,item,clock){
+  crest(c,cam,v,view,item,clock,opacity){
     const {prop,x,z,dist,range}=item;
     const sx=Math.cos(prop.heading),sz=Math.sin(prop.heading),sway=Math.sin(clock*.32+prop.phase)*.55;
     const half=prop.size*.50;
@@ -200,7 +230,7 @@ export class Coast {
       if(!a||!b||!d||!e)return;
       c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.lineTo(d.x,d.y);c.lineTo(e.x,e.y);c.closePath();c.fill();
     };
-    const fade=1-smooth(range*.64,range,dist);
+    const fade=opacity*(1-smooth(range*.64,range,dist));
     c.globalAlpha=.61*fade;c.fillStyle='#416c75';ribbon(-1,.70,1.0,1.0);
     c.globalAlpha=.78*fade;c.fillStyle='#b6c9b7';ribbon(-.90,.12,0,.74);ribbon(.24,.94,.12,.54);
   }

@@ -1,4 +1,4 @@
-import {cameraAxes,clamp} from './geometry.js?v=camera-4';
+import {angleDiff,cameraAxes,clamp} from './geometry.js?v=camera-4';
 import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
 const SIZE=1024,MASK=SIZE-1,CELL=16,CELLS=SIZE/CELL,FAR=1480;
@@ -61,7 +61,7 @@ export function traceTerrain(scene,cam,dx,dy,dz,limit=FAR){
 
 export class SteepTerrain{
   constructor(scene){
-    this.scene=scene;scene.bounds=terrainBounds(scene.art.heights);
+    this.scene=scene;scene.bounds??=terrainBounds(scene.art.heights);
     const sky=scene.art.horizon,buffer=document.createElement('canvas');
     buffer.width=sky.width;buffer.height=sky.height;
     const ctx=buffer.getContext('2d',{willReadFrequently:true});ctx.drawImage(sky,0,0);
@@ -72,8 +72,8 @@ export class SteepTerrain{
     this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.clock=-Infinity;
   }
-  paint(cam,v,time,extended){
-    const w=Math.ceil(v.w/3),h=Math.ceil(v.h/3),field=this.scene;
+  paint(cam,v,time,extended,w,h){
+    const field=this.scene;
     if(this.canvas.width!==w||this.canvas.height!==h||!this.image){
       this.canvas.width=w;this.canvas.height=h;this.image=this.ctx.createImageData(w,h);
       this.colors=new Uint32Array(this.image.data.buffer);
@@ -115,10 +115,16 @@ export class SteepTerrain{
         this.colors[k]=fog[(shade*32+haze)*96+pigment];
       }
     }
-    this.ctx.putImageData(this.image,0,0);this.clock=time;
+    this.ctx.putImageData(this.image,0,0);
+    if(field.cloudLayer)field.cloudLayer(this.ctx,cam,{w,h,cx:v.cx*w/v.w,cy:v.cy*h/v.h,f:v.f*w/v.w},time);
+    this.clock=time;this.yaw=cam.yaw;this.bank=cam.bank;this.pitch=cam.pitch;
   }
-  draw(c,cam,v,time,extended=false){
-    if(this.extended!==extended||time<this.clock||time-this.clock>=1/35||this.canvas.width!==Math.ceil(v.w/3)||this.canvas.height!==Math.ceil(v.h/3))this.paint(cam,v,time,extended);
+  draw(c,cam,v,time,extended=false,refresh=true){
+    const {profile,art}=this.scene,scale=art.night?profile.nightRelief:profile.relief;
+    const w=Math.ceil(v.w*scale),h=Math.ceil(v.h*scale);
+    const changed=this.extended!==extended||!Number.isFinite(this.clock)||time<this.clock||this.canvas.width!==w||this.canvas.height!==h;
+    const turned=Math.abs(angleDiff(cam.yaw,this.yaw))>.18||Math.abs(angleDiff(cam.bank,this.bank))>.15||Math.abs(cam.pitch-this.pitch)>.11;
+    if(changed||turned||(refresh&&time-this.clock>=1/profile.refresh))this.paint(cam,v,time,extended,w,h);
     c.drawImage(this.canvas,0,0,v.w,v.h);
   }
 }

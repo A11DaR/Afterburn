@@ -1,4 +1,4 @@
-import {clamp,project} from './geometry.js?v=camera-4';
+import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 
 const TAU=Math.PI*2;
 const random=(i,seed=0)=>{
@@ -56,16 +56,22 @@ export function nightGroundLights(floorAt){
 
 export function drawNightGroundLights(c,cam,v,game,lights){
   const near=(n,origin)=>n+Math.round((origin-n)/1024)*1024;
+  const {forward,right,up}=cameraAxes(cam),opacity=c.globalAlpha;
   for(const light of lights){
-    const world={x:near(light.x,cam.x),z:near(light.z,cam.z),alt:light.alt};
-    const p=project(world,cam,v);
-    if(!p.visible||p.range>640||p.x<0||p.x>v.w||p.y<0||p.y>v.h||game.terrainBetween(cam,world))continue;
-    const size=clamp(270/p.range,1,3);
-    c.globalAlpha=clamp((660-p.range)/395,.18,.91);
-    c.fillStyle=light.colour;c.fillRect(Math.round(p.x),Math.round(p.y),Math.ceil(size),1);
-    c.globalAlpha*=.28;c.fillRect(Math.round(p.x-1),Math.round(p.y-1),Math.ceil(size)+2,3);
+    const wx=near(light.x,cam.x),wz=near(light.z,cam.z),dx=wx-cam.x,dy=light.alt-cam.alt,dz=wz-cam.z;
+    const distance2=dx*dx+dy*dy+dz*dz;
+    if(distance2>640*640)continue;
+    const depth=dx*forward.x+dy*forward.y+dz*forward.z;
+    if(depth<.05)continue;
+    const scale=v.f/depth,x=v.cx+(dx*right.x+dy*right.y+dz*right.z)*scale;
+    const y=v.cy-(dx*up.x+dy*up.y+dz*up.z)*scale;
+    if(x<0||x>v.w||y<0||y>v.h||game.terrainBetween(cam,{x:wx,z:wz,alt:light.alt}))continue;
+    const distance=Math.sqrt(distance2),size=Math.ceil(clamp(270/distance,1,3));
+    c.globalAlpha=opacity*clamp((660-distance)/395,.18,.91);
+    c.fillStyle=light.colour;c.fillRect(Math.round(x),Math.round(y),size,1);
+    c.globalAlpha*=.28;c.fillRect(Math.round(x-1),Math.round(y-1),size+2,3);
   }
-  c.globalAlpha=1;
+  c.globalAlpha=opacity;
 }
 
 function glow(c,x,y,r,rgb,alpha){
@@ -133,11 +139,20 @@ export function drawNightNavigation(c,at,tip,{span,time=0,reduced,wingLoss,power
   if(beacon)glow(c,light.x,light.y,r*1.1,'255,91,84',beacon*.64);
 }
 
+const cockpitLights=new WeakMap();
 export function drawNightCockpitLight(c,v,depth){
-  const y=v.h-depth*.48;
-  glow(c,v.w*.25,y,v.w*.31,'73,207,142',.25);
-  glow(c,v.w*.75,y,v.w*.31,'89,220,157',.21);
-  const rim=c.createLinearGradient(0,v.h-depth*1.4,0,v.h);
-  rim.addColorStop(0,'#143a3000');rim.addColorStop(1,'#071f1470');
-  c.fillStyle=rim;c.fillRect(0,v.h-depth*1.4,v.w,depth*1.4);
+  let overlay=cockpitLights.get(c.canvas);
+  if(!overlay||overlay.view!==v||overlay.depth!==depth){
+    const area=Math.min(v.h,Math.ceil(depth*1.4+v.w*.33)),size=Math.min(v.w,256),scale=size/v.w;
+    const canvas=overlay?.canvas??document.createElement('canvas');canvas.width=size;canvas.height=Math.ceil(area*scale);
+    const light=canvas.getContext('2d');light.scale(scale,scale);
+    const y=area-depth*.48;
+    glow(light,v.w*.25,y,v.w*.31,'73,207,142',.25);
+    glow(light,v.w*.75,y,v.w*.31,'89,220,157',.21);
+    const rim=light.createLinearGradient(0,area-depth*1.4,0,area);
+    rim.addColorStop(0,'#143a3000');rim.addColorStop(1,'#071f1470');
+    light.fillStyle=rim;light.fillRect(0,area-depth*1.4,v.w,depth*1.4);
+    overlay={canvas,view:v,depth,area};cockpitLights.set(c.canvas,overlay);
+  }
+  c.drawImage(overlay.canvas,0,v.h-overlay.area,v.w,overlay.area);
 }

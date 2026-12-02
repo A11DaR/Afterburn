@@ -4,6 +4,7 @@ import {RECON_AIRFRAMES} from '../dist/recon.js';
 import {missileStations} from '../dist/missile-stores.js';
 import {cockpitFor} from '../dist/cockpits.js';
 import {renderScore} from '../dist/music.js';
+import {RenderBudget,GRAPHICS_LEVELS} from '../dist/render-budget.js';
 
 const view=viewFor(916,565),dt=1/60,fleet=Object.keys(RECON_AIRFRAMES);
 assert.equal(fleet.length,12);
@@ -53,4 +54,18 @@ assert.ok(track.duration>40&&track.duration<45);
 assert.ok(sample.some(x=>Math.abs(x)>.25));
 assert.ok(sample.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
 assert.equal(sample[0],0);assert.equal(sample.at(-1),0);
+
+const budget=new RenderBudget();
+assert.equal(budget.level,0);
+for(let i=0;i<60;i++)budget.sample(1/60,4);
+assert.equal(budget.level,0);
+for(let i=0;i<45;i++)budget.sample(.06,30);
+assert.ok(budget.level>0&&budget.profile.nightRelief<GRAPHICS_LEVELS[0].nightRelief);
+for(let i=0;i<100;i++)budget.sample(.06,30);
+assert.equal(budget.level,GRAPHICS_LEVELS.length-1);
+const reduced=budget.level;
+for(let i=0;i<180;i++)budget.sample(1/60,4);
+assert.equal(budget.level,reduced);
+for(let i=0;i<1600;i++)budget.sample(1/60,4);
+assert.equal(budget.level,0);
 console.log('All 12 night airframes, ammunition, launch bays, impacts, sortie transitions and night music passed.');
