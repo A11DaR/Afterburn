@@ -1,13 +1,13 @@
 import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=pixel-20';
 import {RenderBudget} from './render-budget.js?v=smooth-14';
-import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=pixel-20';
+import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=type-21';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=type-21';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=flaps-15';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=pixel-20';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
 import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=pixel-20';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=pixel-20';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=type-21';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
 import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=orbit-16';
@@ -18,7 +18,7 @@ import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=orbit-16';
 import {drawSupportF35} from './support-f35.js?v=pixel-20';
-import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=pixel-20';
+import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=type-21';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 
 const TAU=Math.PI*2;
@@ -53,7 +53,8 @@ function drawGunTrace(c,jet,model,progress,seed){
   c.restore();
 }
 function label(c,text,x,y,col,size=8,align='center'){
-  c.fillStyle=col;c.font='bold '+integer(size)+'px '+PIXEL_FONT;c.textAlign=align;c.textBaseline='middle';c.fillText(text,integer(x),integer(y));
+  c.fillStyle=col;c.font='700 '+Math.max(10,integer(size))+'px '+PIXEL_FONT;
+  c.textAlign=align;c.textBaseline='middle';c.fillText(text,integer(x),integer(y));
 }
 function brackets(c,x,y,half,col,arm=5) {
   for(const sx of [-1,1])for(const sy of [-1,1]){
@@ -664,7 +665,7 @@ export class Display {
     for(let i=-4;i<=4;i++){
       const mark=centerMark+i*5,x=cx+(mark-deg)/5*step, long=(mark%10===0);
       path(c,[[x,top+1],[x,top+(long?6:3)]],green,1);
-      if(long)label(c,String((mark+360)%360).padStart(3,'0'),x,top-5,green,7);
+      if(long)label(c,String((mark+360)%360).padStart(3,'0'),x,top-7,green,12);
     }
     poly(c,[[cx,top+4],[cx-2,top+8],[cx+2,top+8]],green);
     const wing=r*.72;
@@ -708,15 +709,16 @@ export class Display {
       const alt=Math.round(game.raid?sortieAltitude(game)/.3048:cam.alt*10);
       for(const [s,val,unit] of [[-1,sp,'KTS'],[1,alt,'FT']]){
         const x=cx+s*xgap;
-        const wid=unit==='FT'?32:26;
-        c.strokeStyle=green;c.lineWidth=1;c.strokeRect(integer(x-wid/2)+.5,integer(y-6)+.5,wid,11);
-        label(c,''+val,x,y,green,8);label(c,unit,x,y+12,green,7);
+        const wid=unit==='FT'?38:30,left=integer(x-wid/2),top=integer(y-8);
+        rect(c,left,top,wid+1,16,'rgba(20,39,34,.58)');
+        c.strokeStyle=green;c.lineWidth=1;c.strokeRect(left+.5,top+.5,wid,15);
+        label(c,''+val,x,y,green,13);label(c,unit,x,y+15,green,11);
       }
       if(!demo){
         const gc=Math.abs(game.gLoad)>WING_LIMIT?'#ff8775':game.highG?'#ffd284':green;
-        label(c,decimal(game.gLoad)+' G',cx-xgap,y+23,gc,8);
-        label(c,'AOA '+Math.round(game.aoa)+'°',cx+xgap,y+23,game.stalled?'#ff8775':green,8);
-        if(game.flapAngle>=3)label(c,'FLAP '+Math.round(game.flapAngle)+'°',cx-xgap,y+34,green,7);
+        label(c,decimal(game.gLoad)+' G',cx-xgap,y+29,gc,12);
+        label(c,'AOA '+Math.round(game.aoa)+'°',cx+xgap,y+29,game.stalled?'#ff8775':green,12);
+        if(game.flapAngle>=3)label(c,'FLAP '+Math.round(game.flapAngle)+'°',cx-xgap,y+42,green,11);
       }
     }
     if(!demo && game.mode==='live')this.targetArrow(game,cam,v);

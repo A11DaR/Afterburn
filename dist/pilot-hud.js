@@ -1,4 +1,4 @@
-import {tr,PIXEL_FONT} from './interface.js?v=pixel-20';
+import {tr,PIXEL_FONT} from './interface.js?v=type-21';
 import {clamp,project} from './geometry.js?v=camera-4';
 
 const TAU=2*Math.PI;
@@ -38,9 +38,9 @@ export function drawGunPipper(c,x,y,r,hot=false){
 }
 
 function caption(c,text,x,y,colour,size,width){
-  const w=width||Math.ceil(text.length*size*.64+7),h=size+5;
+  c.font='700 '+size+'px '+PIXEL_FONT;c.textAlign='center';c.textBaseline='middle';
+  const w=Math.max(width??0,Math.ceil(c.measureText(text).width+8)),h=size+4;
   c.fillStyle='#273739';c.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h);
-  c.font='bold '+size+'px '+PIXEL_FONT;c.textAlign='center';c.textBaseline='middle';
   c.fillStyle=colour;c.fillText(text,Math.round(x),Math.round(y)+.5);
 }
 
@@ -62,7 +62,7 @@ export function drawSeeker(c,x,y,r,progress,active,ready){
     c.beginPath();c.arc(cx,cy,r+3,start,start+TAU*p);doubleStroke(c,colour,locked?1.75:2);
   }
   if(locked){
-    const font=r<19?8:10;
+    const font=r<19?11:13;
     caption(c,tr('R · ПУСК','R · FIRE'),x,y+r+font+5,seekerReady,font);
   }
   c.restore();
@@ -119,7 +119,7 @@ function edgePointer(c,v,cam,centre,number){
   const x=v.cx+dx*reach,y=v.cy+dy*reach,nx=-dy,ny=dx;
   c.beginPath();move(c,x-dx*5+nx*4,y-dy*5+ny*4);to(c,x+dx*2,y+dy*2);to(c,x-dx*5-nx*4,y-dy*5-ny*4);
   doubleStroke(c,gateLight,1.5,gateDark);
-  if(number!=null&&v.w>300)caption(c,String(number),x-dx*15,y-dy*15,gateLight,8,13);
+  if(number!=null&&v.w>300)caption(c,String(number),x-dx*15,y-dy*15,gateLight,11,13);
 }
 
 export function drawLessonGate(c,v,cam,gate){
@@ -166,7 +166,7 @@ export function drawLessonGate(c,v,cam,gate){
     const upper=Math.min(...front.map(vertex=>vertex.p.y));
     if(upper>=17&&upper<v.h*.87&&centre.x>27&&centre.x<v.w-27){
       const tag=gate.total!=null?gate.number+' / '+gate.total:String(gate.number);
-      caption(c,tag,centre.x,upper-9,gateLight,screenRadius>30?9:8);
+      caption(c,tag,centre.x,upper-11,gateLight,screenRadius>30?12:11);
     }
   }
   c.restore();

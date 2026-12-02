@@ -5,7 +5,7 @@ export function setInterfaceLanguage(value){
   return language;
 }
 
-export const PIXEL_FONT='"Afterburn Pixel",monospace';
+export const PIXEL_FONT='"Afterburn Text",monospace';
 export const interfaceLanguage=()=>language;
 export const tr=(ru,en)=>language==='en'?en:ru;
 export const decimal=(number,places=1)=>number.toFixed(places).replace('.',tr(',','.'));

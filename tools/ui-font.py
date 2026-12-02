@@ -1,70 +1,54 @@
-"""Build the UI font from Google Fonts' PixelifySans[wght].ttf using fontTools."""
+"""Subset Cozette v1.30.0 Regular and Bold WOFF fonts for the game."""
 import argparse
 from pathlib import Path
 
+from fontTools import subset
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
-from fontTools.ttLib.tables.otTables import NO_VARIATION_INDEX
+
+ART = Path(__file__).resolve().parents[1] / "dist" / "art"
+# Latin, Cyrillic, Greek (angle of attack), punctuation, and instrument symbols.
+CODEPOINTS = subset.parse_unicodes("U+0020-024F,U+0300-052F,U+1E00-1EFF,U+2000-22FF,U+25A0-25FF")
+
+
+def open_zero(font):
+    # A square zero stays distinct from the rounded O and the two counters of 8.
+    glyphs = font["glyf"]
+    name = font.getBestCmap()[ord("0")]
+    zero = glyphs[name]
+    left, right, bottom, top = zero.xMin, zero.xMax, zero.yMin, zero.yMax
+    pixel = round(font["head"].unitsPerEm / 13)
+    stroke = 2 * pixel if font["OS/2"].usWeightClass >= 600 else pixel
+    pen = TTGlyphPen(None)
+    for contour in (
+        [(left, bottom), (left, top), (right, top), (right, bottom)],
+        [(left + stroke, bottom + pixel), (right - stroke, bottom + pixel),
+         (right - stroke, top - pixel), (left + stroke, top - pixel)],
+    ):
+        pen.moveTo(contour[0])
+        for point in contour[1:]:
+            pen.lineTo(point)
+        pen.closePath()
+    glyphs[name] = pen.glyph()
 
 
 def build(source, destination):
+    options = subset.Options()
+    options.name_IDs = ["*"]
+    options.drop_tables.append("FFTM")
     font = TTFont(source, recalcTimestamp=False)
-    cmap = font.getBestCmap()
-    variations = font["gvar"].variations
-    # Pixelify Sans 1.000 omits these two Cyrillic codepoints.
-    glyphs = {ord("О"): cmap[ord("O")], ord("П"): cmap[ord("Π")]}
-    left = (".......", "..#....", ".#.....", "#######", ".#.....", "..#....", ".......")
-    up = ("..#..", ".###.", "#.#.#", "..#..", "..#..", "..#..", "..#..")
-    symbols = {
-        "₸": ("#####", ".....", "#####", "..#..", "..#..", "..#..", "..#.."),
-        "←": left,
-        "→": tuple(row[::-1] for row in left),
-        "↑": up,
-        "↓": up[::-1],
-        "↵": (".....#", ".....#", "..#..#", ".#...#", "######", ".#....", "..#..."),
-        "≡": (".....", "#####", ".....", "#####", ".....", "#####", "....."),
-    }
-    order = list(font.getGlyphOrder())
-    for character, rows in symbols.items():
-        name = f"uni{ord(character):04X}"
-        pen = TTGlyphPen(None)
-        for row, pixels in enumerate(rows):
-            for column, pixel in enumerate(pixels):
-                if pixel == "#":
-                    x, y = 60 + column * 92, (6 - row) * 92 - 12
-                    pen.moveTo((x, y))
-                    pen.lineTo((x, y + 92))
-                    pen.lineTo((x + 92, y + 92))
-                    pen.lineTo((x + 92, y))
-                    pen.closePath()
-        font["glyf"][name] = pen.glyph()
-        font["hmtx"][name] = (120 + 92 * len(rows[0]), 60)
-        variations[name] = []
-        font["HVAR"].table.AdvWidthMap.mapping[name] = NO_VARIATION_INDEX
-        glyphs[ord(character)] = name
-        order.append(name)
-    font.setGlyphOrder(order)
-    for table in font["cmap"].tables:
-        if table.isUnicode():
-            table.cmap.update(glyphs)
-    names = {
-        1: "Afterburn Pixel",
-        3: "1.000;Afterburn;AfterburnPixel-Regular",
-        4: "Afterburn Pixel Regular",
-        6: "AfterburnPixel-Regular",
-        25: "AfterburnPixel",
-    }
-    for record in font["name"].names:
-        if record.nameID in names:
-            record.string = names[record.nameID]
-    font["name"].removeNames(nameID=7)
+    open_zero(font)
+    glyphs = subset.Subsetter(options=options)
+    glyphs.populate(unicodes=CODEPOINTS)
+    glyphs.subset(font)
     font.flavor = "woff"
     font.save(destination)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path)
-    parser.add_argument("destination", type=Path)
+    parser.add_argument("regular", type=Path, help="CozetteVector.woff")
+    parser.add_argument("bold", type=Path, help="CozetteVectorBold.woff")
     args = parser.parse_args()
-    build(args.source, args.destination)
+    build(args.regular, ART / "afterburn-text.woff")
+    build(args.bold, ART / "afterburn-text-bold.woff")

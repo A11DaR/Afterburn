@@ -1,4 +1,4 @@
-import {tr,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
 
@@ -106,7 +106,7 @@ export function drawGroundScene(c,cam,v,game,menu){
       const a=p.x+x*half,b=p.y+y*half;
       stroke(c,[{x:a-x*arm,y:b},{x:a,y:b},{x:a,y:b-y*arm}],ink);
     }
-    if(p.range<335||aimed||locked)caption(c,t.label,p.x,p.y-half-7,ink,8);
+    if(p.range<335||aimed||locked)caption(c,flightName(t.label),p.x,p.y-half-9,ink,11);
     if(t.hp<t.maxHp){pixel(c,p.x-half,p.y+half+4,half*2,3,'#382b20');pixel(c,p.x-half,p.y+half+4,half*2*t.hp/t.maxHp,2,ink);}
   }
   for(const s of game.ground?.shots??[]){
@@ -131,5 +131,5 @@ export function drawGroundArrow(c,game,cam,v){
   const x=v.cx+dx*k,y=v.cy+dy*k;
   c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
   shape(c,[{x:7,y:0},{x:-4,y:-4},{x:-2,y:0},{x:-4,y:4}],'#ffdaae');c.restore();
-  caption(c,p.visible?flightName(t.label):tr('ЦЕЛЬ ПОЗАДИ','TARGET BEHIND'),x,y+10,'#ffe0b8',8);
+  caption(c,p.visible?flightName(t.label):tr('ЦЕЛЬ ПОЗАДИ','TARGET BEHIND'),x,y+12,'#ffe0b8',11);
 }

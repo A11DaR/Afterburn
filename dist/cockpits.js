@@ -1,4 +1,4 @@
-import {tr,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {angleDiff,clamp,headingDegrees} from './geometry.js?v=camera-4';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 
@@ -81,9 +81,13 @@ function polygon(ctx,points,color){
   ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);
   ctx.closePath();ctx.fillStyle=color;ctx.fill();
 }
-function text(ctx,value,x,y,color,size=10,align='left'){
-  ctx.fillStyle=color;ctx.font='bold '+size+'px '+PIXEL_FONT;ctx.textAlign=align;ctx.textBaseline='middle';
-  ctx.fillText(value,Math.round(x),Math.round(y));
+function text(ctx,value,x,y,color,size=13,align='left'){
+  // The panel itself is flattened to fit the cockpit. Keep its characters in proportion.
+  const {a,d}=ctx.getTransform();
+  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(Math.min(1,d*1.12/a),1);
+  ctx.fillStyle=color;ctx.font='700 '+Math.round(size)+'px '+PIXEL_FONT;ctx.textAlign=align;ctx.textBaseline='middle';
+  ctx.fillText(value,0,0);
+  ctx.restore();
 }
 function box(ctx,x,y,w,h,body,edge){
   ctx.fillStyle=body;ctx.fillRect(x,y,w,h);ctx.strokeStyle=edge;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
@@ -136,8 +140,8 @@ function dial(ctx,x,y,r,key,flight,cam,layout){
   const a=2.36+clamp(fraction,0,1)*Math.PI*1.50;
   line(ctx,[[x,y],[x+r*.74*Math.cos(a),y+r*.74*Math.sin(a)]],'#e8c19a',1.65);
   circle(ctx,x,y,2,'#b7bda8','#626a66');
-  text(ctx,title,x,y-r*.30,'#b3c5b4',Math.max(7,r*.31),'center');
-  text(ctx,num,x,y+r*.47,layout.glass,Math.max(8,r*.34),'center');
+  text(ctx,title,x,y-r*.30,'#c8d9cc',Math.max(10,r*.44),'center');
+  text(ctx,num,x,y+r*.47,layout.glass,Math.max(12,r*.49),'center');
 }
 function bezel(ctx,x,y,w,h,kind){
   box(ctx,x-8,y-7,w+16,h+14,'#171f24','#556568');
@@ -157,13 +161,13 @@ function controls(ctx,[x,y,w,h],color,readouts,labels='1234567890'){
   box(ctx,x,y,w,h,'#263039','#6e7c7b');
   const band=Math.max(9,Math.min(16,h*.30));
   box(ctx,x+5,y+4,w-10,band,'#10252b','#42554e');
-  text(ctx,readouts,x+w/2,y+4+band/2,color,8,'center');
+  text(ctx,readouts,x+w/2,y+4+band/2,color,12,'center');
   if(h<29)return;
   const rows=h>50?3:2,kw=(w-14)/5,kh=(h-band-12)/rows;
   for(let i=0;i<5*rows;i++){
     const kx=x+7+i%5*kw,ky=y+8+band+Math.floor(i/5)*kh;
     box(ctx,kx,ky,kw-4,kh-2,'#475459','#19252b');
-    if(kh>7)text(ctx,labels[i]??'·',kx+(kw-4)/2,ky+(kh-2)/2,'#b0bcb2',6,'center');
+    if(kh>7)text(ctx,labels[i]??'·',kx+(kw-4)/2,ky+(kh-2)/2,'#c9d6ce',9,'center');
   }
 }
 function contacts(ctx,game,cam,rect,layout,bots,detect,clock,kind){
@@ -198,24 +202,24 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
   const [x,y,w,h,type,title,kind]=rect,color=layout.glass,dim=layout.dim;
   bezel(ctx,x,y,w,h,kind);
   ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,w-2,h-2);ctx.clip();
-  text(ctx,tr(title,screenEnglish[title]??title),x+8,y+12,color,9);
+  text(ctx,tr(title,screenEnglish[title]??title),x+8,y+12,color,13);
   if(type==='radar')contacts(ctx,game,cam,rect,layout,bots,detect,clock,kind);
   if(type==='flight'){
-    text(ctx,flight.speed[1]+' '+flight.speed[0],x+8,y+30,color,10);
-    text(ctx,flight.altitude[1]+' '+flight.altitude[0],x+w-8,y+30,color,10,'right');
+    text(ctx,flight.speed[1]+' '+flight.speed[0],x+8,y+30,color,14);
+    text(ctx,flight.altitude[1]+' '+flight.altitude[0],x+w-8,y+30,color,14,'right');
     ctx.save();ctx.beginPath();ctx.rect(x+12,y+39,w-24,h-44);ctx.clip();
     horizon(ctx,x+w*.50,y+41+(h-44)*.48,(h-42)*.59,cam,color);ctx.restore();
     for(const sx of [x+6,x+w-6])for(let i=0;i<6;i++)line(ctx,[[sx-2,y+43+i*8],[sx+2,y+43+i*8]],dim);
   }
   if(type==='stores'){
-    text(ctx,flightName(game.missileName),x+8,y+33,color,12);
+    text(ctx,flightName(game.missileName),x+8,y+33,color,15);
     const ammo=game.night?'R ∞ E ∞':'R '+game.rockets+(game.ground?' E '+game.rounds:'');
-    text(ctx,ammo+' F '+game.flares,x+8,y+51,color,game.ground||game.night?10:12);
+    text(ctx,ammo+' F '+game.flares,x+8,y+51,color,game.ground||game.night?12:14);
     text(ctx,game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':game.reload>0?'RELOAD':'READY',
-      x+8,y+70,game.lockId?'#ffc999':dim,10);
-    text(ctx,game.gLoad.toFixed(1)+' G',x+w-8,y+70,color,9,'right');
+      x+8,y+70,game.lockId?'#ffc999':color,12);
+    text(ctx,game.gLoad.toFixed(1)+' G',x+w-8,y+70,color,12,'right');
   }
-  if(type==='systems')text(ctx,game.enginePowered?'OK':'OFF',x+w-7,y+16,game.engineFire?'#ffa28f':color,8,'right');
+  if(type==='systems')text(ctx,game.enginePowered?'OK':'OFF',x+w-7,y+16,game.engineFire?'#ffa28f':color,12,'right');
   ctx.restore();
 }
 export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock,height,strip){
@@ -253,22 +257,22 @@ export function drawCockpitPanel(ctx,game,cam,v,layout,bots,detect,warning,clock
   for(const rect of layout.screens)screen(ctx,game,cam,layout,rect,flight,bots,detect,clock);
   if(layout.keypad)controls(ctx,layout.keypad,layout.glass,(metric?tr('КУРС ','NAV '):'NAV ')+heading);
   if(layout.ded){
-    const [x,y,w]=layout.ded;box(ctx,x,y,w,13,'#152c2b','#54736a');text(ctx,'NAV '+heading,x+6,y+7,layout.glass,8);
+    const [x,y,w]=layout.ded;box(ctx,x,y,w,13,'#152c2b','#54736a');text(ctx,'NAV '+heading,x+6,y+7,layout.glass,12);
   }
   if(layout.engines){
     const [x,y]=layout.engines;box(ctx,x,y,154,87,'#1b262b',layout.rim);
-    text(ctx,'ENG L    R',x+13,y+13,layout.glass,9);
+    text(ctx,'ENG L    R',x+13,y+13,layout.glass,12);
     for(const side of [0,1]){
       const px=x+32+side*25,h=45*clamp(power/100,0,1);
       box(ctx,px,y+26,12,48,'#2c393b','#62756d');
       ctx.fillStyle=game.engineFire?'#d5816c':'#88ab85';ctx.fillRect(px+2,y+73-h,8,h);
     }
-    text(ctx,'F '+game.flares,x+91,y+41,layout.glass,11);text(ctx,'R '+game.rockets,x+91,y+58,layout.glass,11);
+    text(ctx,'F '+game.flares,x+91,y+41,layout.glass,13);text(ctx,'R '+game.rockets,x+91,y+58,layout.glass,13);
   }
   const [lx,ly,lw]=layout.lamp;
   if(warning){
     box(ctx,lx,ly,lw,15,'#632e34','#ff8d79');
-    const font=Math.min(9,Math.max(6,(lw-8)/(warning.length*.64)));
+    const font=Math.min(13,(lw-8)/(warning.length*.47));
     text(ctx,warning,lx+lw/2,ly+8,'#ffe8d9',font,'center');
   }else{
     box(ctx,lx,ly,lw,15,'#26313a','#54656a');

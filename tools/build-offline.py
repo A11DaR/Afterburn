@@ -8,7 +8,7 @@ from pathlib import Path
 DIST = Path(__file__).resolve().parents[1] / "dist"
 MIME = {".png": "image/png", ".ttf": "font/ttf", ".woff": "font/woff", ".wav": "audio/wav", ".json": "application/json"}
 IMAGES = ["terrain.png", "horizon.png", "bandits.png", "coast.png", "icon.png"]
-FONTS = ["afterburn-grid.ttf", "afterburn-pixel.woff"]
+FONTS = ["afterburn-grid.ttf", "afterburn-text.woff", "afterburn-text-bold.woff"]
 OFFLINE_POLICY = (
     "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; "
     "img-src data:; font-src data:; connect-src data:; base-uri 'none'; form-action 'none'"
@@ -51,7 +51,7 @@ def build():
     page = re.sub(r'<link rel="preload"[^>]+>\s*', "", page)
     page = replace_once(page, 'href="art/icon.png"', 'href="' + assets["art/icon.png"] + '"')
     page = replace_once(page, '<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
-    license_text = (art / "pixelify-OFL.txt").read_text(encoding="utf-8")
+    license_text = (art / "cozette-LICENSE.txt").read_text(encoding="utf-8")
     page = replace_once(page, '</head>', f'<script type="text/plain" id="pixel-font-license">\n{license_text}</script>\n</head>')
     compact = (",", ":")
     boot = "<script>globalThis.afterburnGameAssets=" + json.dumps(assets, separators=compact) + ";</script>\n"

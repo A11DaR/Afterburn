@@ -8,7 +8,7 @@ import {missileStations} from './missile-stores.js?v=night-13';
 import {Flight} from './flight.js?v=orbit-16';
 import {MISSIONS} from './missions.js?v=orbit-16';
 import {angleDiff} from './geometry.js?v=camera-4';
-import {tr,flightName,interfaceLanguage} from './interface.js?v=pixel-20';
+import {tr,flightName,interfaceLanguage} from './interface.js?v=type-21';
 
 const ids=Object.keys(AIRCRAFT_DOSSIERS);
 const modeName=mode=>flightName(MISSIONS[mode].name);
