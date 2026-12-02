@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=orbit-16">
+<link rel="stylesheet" href="style.css?v=hangar-17">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -175,6 +175,7 @@
   <div class="home-dock" id="home-dock">
     <span class="home-hint" id="home-hint">Мышь или WASD · пилотирование</span>
     <div class="home-options">
+      <button type="button" id="hangar-open" aria-haspopup="dialog" aria-controls="aircraft-hangar" data-en="Hangar">Ангар</button>
       <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles warning-lamps"><span aria-hidden="true">≡</span><span data-en="Controls &amp; warnings">Управление и сигналы</span></button>
       <button type="button" id="share-game" hidden>Поделиться игрой</button>
       <span class="sr-only" id="share-result" role="status"></span>
@@ -201,7 +202,56 @@
     </div>
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить" data-en-label="Pause or resume">Esc</button><span data-en="Pause">Пауза</span></div>
   </div>
+  <dialog class="aircraft-hangar" id="aircraft-hangar" aria-labelledby="hangar-title">
+    <div class="hangar-layout">
+      <header class="hangar-header">
+        <h2 id="hangar-title" data-en="Hangar">Ангар</h2>
+        <button type="button" id="hangar-close" aria-keyshortcuts="Escape" autofocus data-en="Back to briefing">Назад к вылету</button>
+      </header>
+      <div class="hangar-body">
+        <nav class="hangar-fleet" aria-labelledby="hangar-fleet-title">
+          <h3 id="hangar-fleet-title" data-en="Fleet">Самолёты</h3>
+          <div id="hangar-fleet"></div>
+        </nav>
+        <section class="hangar-display" aria-labelledby="hangar-aircraft">
+          <div class="hangar-name">
+            <p id="hangar-role"></p>
+            <h3 id="hangar-aircraft">F/A-18E Super Hornet</h3>
+            <p id="hangar-origin"></p>
+          </div>
+          <div class="hangar-model">
+            <canvas id="hangar-model" tabindex="0" role="img" aria-label="Модель самолёта" data-en-label="Aircraft model" aria-describedby="hangar-drag-hint" width="464" height="323"></canvas>
+          </div>
+          <div class="hangar-model-actions">
+            <div role="group" aria-label="Повернуть модель" data-en-label="Rotate model">
+              <button type="button" id="hangar-rotate-left" aria-label="Повернуть влево на 45°" data-en-label="Rotate left by 45°">−45°</button>
+              <button type="button" id="hangar-reset" data-en="Reset view">Сбросить вид</button>
+              <button type="button" id="hangar-rotate-right" aria-label="Повернуть вправо на 45°" data-en-label="Rotate right by 45°">+45°</button>
+            </div>
+            <p id="hangar-drag-hint" data-en="Drag the model or use the left and right arrow keys.">Потяни модель или используй клавиши ← и →.</p>
+          </div>
+          <button id="hangar-select" type="button"></button>
+        </section>
+        <section class="hangar-dossier" aria-label="Карточка самолёта" data-en-label="Aircraft dossier">
+          <div class="hangar-tabs" role="tablist" aria-label="Разделы карточки" data-en-label="Dossier sections">
+            <button type="button" role="tab" id="hangar-spec-tab" aria-selected="true" aria-controls="hangar-spec" data-en="Specs">Характеристики</button>
+            <button type="button" role="tab" id="hangar-history-tab" aria-selected="false" tabindex="-1" aria-controls="hangar-history" data-en="History">История</button>
+            <button type="button" role="tab" id="hangar-game-tab" aria-selected="false" tabindex="-1" aria-controls="hangar-game" data-en="In game">В игре</button>
+          </div>
+          <div class="hangar-reading">
+            <div class="hangar-pane" id="hangar-spec" role="tabpanel" aria-labelledby="hangar-spec-tab" tabindex="0"></div>
+            <div class="hangar-pane" id="hangar-history" role="tabpanel" aria-labelledby="hangar-history-tab" tabindex="0" hidden></div>
+            <div class="hangar-pane" id="hangar-game" role="tabpanel" aria-labelledby="hangar-game-tab" tabindex="0" hidden></div>
+            <details class="hangar-sources" id="hangar-sources">
+              <summary data-en="Sources">Источники</summary>
+              <ul id="hangar-links"></ul>
+            </details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
 </main>
-<script type="module" src="main.js?v=orbit-16"></script>
+<script type="module" src="main.js?v=hangar-17"></script>
 </body>
 </html>

@@ -7,9 +7,12 @@ import {renderScore} from '../dist/music.js';
 import {RenderBudget,GRAPHICS_LEVELS} from '../dist/render-budget.js';
 import {METRES_PER_UNIT} from '../dist/ground-awareness.js';
 import {nightSkyExposure} from '../dist/night-sky.js';
+import {AIRCRAFT_DOSSIERS} from '../dist/aircraft-dossiers.js';
+import {hangarLoadout,hangarModes} from '../dist/hangar.js';
 
 const view=viewFor(916,565),dt=1/60,fleet=Object.keys(RECON_AIRFRAMES);
 assert.equal(fleet.length,12);
+assert.deepEqual(Object.keys(AIRCRAFT_DOSSIERS).sort(),[...fleet].sort());
 for(const id of fleet){
   const events=[],p=new Flight((type,data)=>events.push([type,data]),()=>.5);
   assert.ok(p.selectMission('night')&&p.selectReconAircraft(id));
@@ -22,6 +25,16 @@ for(const id of fleet){
   assert.deepEqual(p.bots,[]);
   assert.equal(p.lockId,null);
   const rockets=p.rockets,rounds=p.rounds,firstSpeed=p.speed;
+  const dossier=AIRCRAFT_DOSSIERS[id],catalogue=hangarLoadout(id,'night');
+  assert.ok(dossier.history.length>=2&&dossier.history.every(([,ru,en])=>ru&&en));
+  if(id!=='bomber'){
+    assert.ok(dossier.specs.speed.value>0&&dossier.specs.ceiling>0&&dossier.specs.range>0);
+    assert.ok(dossier.sources.every(([url])=>url.startsWith('https://'))&&dossier.sources.length>0);
+  }else assert.equal(dossier.specs,null);
+  assert.equal(hangarModes(id).at(-1),'night');
+  assert.equal(catalogue.rounds,rounds);
+  assert.equal(catalogue.flares,p.flares);
+  assert.equal([...catalogue.missiles.values()].reduce((a,b)=>a+b,0),rockets);
   const fired=[];
   for(let shot=0;shot<=missileStations[id].length;shot++){
     assert.ok(p.missile(view),id+' should launch without lock');
@@ -47,6 +60,11 @@ for(const id of fleet){
   p.pause();p.briefing();p.start('dogfight');
   assert.equal(p.night,false);assert.equal(p.rockets,2);assert.equal(p.missile(view),false);
 }
+assert.equal(hangarLoadout('mig25','intercept').missiles.get('Р-40'),4);
+assert.equal(hangarLoadout('f18','dogfight').missiles.get('AIM-9X'),2);
+assert.equal(hangarLoadout('f22','dogfight').internal,true);
+assert.equal(hangarLoadout('su25','desert').missiles.get('Х-25МЛ'),4);
+assert.equal(hangarLoadout('bomber','intercept'),null);
 
 const exposureAt=metres=>nightSkyExposure(metres/METRES_PER_UNIT);
 assert.equal(exposureAt(1200),0);
@@ -78,4 +96,4 @@ for(let i=0;i<180;i++)budget.sample(1/60,4);
 assert.equal(budget.level,reduced);
 for(let i=0;i<1600;i++)budget.sample(1/60,4);
 assert.equal(budget.level,0);
-console.log('All 12 night airframes, altitude sky blend, ammunition, launch bays, impacts, sortie transitions and night music passed.');
+console.log('All 12 hangar dossiers, sortie loadouts, night airframes, sky, launches, impacts and music passed.');

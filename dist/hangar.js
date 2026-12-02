@@ -1,0 +1,234 @@
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=hangar-17';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=orbit-16';
+import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
+import {INTERCEPTORS} from './intercept.js?v=flaps-15';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
+import {missileStations} from './missile-stores.js?v=night-13';
+import {Flight} from './flight.js?v=orbit-16';
+import {MISSIONS} from './missions.js?v=orbit-16';
+import {angleDiff} from './geometry.js?v=camera-4';
+import {tr,flightName,interfaceLanguage} from './interface.js?v=night-13';
+
+const ids=Object.keys(AIRCRAFT_DOSSIERS);
+const modeName=mode=>flightName(MISSIONS[mode].name);
+const copy=value=>Array.isArray(value)?tr(...value):value;
+const numbers={ru:new Intl.NumberFormat('ru-RU'),en:new Intl.NumberFormat('en-US')};
+const number=value=>numbers[interfaceLanguage()].format(value);
+const km=value=>number(value)+tr(' км',' km');
+const metres=value=>number(value)+tr(' м',' m');
+const mass=value=>number(value)+tr(' т',' t');
+const factoryModes=[['intercept',INTERCEPTORS],['dogfight',DUEL_AIRFRAMES],['desert',STRIKE_AIRFRAMES]];
+
+export function hangarModes(id){
+  if(!Object.hasOwn(AIRCRAFT_DOSSIERS,id))return [];
+  const modes=factoryModes.filter(([,fleet])=>Object.hasOwn(fleet,id)).map(([mode])=>mode);
+  if(id==='f18')modes.push('patrol');
+  return [...modes,'night'];
+}
+
+export function hangarLoadout(id,mode){
+  if(!hangarModes(id).includes(mode))return null;
+  const flight=new Flight(()=>{},()=>.5);
+  flight.selectInterceptor(id);flight.selectDuelAircraft(id);
+  flight.selectStrikeAircraft(id);flight.selectReconAircraft(id);flight.start(mode);
+  const missiles=new Map();
+  for(const {type} of missileStations[id].slice(0,flight.rockets)){
+    missiles.set(type.name,(missiles.get(type.name)??0)+1);
+  }
+  return {missiles,rounds:flight.rounds,flares:flight.flares,lock:flight.lockSeconds,
+    speed:flight.speed,radar:flight.equipment?.radar,internal:id==='f22'||id==='f35'};
+}
+
+function node(tag,text,css){
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  if(css)el.className=css;
+  return el;
+}
+
+function readings(rows,css){
+  const list=node('dl',null,css);
+  for(const [title,value,extra] of rows){
+    if(value==null)continue;
+    const item=node('div'),dt=node('dt',title),dd=node('dd',value);
+    if(extra)dd.append(node('small',extra));
+    item.append(dt,dd);list.append(item);
+  }
+  return list;
+}
+
+function showSpecs(panel,record){
+  const s=record.specs;
+  if(!s){
+    panel.replaceChildren(node('p',tr('У этого вымышленного самолёта характеристики на вкладке «В игре».',
+      'This fictional aircraft’s performance is listed on the In game tab.'),'hangar-note'));
+    return;
+  }
+  const speed=s.speed.unit==='mach'?tr('М ','Mach ')+number(s.speed.value):number(s.speed.value)+tr(' км/ч',' km/h');
+  panel.replaceChildren(
+    readings([
+      [tr('Макс. скорость','Top speed'),(s.speed.prefix??'')+speed],
+      [tr('Потолок','Ceiling'),(s.ceilingPrefix??'')+km(s.ceiling)],
+      [tr('Дальность','Range'),(s.rangePrefix??'')+km(s.range),copy(s.rangeType)]
+    ],'hangar-metrics'),
+    readings([
+      [tr('Экипаж','Crew'),number(s.crew)],
+      [tr('Длина','Length'),metres(s.length)],
+      [tr('Размах крыла','Wingspan'),metres(s.wingspan)],
+      [tr('Высота самолёта','Aircraft height'),metres(s.height)],
+      [tr('Макс. взлётная масса','Max takeoff weight'),s.mtow!=null?mass(s.mtow):null],
+      [tr('Взлётная масса','Takeoff weight'),s.loadedMass!=null?mass(s.loadedMass):null],
+      [tr('Двигатели','Engines'),copy(s.engines)],
+      [tr('Тяга двигателей','Engine thrust'),s.thrust?s.thrust+tr(' кН',' kN'):null],
+      [tr('Встроенная пушка','Internal cannon'),copy(s.gun)]
+    ],'hangar-readings'));
+  if(record.note)panel.append(node('p',copy(record.note),'hangar-note'));
+}
+
+function showHistory(panel,record){
+  const list=node('ol',null,'hangar-timeline');
+  for(const [label,ru,en] of record.history){
+    const row=node('li'),year=copy(label);
+    row.append(node('b',tr(year,year.replace(/-е$/,'s'))),node('p',tr(ru,en)));
+    list.append(row);
+  }
+  panel.replaceChildren(list);
+}
+
+function showGame(panel,id,record){
+  const profile=RECON_AIRFRAMES[id];
+  panel.replaceChildren(node('p',copy(record.play),'hangar-game-note'),readings([
+    [tr('Управляемость','Handling'),number(profile.handling)+'×'],
+    [tr('Угол сваливания','Stall angle'),number(profile.stall)+'°'],
+    [tr('Скорость на старте ночью','Night starting airspeed'),number(profile.cruise??profile.climbSpeed)+tr(' уз',' kt')]
+  ],'hangar-readings'));
+  for(const mode of hangarModes(id)){
+    const data=hangarLoadout(id,mode),night=mode==='night';
+    const missiles=[...data.missiles].map(([type,count])=>(night?'':count+' × ')+flightName(type)).join(', ');
+    panel.append(node('h4',modeName(mode)),readings([
+      [tr('Ракеты','Missiles'),missiles,night?tr('Боезапас пополняется','Unlimited ammunition'):null],
+      [tr('Размещение ракет','Missile carriage'),data.internal?tr('Внутренний отсек','Internal bay'):null],
+      [tr('Боезапас пушки','Gun ammunition'),night?'∞':number(data.rounds)],
+      [tr('Ловушки','Flares'),number(data.flares)],
+      [tr('Время захвата','Lock time'),night?tr('Свободный пуск','Free launch'):number(data.lock)+tr(' с',' s')],
+      [tr('Радиус радара','Radar radius'),!night&&data.radar?number(data.radar)+tr(' иг. ед.',' game units'):null]
+    ],'hangar-readings'));
+  }
+}
+
+export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
+  const el=id=>dialog.querySelector('#'+id);
+  const fleet=el('hangar-fleet'),aircraft=el('hangar-aircraft'),role=el('hangar-role'),origin=el('hangar-origin');
+  const specs=el('hangar-spec'),history=el('hangar-history'),game=el('hangar-game');
+  const sources=el('hangar-sources'),links=el('hangar-links'),choose=el('hangar-select');
+  const canvas=el('hangar-model'),stage=canvas.parentElement,context=canvas.getContext('2d');
+  const tabs=[...dialog.querySelectorAll('[role=tab]')],panes=[specs,history,game],reading=specs.parentElement;
+  const buttons=new Map();
+  let id=ids[0],aspect=1.17,activeTab=0,drag=null,pending=0;
+  const choice=()=>{const modes=hangarModes(id),mode=mission();return modes.includes(mode)?mode:modes[0];};
+
+  function drawModel(){
+    pending=0;
+    if(!dialog.open)return;
+    const width=stage.clientWidth*.96,height=stage.clientHeight*.96;
+    const scale=Math.min(1,640/width,380/height);
+    const w=Math.round(width*scale),h=Math.round(height*scale);
+    if(w<3||h<3)return;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    context.clearRect(0,0,w,h);context.imageSmoothingEnabled=false;
+    const arms=missileStations[id].length;
+    drawInterceptContact(context,w*.5,h*.49,Math.min(w*.43,h*.84),aspect,-.05,id,.38,
+      {showMounts:true,rounds:arms,reduced:true});
+  }
+  function queueModel(){
+    if(!pending&&dialog.open)pending=requestAnimationFrame(drawModel);
+  }
+  function turnView(delta){
+    aspect=delta===0?1.17:angleDiff(aspect+delta,0);queueModel();
+  }
+  function showTab(index){
+    activeTab=index;
+    for(const [i,tab] of tabs.entries()){
+      const active=i===index;
+      tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+      panes[i].hidden=!active;
+    }
+    sources.hidden=!AIRCRAFT_DOSSIERS[id].sources.length||index===2;
+    reading.scrollTop=0;
+  }
+  function paint(){
+    if(!dialog.open)return;
+    const record=AIRCRAFT_DOSSIERS[id],name=copy(record.title);
+    for(const [plane,{button,label}] of buttons){
+      label.textContent=plane==='bomber'?tr('Тяжёлый борт','Heavy bomber'):flightName(RECON_AIRFRAMES[plane].name);
+      button.setAttribute('aria-pressed',String(plane===id));
+      button.setAttribute('aria-label',copy(AIRCRAFT_DOSSIERS[plane].title));
+    }
+    aircraft.textContent=name;role.textContent=copy(record.role);
+    origin.textContent=[copy(record.country),copy(record.designer)].filter(Boolean).join(' · ');
+    canvas.setAttribute('aria-label',tr('Модель самолёта ','Aircraft model ')+name);
+    choose.textContent=tr('Выбрать · ','Select · ')+modeName(choice());
+    showSpecs(specs,record);showHistory(history,record);showGame(game,id,record);
+    links.replaceChildren(...record.sources.map(([url,...label])=>{
+      const item=node('li'),a=node('a',copy(label.length===1?label[0]:label));
+      a.href=url;a.target='_blank';a.rel='noopener noreferrer';item.append(a);return item;
+    }));
+    showTab(activeTab);queueModel();
+  }
+  for(const [index,tab] of tabs.entries()){
+    tab.addEventListener('click',()=>showTab(index));
+    tab.addEventListener('keydown',event=>{
+      const offset=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+      if(!offset)return;
+      event.preventDefault();const next=(index+tabs.length+offset)%tabs.length;
+      showTab(next);tabs[next].focus();
+    });
+  }
+  for(const [name,delta] of [['hangar-rotate-left',-Math.PI/4],['hangar-reset',0],['hangar-rotate-right',Math.PI/4]]){
+    el(name).addEventListener('click',()=>turnView(delta));
+  }
+  canvas.addEventListener('keydown',event=>{
+    const step=event.key==='ArrowLeft'?-1:event.key==='ArrowRight'?1:0;
+    if(!step)return;
+    event.preventDefault();turnView(step*Math.PI/4);
+  });
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||drag)return;
+    canvas.setPointerCapture(event.pointerId);
+    drag={id:event.pointerId,x:event.clientX};canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(event.pointerId!==drag?.id)return;
+    const change=event.clientX-drag.x;drag.x=event.clientX;
+    if(change)turnView(change*.016);
+  });
+  canvas.addEventListener('lostpointercapture',()=>{
+    drag=null;canvas.classList.remove('dragging');
+  });
+  new ResizeObserver(queueModel).observe(stage);
+  el('hangar-close').addEventListener('click',()=>dialog.close());
+
+  openButton.addEventListener('click',()=>{
+    if(!canOpen()||dialog.open)return;
+    const selected=current();
+    id=Object.hasOwn(AIRCRAFT_DOSSIERS,selected)?selected:ids[0];aspect=1.17;activeTab=0;sources.open=false;
+    if(!buttons.size)for(const plane of ids){
+      const button=node('button'),thumb=node('canvas'),label=node('span');
+      thumb.width=76;thumb.height=37;thumb.setAttribute('aria-hidden','true');
+      button.type='button';button.append(thumb,label);fleet.append(button);buttons.set(plane,{button,label});
+      drawAircraftCard(thumb.getContext('2d'),plane);
+      button.addEventListener('click',()=>{
+        if(id===plane)return;
+        id=plane;aspect=1.17;sources.open=false;paint();
+      });
+    }
+    dialog.showModal();paint();
+    buttons.get(id).button.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  choose.addEventListener('click',()=>{
+    if(!canOpen())return;
+    const mode=choice();dialog.close();select(id,mode);
+  });
+  return {get open(){return dialog.open;},paint};
+}

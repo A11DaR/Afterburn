@@ -15,6 +15,7 @@ import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
 import {HangarScene} from './hangar-scene.js?v=orbit-16';
+import {bindHangar} from './hangar.js?v=hangar-17';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
 
@@ -235,7 +236,22 @@ reconAircraft.addEventListener('change',()=>{
   radio.activate();radio.event('menuSelect');screen();
 });
 const hangarAirframes={intercept:'interceptAircraft',dogfight:'duelAircraft',desert:'strikeAircraft',night:'nightAircraft'};
+const hangar=bindHangar(el('aircraft-hangar'),el('hangar-open'),{
+  canOpen:()=>game.mode==='ready',
+  current:()=>game[hangarAirframes[game.missionId]]??'f18',
+  mission:()=>game.missionId,
+  select:(id,mode)=>{
+    if(!game.selectMission(mode))return;
+    const choice=aircraftChoices.find(item=>item.mode===mode);
+    if(mode==='night')game.selectReconAircraft(id);
+    else choice?.select(id);
+    const key=mode==='night'?'afterburn-recon-aircraft':choice?.storage;
+    try{if(key)localStorage.setItem(key,id);}catch{}
+    radio.activate();radio.event('menuSelect');screen();ui.launch.focus({preventScroll:true});
+  }
+});
 function paintHangar(now){
+  if(hangar.open)return;
   hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18');
 }
 function prepareNightInMenu(){
@@ -684,6 +700,7 @@ function onEvent(type,data) {
   if(!['gun','hit','boost','brake','trackBeat','denied'].includes(type))refreshReadouts();
 }
 function startOrResume(){
+  if(hangar.open)return;
   if(loadError){init();return;}
   if(!display)return;
   radio.activate();
@@ -728,6 +745,7 @@ function release(code){
   if(!((code==='ShiftRight'||code==='ShiftLeft')&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))))keycap(code)?.classList.remove('held');
 }
 window.addEventListener('keydown',event=>{
+  if(hangar.open)return;
   if(event.ctrlKey||event.altKey||event.metaKey||event.target===reconAircraft)return;
   if(game.mode!=='live'&&event.code.startsWith('Arrow'))return;
   if(event.code==='KeyV'){
@@ -830,6 +848,7 @@ function paintInterfaceLanguage(){
   document.documentElement.lang=language;
   document.title=tr('Afterburn · Янтарный пролив','Afterburn · Amber Strait');
   localizeStatic();
+  hangar.paint();
   for(const button of interfaceButtons)button.setAttribute('aria-pressed',String(button.dataset.language===language));
   profileState();soundState();fullState();paintShare();paintNotice();
   paintedMask=-1;screen();
