@@ -137,7 +137,7 @@ export class Radio {
     const proximity=Math.max(0,Math.min(1,1-clearance/48));
     this.groundRush.gain.setTargetAtTime(.15*proximity**2*(.28+.72*power),t,.22);
     const {kind='clear',intensity=0,gust=0}=game.weather??{};
-    this.weatherFilter.frequency.setTargetAtTime(kind==='clear'?390:kind==='sand'?650:2150,t,.18);
+    this.weatherFilter.frequency.setTargetAtTime(390+(kind==='sand'?260:1760)*intensity,t,.24);
     this.weatherGain.gain.setTargetAtTime((kind==='sand'?.23:.19)*intensity+.22*gust,t,.18);
     if(!this.engineAudible){
       this.chipEngineGain.gain.setTargetAtTime(0,t,.10);

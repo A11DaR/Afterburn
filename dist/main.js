@@ -3,10 +3,10 @@ import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=weather-22';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=forecast-23';
 import {loadArt} from './scenery.js?v=orbit-16';
-import {Display} from './display.js?v=weather-22';
-import {Radio} from './audio.js?v=weather-22';
+import {Display} from './display.js?v=forecast-23';
+import {Radio} from './audio.js?v=forecast-23';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
@@ -15,10 +15,10 @@ import {WING_LIMIT} from './aerodynamics.js?v=weather-22';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
 import {HangarScene} from './hangar-scene.js?v=weather-22';
-import {bindHangar} from './hangar.js?v=weather-22';
+import {bindHangar} from './hangar.js?v=forecast-23';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
-import {SortieWeather} from './weather.js?v=weather-22';
+import {SortieWeather} from './weather.js?v=forecast-23';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -33,8 +33,12 @@ function setText(node,s){if(node.textContent!==String(s))node.textContent=String
 let display,loadError=false,noticeLife=0,noticeCopy='',lastFrame=performance.now(),readoutTimer=0;
 let lastDraw=0,nextDraw=0,nightWarmPending=false;
 const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'));
-const weatherStatus=el('weather-status');
-const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],rain:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
+const weatherStatus=el('weather-status'),weatherForecast=el('weather-forecast'),forecastCopy=el('forecast-copy');
+const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],cloud:['ОБЛАКА','CLOUD BANK'],dust:['ПЫЛЬ','DUST FRONT'],
+  rain:['ДОЖДЬ','RAIN'],downpour:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
+const forecastConditions={rain:['Низкие облака, затем ливень','Low clouds, then heavy rain'],
+  storm:['Растущие тучи, ожидается гроза','Tall clouds, thunderstorm expected'],
+  sand:['Пыль на горизонте, возможна буря','Dust on the horizon, sandstorm possible']};
 try{
   game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
   game.selectInterceptStart(localStorage.getItem('afterburn-intercept-start'));
@@ -392,7 +396,9 @@ function refreshReadouts(){
   paintWarnings();
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live';
-  const weather=game.weather,conditions=weather.intensity>.11?weather.kind:weather.gust>.38?'gust':null;
+  const weather=game.weather;
+  const conditions=weather.intensity>.13?(weather.kind==='rain'&&weather.intensity>.64?'downpour':weather.kind):
+    weather.cloudiness>.26?(weather.kind==='sand'?'dust':'cloud'):weather.gust>.38?'gust':null;
   weatherStatus.hidden=!live||!conditions;
   if(!weatherStatus.hidden){
     weatherStatus.dataset.kind=conditions;
@@ -568,6 +574,22 @@ const sortieLocations={
   desert:['СУХОЙ РУБЕЖ','DRY FRONTIER'],
   night:['НОЧНОЙ ПРОЛИВ','STRAIT AFTER DARK']
 };
+function paintForecast(){
+  weatherForecast.hidden=game.mode==='live'||game.mode==='paused'||Boolean(game.lesson)||loadError;
+  if(weatherForecast.hidden)return;
+  const {front}=game.weather.forecast(game.missionId);
+  weatherForecast.dataset.kind=front?.kind??'clear';
+  if(!front){
+    setText(forecastCopy,tr('Сухо, временами порывы ветра','Dry with occasional gusts'));
+    return;
+  }
+  const highStart=game.missionId==='intercept'&&game.interceptStart==='air';
+  const window=clock(Math.floor(front.arrival/10)*10)+'–'+clock(Math.ceil((front.arrival+3)/10)*10);
+  const label=highStart
+    ? (front.kind==='storm'?tr('Гроза ниже эшелона','Thunderstorm below flight level'):tr('Ливень ниже эшелона','Rain below flight level'))
+    :tr(...forecastConditions[front.kind]);
+  setText(forecastCopy,label+tr(' · через ',' · in ')+window);
+}
 function menuCopy(){
   const mode=game.mode,m=menus[mode],title=ui['mission-title'],mission=game.mission;
   setText(ui['launch-text'],tr(...m.action));
@@ -652,7 +674,7 @@ function screen(){
       setText(ui.brief,tr('Не удалось загрузить сцену. Попробуй ещё раз.','The scene did not load. Try again.'));
     }else if(!display)setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   }
-  refreshReadouts();
+  paintForecast();refreshReadouts();
   if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());prepareNightInMenu();}
 }
 function onEvent(type,data) {

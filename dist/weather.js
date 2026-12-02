@@ -1,55 +1,80 @@
 import {TAU,clamp} from './geometry.js?v=camera-4';
 
 export const SANDSTORM_CHANCE=.30;
-const firstFront={dogfight:[13,25],patrol:[19,36],intercept:[22,48],night:[15,30],desert:[17,33]};
+const firstFront={dogfight:[17,28],patrol:[24,41],intercept:[29,52],night:[23,39],desert:[24,40]};
+const frontTiming={
+  rain:{lead:17,rise:13,hold:[12,23],fade:14,tail:10},
+  storm:{lead:20,rise:14,hold:[18,29],fade:17,tail:12},
+  sand:{lead:18,rise:14,hold:[10,19],fade:14,tail:10}
+};
 const smooth=value=>{const x=clamp(value,0,1);return x*x*(3-2*x);};
+const swell=(time,start,peak,ease,end)=>smooth((time-start)/(peak-start))*(1-smooth((time-ease)/(end-ease)));
 
 export class SortieWeather{
-  constructor(random=Math.random){this.random=random;this.reset();}
+  constructor(random=Math.random){this.random=random;this.forecasts=new Map();this.reset();}
 
   reset(){
-    this.mission=null;this.time=0;this.kind='clear';this.intensity=0;this.gust=0;this.warnedGust=false;
+    this.mission=null;this.plan=null;this.front=null;this.frontHeading=0;
+    this.time=0;this.kind='clear';this.cloudiness=0;this.intensity=0;this.gust=0;this.warnedGust=false;
     this.windX=0;this.windY=0;this.windZ=0;this.rollRate=0;
-    this.gustAt=this.frontAt=this.endedAt=this.nextStrike=this.rumbleAt=Infinity;
+    this.gustAt=this.nextStrike=this.rumbleAt=Infinity;
     this.gustStart=this.struckAt=-Infinity;
     this.gustLength=1;this.course=0;this.phase=0;this.boltSeed=0;this.bearing=0;this.flash=0;
   }
 
   between(min,max){return min+(max-min)*this.random();}
 
-  start(mission){
+  makeFront(mission,arrival){
+    const kind=mission==='desert'?'sand':this.random()<.44?'storm':'rain';
+    const {lead,rise,hold,fade,tail}=frontTiming[kind];
+    const peak=arrival+rise,ease=peak+this.between(...hold);
+    return {kind,arrival,cloudAt:Math.max(0,arrival-lead),peak,ease,end:ease+fade,clear:ease+fade+tail,
+      offset:this.between(-.32,.32),shape:Math.floor(this.between(0,4)),strike:kind==='storm'?peak+this.between(1,4):Infinity};
+  }
+
+  forecast(mission){
+    if(!this.forecasts.has(mission)){
+      const window=firstFront[mission];
+      const canForm=window&&(mission!=='desert'||this.random()<SANDSTORM_CHANCE);
+      const front=canForm?this.makeFront(mission,this.between(...window)):null;
+      this.forecasts.set(mission,{front,course:this.between(0,TAU),phase:this.between(0,TAU),gustAt:this.between(7,13)});
+    }
+    return this.forecasts.get(mission);
+  }
+
+  setFront(front,yaw){
+    this.front=front;this.frontHeading=yaw+(front?.offset??0);
+    this.nextStrike=front?.strike??Infinity;this.rumbleAt=Infinity;
+  }
+
+  start(mission,yaw=0,restartPlan=null){
     this.reset();
     this.mission=mission;
-    const window=firstFront[mission];
-    if(window&&(mission!=='desert'||this.random()<SANDSTORM_CHANCE))this.frontAt=this.between(...window);
-    this.course=this.between(0,TAU);this.phase=this.between(0,TAU);this.gustAt=this.between(6,12);
+    this.plan=restartPlan??this.forecast(mission);
+    if(!restartPlan)this.forecasts.delete(mission);
+    this.setFront(this.plan.front,yaw);
+    this.course=this.plan.course;this.phase=this.plan.phase;this.gustAt=this.plan.gustAt;
   }
 
   advance(dt,height,yaw){
     if(!this.mission)return null;
     const t=this.time+=dt,sand=this.mission==='desert';
-    let notice=null;
-    if(this.kind==='clear'&&t>=this.frontAt){
-      this.kind=sand?'sand':this.random()<.44?'storm':'rain';
-      this.startedAt=t;
-      this.endedAt=t+(sand?this.between(24,39):this.between(28,49));
-      if(this.kind==='storm')this.nextStrike=t+this.between(4,7);
-      notice=this.kind;
-    }else if(this.kind!=='clear'&&t>=this.endedAt){
-      this.kind='clear';this.nextStrike=this.rumbleAt=Infinity;
-      this.frontAt=sand?Infinity:t+this.between(42,80);
-    }
+    if(this.front&&t>=this.front.clear)this.setFront(sand?null:this.makeFront(this.mission,t+this.between(54,94)),yaw);
+    const front=this.front;
     const weatherLayer=1-smooth((height-(sand?360:5100))/(sand?800:3500));
-    this.intensity=this.kind==='clear'?0:Math.min(smooth((t-this.startedAt)/4.3),smooth((this.endedAt-t)/5.4))*weatherLayer;
+    this.kind=front&&t>=front.cloudAt?front.kind:'clear';
+    this.cloudiness=front?swell(t,front.cloudAt,front.peak,front.ease,front.clear)*weatherLayer:0;
+    this.intensity=front?swell(t,front.arrival,front.peak,front.ease,front.end)*weatherLayer:0;
+    let notice=front&&t>=front.arrival&&t-dt<front.arrival?front.kind:null;
     if(t>=this.gustAt){
-      this.gustStart=t;this.gustLength=this.between(2.4,4.2);this.gustAt=t+this.between(14,28);
+      this.gustStart=t;this.gustLength=this.between(3.2,5.1);this.gustAt=t+this.between(14,28);
       if(!this.warnedGust){notice??='gust';this.warnedGust=true;}
     }
-    const wave=Math.sin(this.phase+t*3.4),burst=Math.sin(Math.PI*clamp((t-this.gustStart)/this.gustLength,0,1));
+    const wave=Math.sin(this.phase+t*3.4),burst=Math.sin(Math.PI*clamp((t-this.gustStart)/this.gustLength,0,1))**2;
     const gustAltitude=1-.76*smooth((height-6100)/6700);
     this.gust=burst*gustAltitude;
     const bump=this.gust+.47*this.intensity;
-    const speed=(.38+.21*Math.sin(t*.36+this.phase))*gustAltitude+2.9*this.gust+(sand?2.55:1.65)*this.intensity;
+    const speed=(.38+.21*Math.sin(t*.36+this.phase))*gustAltitude+2.9*this.gust+.32*this.cloudiness+(sand?2.23:1.33)*this.intensity;
     const course=this.course+.37*Math.sin(t*.69+this.phase);
     this.windX=Math.sin(course)*speed;this.windZ=Math.cos(course)*speed;
     this.windY=wave*.48*bump;

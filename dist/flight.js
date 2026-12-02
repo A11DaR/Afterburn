@@ -4,7 +4,7 @@ import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=we
 import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flaps-15';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=weather-22';
+import {MISSIONS} from './missions.js?v=forecast-23';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
@@ -107,6 +107,7 @@ export class Flight {
   }
   start(id=this.missionId) {
     if(!Object.hasOwn(MISSIONS,id))return false;
+    const restartPlan=this.mode==='paused'&&id===this.missionId?this.weather?.plan:null;
     this.missionId=id;
     this.clear();this.alt=Math.max(this.alt,this.heightAt(this.x,this.z)+40);
     this.clearance=this.alt-this.heightAt(this.x,this.z);
@@ -121,7 +122,7 @@ export class Flight {
       }
       this.spawnWave();
     }
-    this.weather?.start(id);
+    this.weather?.start(id,this.yaw,restartPlan);
     this.emit('start');
   }
   startTraining(){

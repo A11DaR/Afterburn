@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=weather-22">
+<link rel="stylesheet" href="style.css?v=forecast-23">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -46,6 +46,7 @@
         <div class="kicker"><span></span><span id="kicker">AMBER STRAIT</span></div>
         <h1 id="mission-title">AFTER<span>BURN</span></h1>
         <p id="brief">Climb to 25 km and intercept a bomber escorted by two Su-30SMs. You have 15 minutes from the runway to the border.</p>
+        <div id="weather-forecast" class="weather-forecast" role="status" hidden><b data-ru="Прогноз">Forecast</b><span id="forecast-copy"></span></div>
         <fieldset id="sortie-options" class="sortie-options"><legend data-ru="Режим вылета">Mission</legend>
           <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Перехват">Intercept</b><small data-ru="Эшелон 25 км">Climb to 25 km</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Догфайт">Dogfight</b><small data-ru="Дуэли 1 × 1">One-on-one duels</small></span></span></label>
@@ -254,6 +255,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=weather-22"></script>
+<script type="module" src="main.js?v=forecast-23"></script>
 </body>
 </html>

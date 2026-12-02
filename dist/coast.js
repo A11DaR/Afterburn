@@ -15,13 +15,37 @@ function projected(cam,v,view,x,z,alt,depth){
     y:v.cy-(dx*view.up.x+dy*view.up.y+dz*view.up.z)*scale};
 }
 
+// The approaching bank shares the same sprite atlas and terrain masking as the nearby clouds.
+const rainShelf=[
+  [-308,89,130,30,17],[-193,49,149,42,30],[-85,26,144,44,37],
+  [39,25,152,41,32],[161,57,147,34,26],[267,104,133,32,19]
+];
+const stormShelf=[...rainShelf,[-160,45,107,90,57],[-56,13,118,126,76],[65,-16,100,145,92],
+  [174,38,105,105,63],[139,25,176,199,26]];
+function approachingBank(cam,weather){
+  const cover=weather?.cloudiness??0;
+  if(cover<.014||weather.kind==='sand')return null;
+  const storm=weather.kind==='storm',heading=weather.frontHeading+.052*Math.sin(weather.time*.077);
+  const sn=Math.sin(heading),cs=Math.cos(heading),distance=890-340*cover;
+  const x=cam.x+sn*distance,z=cam.z+cs*distance,base=Math.max(159,cam.alt+39);
+  const variant=weather.front.shape,side=variant%2?-1:1;
+  const shapes=storm?stormShelf:rainShelf;
+  const lobes=shapes.map(([across,depth,radius,altitude,height],i)=>{
+    const tower=i>=rainShelf.length,lateral=across*side*(.92+.19*cover);
+    const growth=tower?smooth(.10,.74,cover):smooth(.01,.56,cover);
+    return {x:x+cs*lateral+sn*depth,z:z-sn*lateral+cs*depth,y:base+altitude*(tower?.61+.39*growth:1),
+      rx:radius,rz:radius*.64,ry:height*(.62+.38*growth),shape:(i+variant)%4,opacity:growth};
+  });
+  return {x,z,span:720,lobes,front:true,opacity:cover};
+}
+
 function nearField(range){return {range,bins:Array.from({length:256},()=>[])};}
 function fileProp(field,prop){
   prop.x=(prop.x%period+period)%period;prop.z=(prop.z%period+period)%period;
   field.bins[((prop.z>>6)<<4)+(prop.x>>6)].push(prop);
 }
 
-function nightTexture(image,cloud=false){
+function tintTexture(image,scale,offset,cloud=false){
   const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
   const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
   const pixels=c.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
@@ -29,9 +53,9 @@ function nightTexture(image,cloud=false){
     if(!data[i+3])continue;
     const r=data[i],g=data[i+1],b=data[i+2];
     const light=r*.23+g*.64+b*.13;
-    data[i]=cloud?light*.40+9:r*.28;
-    data[i+1]=cloud?light*.44+11:g*.37;
-    data[i+2]=cloud?light*.55+19:b*.52+5;
+    data[i]=(cloud?light:r)*scale[0]+offset[0];
+    data[i+1]=(cloud?light:g)*scale[1]+offset[1];
+    data[i+2]=(cloud?light:b)*scale[2]+offset[2];
   }
   c.putImageData(pixels,0,0);return canvas;
 }
@@ -91,21 +115,25 @@ export class Coast {
   }
 
   prepareNight(){
-    this.nightCloudArt??=nightTexture(this.cloudArt,true);
-    this.nightCoastArt??=nightTexture(this.art.coast);
-    this.nightSmallArt??=nightTexture(this.smallArt);
+    this.nightCloudArt??=tintTexture(this.cloudArt,[.40,.44,.55],[9,11,19],true);
+    this.nightCoastArt??=tintTexture(this.art.coast,[.28,.37,.52],[0,0,5]);
+    this.nightSmallArt??=tintTexture(this.smallArt,[.28,.37,.52],[0,0,5]);
   }
 
-  sky(c,cam,v,clock,night=false){
+  sky(c,cam,v,clock,night=false,weather=null){
     const image=night?this.nightCloudArt:this.cloudArt,opacity=c.globalAlpha*(night?.36:1);
     const view=axes(cam),draw=[],driftX=clock*windX,driftZ=clock*windZ;
-    for(const bank of this.scenery.weather.banks){
-      const dx=wrap(bank.x+driftX-cam.x,WEATHER_PERIOD),dz=wrap(bank.z+driftZ-cam.z,WEATHER_PERIOD);
+    const front=approachingBank(cam,weather);
+    const banks=front?[...this.scenery.weather.banks,front]:this.scenery.weather.banks;
+    for(const bank of banks){
+      const dx=bank.front?bank.x-cam.x:wrap(bank.x+driftX-cam.x,WEATHER_PERIOD);
+      const dz=bank.front?bank.z-cam.z:wrap(bank.z+driftZ-cam.z,WEATHER_PERIOD);
       const forward=depthAt(view,dx,180-cam.alt,dz);
       const distance=Math.hypot(dx,dz);
       if(forward<-bank.span*.47||distance>1120)continue;
       const puffs=[];let x0=v.w,x1=0,y0=v.h,y1=0;
       for(const l of bank.lobes){
+        if(l.opacity===0)continue;
         const x=cam.x+dx+(l.x-bank.x),z=cam.z+dz+(l.z-bank.z);
         const depth=depthAt(view,x-cam.x,l.y-cam.alt,z-cam.z);
         if(depth<Math.max(10,l.rx*.28))continue;
@@ -117,25 +145,28 @@ export class Coast {
         const left=p.x-w/2,top=p.y-h/2;
         if(left>v.w||left+w<0||top>v.h||top+h<0)continue;
         x0=Math.min(x0,left);x1=Math.max(x1,left+w);y0=Math.min(y0,top);y1=Math.max(y1,top+h);
-        puffs.push({left,top,w,h,depth,slope,shape:l.shape});
+        puffs.push({left,top,w,h,depth,slope,shape:l.shape,opacity:l.opacity??1});
       }
-      if(puffs.length)draw.push({puffs,x0,x1,y0,y1,forward,span:bank.span,distance});
+      if(puffs.length)draw.push({puffs,x0,x1,y0,y1,forward,span:bank.span,distance,front:bank.front,opacity:bank.opacity??1});
     }
     draw.sort((a,b)=>b.forward-a.forward);
     for(const b of draw){
       c.save();
       if(cloudClip(c,v,b.forward-b.span*.20,b.x0,b.x1,b.y0,b.y1)){
         b.puffs.sort((a,z)=>z.depth-a.depth);
-        const haze=(1-.49*smooth(180,950,b.distance))*(1-smooth(900,1120,b.distance));
+        const haze=b.front?1-.38*smooth(270,950,b.distance):(1-.49*smooth(180,950,b.distance))*(1-smooth(900,1120,b.distance));
+        const texture=b.front?(night?(this.nightFrontArt??=tintTexture(this.cloudArt,[.18,.21,.30],[9,14,24],true)):
+          (this.frontArt??=tintTexture(this.cloudArt,[.31,.39,.52],[18,24,34],true))):image;
+        const alpha=b.front?c.globalAlpha*b.opacity*(night?.88:.97):opacity;
         for(const p of b.puffs){
           const row=clamp(Math.round(Math.atan(p.slope)/.42)+1,0,3);
           const w=Math.max(1,Math.round(p.w)),h=Math.max(1,Math.round(p.h));
-          c.globalAlpha=opacity*haze*(.18+.80*smooth(18,83,p.depth));
+          c.globalAlpha=alpha*p.opacity*haze*(.18+.80*smooth(18,83,p.depth));
           if(!cam.bank){
-            c.drawImage(image,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(p.left),Math.round(p.top),w,h);
+            c.drawImage(texture,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(p.left),Math.round(p.top),w,h);
           }else{
             c.save();c.translate(p.left+p.w/2,p.top+p.h/2);c.rotate(-cam.bank);
-            c.drawImage(image,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(-p.w/2),Math.round(-p.h/2),w,h);
+            c.drawImage(texture,p.shape*CLOUD_CELL,row*CLOUD_CELL,CLOUD_CELL,CLOUD_CELL,Math.round(-p.w/2),Math.round(-p.h/2),w,h);
             c.restore();
           }
         }

@@ -1,7 +1,7 @@
 import {tr,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
-import {weatherVisibility} from './weather-art.js?v=weather-22';
+import {weatherVisibility} from './weather-art.js?v=forecast-23';
 
 const unitPaint={tank:['#5b6251','#aa9d70','#7d7c59'],sam:['#525c50','#969c76','#686f55'],rock:['#865746','#c89364','#a16a4e']};
 const outposts=[[476,249,9,5],[479,264,5,4],[565,340,8,4],[492,781,7,5],[522,853,6,4],[478,945,6,5],

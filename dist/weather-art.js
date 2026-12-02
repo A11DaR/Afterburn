@@ -11,9 +11,11 @@ const particles=Array.from({length:180},(_,i)=>[hash(i*3),hash(i*3+1),hash(i*3+2
 const wrap=(value,span)=>((value%span)+span)%span;
 
 export function weatherVisibility(weather,range){
-  if(!weather?.intensity)return 1;
+  if(!weather)return 1;
   const sand=weather.kind==='sand';
-  return 1-(sand?.85:.62)*weather.intensity*clamp((range-72)/(sand?330:550),0,1);
+  const cloud=weather.cloudiness??0,intensity=weather.intensity;
+  const obscured=(sand?.85:.62)*intensity+(sand?.25:.12)*cloud*(1-intensity);
+  return 1-obscured*clamp((range-72)/(sand?330:550),0,1);
 }
 
 function lightning(ctx,cam,v,weather,opacity){
@@ -42,23 +44,29 @@ function lightning(ctx,cam,v,weather,opacity){
 }
 
 export function drawWeatherVeil(ctx,cam,v,weather,night,reduced){
-  if(!weather?.intensity)return;
-  const {kind,intensity,flash}=weather;
+  if(!weather?.cloudiness)return;
+  const {kind,intensity,cloudiness,flash}=weather;
   const colors=veils[night?'night':kind],horizon=clamp(v.cy+Math.tan(cam.pitch)*v.f,v.h*.23,v.h*.74);
   const haze=ctx.createLinearGradient(0,0,0,v.h);
   haze.addColorStop(0,colors[0]);haze.addColorStop(horizon/v.h,colors[1]);haze.addColorStop(1,colors[2]);
-  ctx.save();ctx.globalAlpha*=intensity*(kind==='rain'?.82:.96);
+  ctx.save();ctx.globalAlpha*=(kind==='sand'?.29:.21)*cloudiness+(kind==='rain'?.61:kind==='sand'?.67:.75)*intensity;
   ctx.fillStyle=haze;ctx.fillRect(0,0,v.w,v.h);
   if(kind==='sand'){
-    // Moving bands in the middle distance give the sand front depth.
-    ctx.fillStyle='#deb27c';ctx.globalAlpha=intensity*.11;
-    ctx.beginPath();ctx.moveTo(0,horizon);
-    for(let i=0;i<=8;i++){
-      const y=horizon+v.h*(.035*Math.sin(i*1.35+weather.time*.66)+.019*Math.sin(i*2-weather.time*.22));
-      ctx.lineTo(Math.round(i*v.w/8),Math.round(y));
+    const center=project({bearing:weather.frontHeading,elev:-.015,range:900},cam,v);
+    if(center.visible){
+      const width=v.w*(.52+cloudiness),left=center.x-width/2;
+      const lower=center.y+v.h*(.032+cloudiness*.21);
+      const dust=ctx.createLinearGradient(0,center.y-v.h*.06,0,lower);
+      dust.addColorStop(0,'#bc865800');dust.addColorStop(.32,'#d8aa77b5');dust.addColorStop(1,'#cb935900');
+      ctx.fillStyle=dust;ctx.globalAlpha=cloudiness*.73;
+      ctx.beginPath();ctx.moveTo(left,lower);
+      for(let i=0;i<=12;i++){
+        const lift=v.h*(.034+.035*cloudiness)*Math.sin(i/12*Math.PI);
+        const y=center.y-lift+v.h*.009*Math.sin(i*1.65+weather.time*.49);
+        ctx.lineTo(Math.round(left+i*width/12),Math.round(y));
+      }
+      ctx.lineTo(left+width,lower);ctx.closePath();ctx.fill();
     }
-    ctx.lineTo(v.w,Math.round(horizon+v.h*.18));ctx.lineTo(0,Math.round(horizon+v.h*.14));
-    ctx.closePath();ctx.fill();
   }
   if(flash>.018){
     const light=ctx.createLinearGradient(0,0,0,v.h);

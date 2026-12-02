@@ -245,9 +245,18 @@ h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:
 }
 .at-home h1 span{color:#ffb56e}
 .at-home .menu #brief{
-  min-height:3.9em;max-width:50ch;margin:8px 0 clamp(11px,2vh,20px);
+  min-height:3.9em;max-width:50ch;margin:8px 0 clamp(8px,1.3vh,14px);
   color:#e0ebed;font:500 clamp(1rem,1.22vw,1.125rem)/1.48 var(--sans);
 }
+.weather-forecast{
+  --forecast-accent:#9ecbd2;display:flex;align-items:baseline;gap:8px;max-width:100%;margin:0 0 11px;
+  padding:5px 8px;border:1px solid #617d8666;border-left:2px solid var(--forecast-accent);border-radius:3px;
+  background:#1c303bbd;color:#e2ecf1;font:500 clamp(.79rem,.99vw,.91rem)/1.3 var(--sans);
+}
+.weather-forecast b{color:var(--forecast-accent);white-space:nowrap}
+.weather-forecast[data-kind=storm]{--forecast-accent:#c6b8ed;background:#282741bd}
+.weather-forecast[data-kind=sand]{--forecast-accent:#f6ca91;background:#382d26bd}
+.weather-forecast[data-kind=clear]{--forecast-accent:#b4d8ba}
 .at-home .sortie-options{width:100%;max-width:none;margin:0;gap:8px}
 .at-home .sortie-options legend,.at-home .aircraft-options legend{
   color:#becbd0;font:650 .68rem var(--mono);letter-spacing:.1em;margin-bottom:7px;
@@ -544,6 +553,7 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 #weather-status{padding:2px 5px;border:1px solid #567581;border-radius:3px;color:#c0d8e4;background:#243640}
 #weather-status[data-kind=storm]{color:#e6deff;border-color:#7d6d9b;background:#3a314e}
 #weather-status[data-kind=sand]{color:#ffdda5;border-color:#947548;background:#4e3b28}
+#weather-status[data-kind=dust]{color:#f8d9b1;border-color:#947a56;background:#44382f}
 .in-flight .annunciators,.in-flight .instruments,.in-flight .controls{display:none}
 .combat-hud{position:absolute;z-index:2;top:3.3%;right:2.1%;display:grid;gap:4px;padding:5px 8px;
   pointer-events:none;color:#edf1d9;background:#15242bdc;border:1px solid #8a9f909e;
