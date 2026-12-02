@@ -90,10 +90,11 @@ export function rollOnRunway(p,dt,keys){
   p.thrust=approach(p.thrust,p.boost?a.rollAccel:0,p.boost?.72:1.3,dt);
   const accel=p.thrust-rolling-.000018*p.speed**2-(p.braking?12:0);
   p.speed=clamp(p.speed+accel*dt,0,a.rotate+125);
-  p.throttle=p.boost?680:0;p.flapAngle=18;
+  p.throttle=p.boost?680:0;p.flapAngle=approach(p.flapAngle,18,4,dt);
   p.rear=keys.has('KeyC');p.z+=p.speed*dt/9;
   const pull=keys.has('KeyW')||(p.touchStick?.y??0)>.22||(p.pointerAim?.pitch??0)>.04;
   const rotating=pull&&p.speed>=a.rotate;
+  p.elevatorAngle=approach(p.elevatorAngle,rotating?-22:0,10,dt);
   p.pitch=approach(p.pitch,rotating?.19:0,.90,dt);
   p.aoa=3.4+p.pitch*180/Math.PI;
   const lift=.30*(p.speed/a.liftSpeed)**2*p.aoa;

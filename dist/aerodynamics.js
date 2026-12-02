@@ -35,7 +35,7 @@ function rollControls(p,dt,side,aileron,control){
       delta+=angleDiff(target,p.baseBank)*(1-Math.exp(-(side?3.4:5.5)*dt))*levelWeight;
     }
   }
-  return {bank:p.baseBank+delta,rollPull};
+  return {bank:p.baseBank+delta,rollPull,rollRate:dt>0?delta/dt:0};
 }
 
 function engineThrust(p,dt){
@@ -66,7 +66,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
   const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
   const control=clamp((controlSpeed-42)/225,.11,1)*(1-.42*p.separation)*handling;
-  const {bank,rollPull}=rollControls(p,dt,side,aileron,control);
+  const {bank,rollPull,rollRate}=rollControls(p,dt,side,aileron,control);
   const {forward,right,up}=axesFor(p.trackYaw,p.pathPitch,bank);
   const cb=p.roll?Math.cos(p.roll.entryBank):Math.cos(bank);
   const trimG=Math.cos(p.pathPitch)*(p.freeBank?cb:Math.sign(cb)/Math.max(.24,Math.abs(cb)));
@@ -97,9 +97,14 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const load=Math.abs(p.gLoad);
   p.peakG=Math.max(p.peakG,load);p.highG=load>(p.highG?7.7:8.5);
   p.wingStress=clamp(p.wingStress+dt*(load>WING_LIMIT ? .32+.84*(load-WING_LIMIT) : -.53),0,1);
-  const lowFlap=clamp((345-p.speed)/115,0,1),turnFlap=clamp((p.aoa-8)/15,0,1)*.64;
-  const flapTarget=34*Math.max(lowFlap,turnFlap,p.braking ? .90 : 0)*clamp((560-p.speed)/125,0,1);
+  // Visual actuator loads. Control surfaces follow the pilot and return to trim smoothly.
+  const lowFlap=clamp((345-p.speed)/115,0,1),liftFlap=clamp((p.aoa-8)/15,0,1)*.64;
+  const turnFlap=clamp(Math.abs(side)*.31+Math.abs(Math.sin(bank))*.23,0,.54);
+  const flapTarget=34*Math.max(lowFlap,liftFlap,turnFlap,p.braking ? .90 : 0)*clamp((560-controlSpeed)/125,0,1);
   p.flapAngle+=clamp(flapTarget-p.flapAngle,-34*dt,24*dt);
+  const rollCommand=clamp(rollRate*.59+side*.22,-1,1);
+  p.aileronAngle=approach(p.aileronAngle,29*rollCommand,12,dt);
+  p.elevatorAngle=approach(p.elevatorAngle,-22*clamp(elevator+rollPull*.07,-1,1),10,dt);
 
   const rudder=p.roll?0:side*control;
   const sideForce=rudder*(.85+Math.max(0,2-p.gLoad)*Math.abs(Math.sin(bank)));

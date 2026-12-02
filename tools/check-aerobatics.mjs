@@ -71,6 +71,26 @@ for(const profile of ['arcade','classic']){
 const repeat=aircraft('arcade');let rolls=0;repeat.emit=type=>{if(type==='roll')rolls++;};
 fly(repeat,2.5,new Set(['KeyQ']));assert.ok(rolls>=3);
 
+for(const [key,sign] of [['KeyA',-1],['KeyD',1],['ArrowLeft',-1],['ArrowRight',1]]){
+  const p=aircraft('classic');
+  fly(p,.25,new Set([key]));
+  assert.ok(p.aileronAngle*sign>15&&p.flapAngle>2&&p.flapAngle<=6.01);
+  fly(p,3,new Set());
+  assert.ok(Math.abs(p.aileronAngle)<.1);
+}
+for(const [key,sign] of [['KeyW',-1],['KeyS',1]]){
+  const p=aircraft('classic');
+  fly(p,.25,new Set([key]));
+  assert.ok(p.elevatorAngle*sign>15);
+  fly(p,1,new Set());
+  assert.ok(Math.abs(p.elevatorAngle)<.1);
+}
+const brakes=aircraft('classic');
+fly(brakes,.5,new Set(['KeyX']));
+assert.ok(brakes.flapAngle>8&&brakes.flapAngle<=12.01);
+brakes.start();
+assert.deepEqual([brakes.flapAngle,brakes.aileronAngle,brakes.elevatorAngle],[0,0,0]);
+
 function sustainG(gLoad,seconds,hz,initial=0){
   let shade=initial;
   for(let i=0;i<Math.round(seconds*hz);i++)shade=nextVisionShade(shade,gLoad,1/hz);

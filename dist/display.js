@@ -2,20 +2,20 @@ import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitL
 import {RenderBudget} from './render-budget.js?v=smooth-14';
 import {tr,decimal,flightName} from './interface.js?v=night-13';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=night-13';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=night-13';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=smooth-14';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=flaps-15';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=flaps-15';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=smooth-14';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=flaps-15';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=night-13';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=night-13';
-import {Scenery} from './scenery.js?v=smooth-14';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=flaps-15';
+import {Scenery} from './scenery.js?v=flaps-15';
 import {Coast} from './coast.js?v=smooth-14';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=night-13';
+import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {chaseView,chaseSight} from './chase-camera.js?v=launch-8';
 import {drawSupportF35} from './support-f35.js?v=launch-8';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=night-13';
@@ -222,7 +222,8 @@ export class Display {
         const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
         chase.jet.viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera);
         drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost&&!ground,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
-          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle},game.modelId);
+          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
+          aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle},game.modelId);
       }
       if(chase.sight && game.mode==='live'){
         this.chaseHud(game,chase.sight);
@@ -234,7 +235,7 @@ export class Display {
       drawCockpitFrame(c,v,layout,game.rear);
       if(game.lastHitSide&&game.hull<100)drawCanopyDamage(c,v,game.hull,game.rear?-game.lastHitSide:game.lastHitSide);
       if(game.rear && !menu){
-        drawCockpitAft(c,v,game.modelId,night);
+        drawCockpitAft(c,v,game.modelId,night,game.elevatorAngle);
         if(night)drawNightCockpitLight(c,v,v.h*.18);
       }else{
         const live=game.mode==='live',strip=live?this.deckStripHeight:0;

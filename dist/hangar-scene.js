@@ -1,4 +1,4 @@
-import {drawInterceptContact} from './intercept-art.js?v=smooth-14';
+import {drawInterceptContact} from './intercept-art.js?v=flaps-15';
 import {clamp} from './geometry.js?v=camera-4';
 
 const scenes={
