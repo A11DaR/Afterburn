@@ -60,10 +60,10 @@ const redJet=['#ce8077','#ffc098','#70455c'];
 
 export function paintModeTile(canvas,mission){
   const c=canvas.getContext('2d');if(!c)return;
-  const duel=mission==='dogfight';
+  const duel=mission==='dogfight',desert=mission==='desert',patrol=mission==='patrol';
   c.save();c.scale(canvas.width/82,canvas.height/46);
-  c.fillStyle=duel?'#19212f':'#17282c';c.fillRect(0,0,82,46);
-  c.fillStyle=duel?'#202a39':'#1b3033';
+  c.fillStyle=desert?'#2f2827':duel?'#19212f':'#17282c';c.fillRect(0,0,82,46);
+  c.fillStyle=desert?'#43332b':duel?'#202a39':'#1b3033';
   for(let x=8;x<82;x+=12)c.fillRect(x,0,1,46);
   for(let y=8;y<46;y+=10)c.fillRect(0,y,82,1);
   if(duel){
@@ -74,6 +74,19 @@ export function paintModeTile(canvas,mission){
     line(c,[[49,6],[37,9],[29,16],[27,22]],'#92a8be');
     jet(c,26,25,-2.76,.67,iceJet);
     jet(c,52,17,.48,.74,redJet);
+  }else if(desert){
+    face(c,[[0,36],[11,17],[26,22],[36,11],[49,27],[61,25],[81,34],[82,46],[0,46]],'#664339');
+    face(c,[[0,42],[16,33],[26,35],[40,24],[56,34],[65,30],[82,38],[82,46],[0,46]],'#9a694c');
+    line(c,[[4,43],[17,37],[27,39],[40,32],[51,34],[64,29]],'#dea876');
+    jet(c,28,18,1.05,.62,amberJet);jet(c,45,14,1.05,.39,iceJet);
+    for(const [x,y] of [[59,27],[68,33]]){
+      line(c,[[x-3,y],[x,y-3],[x+3,y],[x,y+3],[x-3,y]],'#f6c78f');
+    }
+  }else if(patrol){
+    rangeArc(c,42,43,31,'#375457');rangeArc(c,42,43,18,'#2c4249');
+    line(c,[[4,35],[12,25],[25,26],[31,18],[45,16],[53,8],[69,10],[79,6]],'#527872');
+    line(c,[[6,43],[19,32],[26,33],[34,24],[48,22],[57,14],[69,17],[81,12]],'#315354');
+    jet(c,38,20,.63,.64,iceJet);jet(c,52,28,.63,.47,iceJet);jet(c,26,34,.63,.43,iceJet);
   }else{
     rangeArc(c,17,47,24,'#2c4846');rangeArc(c,17,47,43,'#314d49');rangeArc(c,17,47,64,'#2b4545');
     face(c,[[0,36],[9,34],[17,37],[30,32],[36,34],[45,29],[50,32],[61,23],[65,26],[70,24],[82,30],[82,46],[0,46]],'#1e3436');

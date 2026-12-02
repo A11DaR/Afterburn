@@ -1,6 +1,6 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
-import {DUEL_OPPONENTS} from './duel-airframes.js?v=launch-8';
+import {DUEL_OPPONENTS} from './duel-airframes.js?v=ui-12';
 
 export function newOpponent(game,slot) {
   const duel=game.missionId==='dogfight';

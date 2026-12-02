@@ -1,3 +1,4 @@
+import {tr} from './interface.js?v=ui-12';
 import {clamp,project} from './geometry.js?v=camera-4';
 
 const TAU=2*Math.PI;
@@ -63,7 +64,7 @@ export function drawSeeker(c,x,y,r,progress,active,ready){
   }
   if(locked){
     const font=r<19?8:10;
-    caption(c,'R · ПУСК',x,y+r+font+5,seekerReady,font);
+    caption(c,tr('R · ПУСК','R · FIRE'),x,y+r+font+5,seekerReady,font);
   }
   c.restore();
 }

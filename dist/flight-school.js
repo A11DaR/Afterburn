@@ -1,6 +1,7 @@
 import {clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent} from './opponents.js?v=airframes-3';
+import {newOpponent} from './opponents.js?v=ui-12';
 
+export const LESSONS_EN=['Fly through the gates','Lock the practice target','Evade the training missile'];
 export const LESSONS=['Пролети через ворота','Захвати учебную цель','Уйди от учебной ракеты'];
 
 function ahead(p,yaw,distance){
@@ -45,10 +46,10 @@ export function advanceLesson(p,dt){
         if(l.passed===2){l.stage=1;l.gate=null;makeDrone(p);p.emit('lessonStep');return;}
         makeGate(p);p.emit('gate');return;
       }
-      l.misses++;makeGate(p);p.emit('info','Мимо ворот. Ещё попытка — поверни к метке.');return;
+      l.misses++;makeGate(p);p.emit('info',['Мимо ворот. Ещё попытка — поверни к метке.','Missed the gate. Turn back toward the marker.']);return;
     }
     l.depth=depth;
-    if(l.legTime>20 && (Math.hypot(dx,dz)>320||depth<0)){makeGate(p);p.emit('info','Ворота снова впереди.');}
+    if(l.legTime>20 && (Math.hypot(dx,dz)>320||depth<0)){makeGate(p);p.emit('info',['Ворота снова впереди.','The gates are ahead again.']);}
   }else if(l.stage===1){
     if(!p.bots.length){
       l.stage=2;l.legTime=0;l.cooldown=2.2;p.between=0;p.flares=3;p.emit('lessonStep');return;
@@ -57,7 +58,7 @@ export function advanceLesson(p,dt){
       if(!p.rockets)p.rockets=2;
       const b=p.bots[0];
       if(b.range<64||b.range>480||(l.legTime>11 && (b.occluded||Math.cos(b.bearing-p.yaw)<.2))){
-        makeDrone(p);p.emit('info','Учебная цель снова впереди.');}
+        makeDrone(p);p.emit('info',['Учебная цель снова впереди.','The practice target is ahead again.']);}
     }
   }else{
     if(l.avoided){p.finish(true);return;}

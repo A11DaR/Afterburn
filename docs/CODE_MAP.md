@@ -16,6 +16,7 @@
 | Разобраться в вылетах | [missions.js](../dist/missions.js), [opponents.js](../dist/opponents.js), [flight-school.js](../dist/flight-school.js) | Состав волн, настройки дуэлей, решения ботов, учебные ворота и условия перехода между упражнениями. |
 | Сопоставить вид из кабины и снаружи | [geometry.js](../dist/geometry.js), [chase-camera.js](../dist/chase-camera.js), [chase-jet.js](../dist/chase-jet.js) | Проекция мира в экранные координаты, положение внешней камеры, поправка прицела на смещение камеры и рисунок самолёта игрока. |
 | Найти береговую линию, объекты и эффекты | [scenery.js](../dist/scenery.js), [coast.js](../dist/coast.js), [display.js](../dist/display.js) | Загрузка карты высот, рельеф и побережье, отрисовка кабинного стекла, противников, трассеров и вспышек. Игровая модель берёт высоту земли из той же карты. |
+| Настроить перевод и меню | [interface.js](../dist/interface.js), [main.js](../dist/main.js), [index.html](../dist/index.html), [style.css](../dist/style.css) | Смена языка с сохранением выбора, подстановка надписей, меню, приборы и анимации. |
 | Найти пиксельную графику меню и самолёта | [flight-art.js](../dist/flight-art.js), [icons.js](../dist/icons.js), [art](../dist/art/) | Карточки режимов, эффект потери крыла, пиктограммы, спрайты, шрифт, палитра и текстуры. |
 | Найти голосовые и восьмибитные звуки | [audio.js](../dist/audio.js), [chip.js](../dist/chip.js), [warnings.js](../dist/warnings.js), [voice](../dist/art/voice/) | Микширование звука, синтез коротких эффектов, приоритет предупреждений и восемнадцать сигналов на двух языках. |
 
@@ -65,6 +66,6 @@
 
 | Файл | Назначение |
 | --- | --- |
-| [ground-raid.js](../dist/ground-raid.js), [ground-wing.js](../dist/ground-wing.js) | Боекомплекты штурмовиков, три сектора, пуски по наземным целям, огонь противника, состояние ведомых и их заходы. |
+| [ground-raid.js](../dist/ground-raid.js), [ground-wing.js](../dist/ground-wing.js) | Боекомплекты штурмовиков, три сектора, пуски по наземным целям, огонь противника, распределение целей между ведомыми, уход от угроз и выход из боя. |
 | [desert-map.js](../dist/desert-map.js), [ground-art.js](../dist/ground-art.js) | Пустынный рельеф, палитра, наземные модели и отметки. |
-| [check-ground-raid.mjs](../tools/check-ground-raid.mjs) | Проверка отдачи, боевых угроз, ловушек и прохождения обоими самолётами. |
+| [check-ground-raid.mjs](../tools/check-ground-raid.mjs) | Проверка отдачи, ловушек, решений ведомых, повреждений и прохождения обоими самолётами. |

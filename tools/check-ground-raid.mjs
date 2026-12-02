@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {Flight,viewFor} from '../dist/flight.js';
 import {advanceAirframe} from '../dist/aerodynamics.js';
 import {advanceGroundRaid} from '../dist/ground-raid.js';
+import {advanceWing} from '../dist/ground-wing.js';
 import {angleDiff,relativeTo} from '../dist/geometry.js';
 import {desertHeight} from '../dist/desert-map.js';
 
@@ -64,8 +65,62 @@ p.z=still.z;p.ground.shots=[exactShot()];advanceGroundRaid(p,.4,still);
 assert.ok(p.hull<withoutDamage);
 assert.equal(alerts.filter(([type])=>type==='damage').at(-1)[1].cause,'shell');
 
+// Separate attacks, SAM priority, and a target reserved by the player.
+{
+  const p=sortie('a10');p.heightAt=()=>0;p.x=500;p.z=160;p.alt=38;
+  const [sam,rifle,tank]=['sam','rifle','tank'].map((kind,i)=>({
+    id:101+i,kind,x:500,z:[327,281,330][i],alt:3,hp:100
+  }));
+  p.ground.targets=[sam,rifle,tank];
+  const [left,right]=p.ground.wing;
+  for(const w of [left,right])Object.assign(w,{x:p.x+w.side*30,z:p.z+43,alt:41,wait:0});
+  const attacks=[];
+  advanceWing(p,dt,target=>attacks.push(target));
+  assert.equal(left.target,sam);
+  assert.notEqual(left.target,right.target);
+  assert.equal(attacks.length,2);
+  p.lockId=sam.id;
+  advanceWing(p,dt,()=>{});
+  assert.ok(p.ground.wing.every(w=>w.target!==sam));
+}
+
+// Radar threats can be decoyed. An incoming shell keeps its path while the wingman breaks away.
+{
+  const events=[],p=sortie('su25',type=>events.push(type));p.heightAt=()=>0;
+  p.ground.targets=[];
+  const [w]=p.ground.wing;
+  const shot=(kind,distance)=>({kind,target:w,x:w.x-distance,z:w.z,alt:w.alt,dx:126,dz:0,dy:0,ttl:2,age:0});
+  const incoming=shot('wingMissile',60);
+  p.ground.shots=[incoming];
+  advanceGroundRaid(p,dt,p);
+  assert.equal(w.state,'evade');assert.ok(incoming.diversion);assert.equal(w.flares,2);
+  assert.ok(events.includes('wingmateFlare'));
+  for(let i=0;i<100;i++)advanceGroundRaid(p,dt,p);
+  assert.equal(w.hp,100);
+
+  w.alt=p.alt+10;
+  const shell=shot('shell',75),alt=w.alt;
+  p.ground.shots=[shell];
+  advanceGroundRaid(p,dt,p);
+  assert.equal(w.state,'evade');assert.equal(w.flares,2);assert.equal(shell.diversion,undefined);
+  assert.deepEqual([shell.dx,shell.dz,shell.dy],[126,0,0]);
+  for(let i=0;i<48;i++)advanceGroundRaid(p,dt,p);
+  assert.ok(w.alt>alt+10);assert.equal(w.hp,100);
+
+  w.hp=70;w.evadeIn=0;
+  p.ground.shots=[shot('shell',2)];
+  advanceGroundRaid(p,dt,p);
+  assert.equal(w.hp,17);assert.equal(w.state,'withdraw');assert.equal(w.target,null);
+  assert.ok(events.includes('wingmateHit'));
+  p.ground.shots=[shot('shell',2)];
+  advanceGroundRaid(p,dt,p);
+  assert.equal(w.hp,0);assert.equal(w.state,'lost');
+  for(let i=0;i<250;i++)advanceGroundRaid(p,dt,p);
+  assert.ok(w.crashed&&events.includes('wingmateLost')&&events.includes('wingmateCrash'));
+}
+
 for(const id of ['a10','su25']){
-  const events=[],p=sortie(id,(type)=>events.push(type)),keys=new Set();
+  const p=sortie(id),keys=new Set();
   for(let frame=0;frame<7200&&p.mode==='live';frame++){
     const next=p.ground.targets.filter(t=>!t.claimed).map(target=>({...relativeTo(target,p),target})).sort((a,b)=>a.range-b.range)[0];
     keys.clear();
@@ -84,11 +139,10 @@ for(const id of ['a10','su25']){
   assert.equal(p.mode,'won',id+' must finish with both weapons enabled');
   assert.equal(p.kills,p.goal);
   assert.ok(p.missileHits>0&&p.gunHits>0);
-  assert.ok(events.includes('wingmateLost')&&events.includes('wingmateCrash'));
   p.briefing();
   p.start('dogfight');
   assert.equal(p.ground,null);
   assert.equal(p.strikeFrame,null);
   assert.equal(p.modelId,'f18');
 }
-console.log('Both attack aircraft cleared 21 targets with guns and missiles. Wingmate loss, shell collision, flares and recoil passed.');
+console.log('Both aircraft cleared 21 targets. Separate wing assignments, evasion, withdrawal, loss, and player weapons passed.');

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111719">
-<meta name="description" content="Пиксельные вылеты над Янтарным проливом. Высотный перехват на МиГ-25 или F-15C и воздушные дуэли на F/A-18E.">
+<meta name="description" content="Пиксельная авиационная аркада. Высотный перехват, воздушные дуэли и штурмовка.">
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=wing-11">
+<link rel="stylesheet" href="style.css?v=ui-12">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -18,15 +18,19 @@
       <span class="wordmark" aria-label="Afterburn">AFTERBURN</span>
       <span class="airframe"><strong id="plane-name">МиГ-25</strong><span id="plane-call">FOXBAT</span></span>
     </div>
-    <nav class="utilities" aria-label="Настройки игры">
-      <button id="camera" class="tool" type="button" aria-label="Вид от третьего лица" aria-pressed="false" aria-keyshortcuts="V" title="Вид от третьего лица (V)"><canvas data-icon="camera" width="16" height="16" aria-hidden="true"></canvas><span>Вид</span><kbd aria-hidden="true">V</kbd></button>
-      <button id="sound" class="tool" type="button" aria-label="Выключить звук" aria-pressed="true" title="Выключить звук"><canvas data-icon="sound" width="16" height="16" aria-hidden="true"></canvas><span>Звук</span></button>
-      <button id="music" class="tool" type="button" aria-label="Выключить музыку" aria-pressed="true" title="Выключить музыку"><canvas data-icon="music" width="16" height="16" aria-hidden="true"></canvas><span>Музыка</span></button>
-      <button id="pause" class="tool" type="button" aria-label="Пауза" title="Пауза (Esc)" hidden><canvas data-icon="pause" width="16" height="16" aria-hidden="true"></canvas><span>Пауза</span></button>
+    <nav class="utilities" aria-label="Настройки игры" data-en-label="Game settings">
+      <div class="interface-language" id="interface-language" role="group" aria-label="Язык интерфейса" data-en-label="Interface language">
+        <button type="button" lang="ru" data-language="ru" aria-label="Интерфейс на русском" aria-pressed="true">RU</button>
+        <button type="button" lang="en" data-language="en" aria-label="Interface in English" aria-pressed="false">EN</button>
+      </div>
+      <button id="camera" class="tool" type="button" aria-label="Вид от третьего лица" aria-pressed="false" aria-keyshortcuts="V" title="Вид от третьего лица (V)"><canvas data-icon="camera" width="16" height="16" aria-hidden="true"></canvas><span data-en="View">Вид</span><kbd aria-hidden="true">V</kbd></button>
+      <button id="sound" class="tool" type="button" aria-label="Выключить звук" aria-pressed="true" title="Выключить звук"><canvas data-icon="sound" width="16" height="16" aria-hidden="true"></canvas><span data-en="Sound">Звук</span></button>
+      <button id="music" class="tool" type="button" aria-label="Выключить музыку" aria-pressed="true" title="Выключить музыку"><canvas data-icon="music" width="16" height="16" aria-hidden="true"></canvas><span data-en="Music">Музыка</span></button>
+      <button id="pause" class="tool" type="button" aria-label="Пауза" data-en-label="Pause" title="Пауза (Esc)" data-en-title="Pause (Esc)" hidden><canvas data-icon="pause" width="16" height="16" aria-hidden="true"></canvas><span data-en="Pause">Пауза</span></button>
       <button id="full" class="tool square" type="button" aria-label="Полный экран" aria-pressed="false" title="Полный экран"><canvas data-icon="full" width="16" height="16" aria-hidden="true"></canvas></button>
     </nav>
   </header>
-  <section class="console" aria-label="Игровой экран">
+  <section class="console" aria-label="Игровой экран" data-en-label="Game display">
     <div class="rail">
       <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">К ВЫЛЕТУ ГОТОВ</span><span id="mission-name">ПЕРЕХВАТ</span></div>
       <div class="mission-data"><span id="exit-readout" hidden></span><span><span id="stage-name">ВОЛНА</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">СБИТО</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
@@ -34,58 +38,61 @@
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="Вид из кабины МиГ-25" aria-describedby="flight-help"></canvas>
       <img class="briefing-art" src="art/briefing.png" width="720" height="400" alt="" fetchpriority="high">
-      <span id="flight-help" class="sr-only">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
+      <span id="flight-help" class="sr-only" data-en="For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. V switches camera, and holding C looks back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">ЯНТАРНЫЙ ПРОЛИВ</span></div>
         <h1 id="mission-title">AFTER<span>BURN</span></h1>
         <p id="brief">Набери 25 км и сбей бомбардировщик под охраной двух Су-30СМ. От разбега до границы — 15 минут.</p>
-        <fieldset id="sortie-options" class="sortie-options"><legend>Режим вылета</legend>
-          <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b>Перехват</b><small>Эшелон 25 км</small></span></span></label>
-          <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b>Догфайт</b><small>Дуэли 1 × 1</small></span></span></label>
-          <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><span><b>Патруль</b><small>Три волны</small></span></span></label>
-          <label class="sortie"><input name="sortie" type="radio" value="desert"><span><span><b>Штурмовка</b><small>Три сектора пустыни</small></span></span></label>
+        <fieldset id="sortie-options" class="sortie-options"><legend data-en="Mission">Режим вылета</legend>
+          <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Intercept">Перехват</b><small data-en="Climb to 25 km">Эшелон 25 км</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Dogfight">Догфайт</b><small data-en="One-on-one duels">Дуэли 1 × 1</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Patrol">Патруль</b><small data-en="Three waves">Три волны</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="desert"><span><canvas data-tile="desert" width="82" height="46" aria-hidden="true"></canvas><span><b data-en="Ground Attack">Штурмовка</b><small data-en="Three desert sectors">Три сектора пустыни</small></span></span></label>
         </fieldset>
-        <fieldset id="aircraft-options" class="aircraft-options"><legend>Самолёт перехвата</legend>
-          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b>МиГ-25</b><small>Разгон · 4 Р-40</small></span></span></label>
-          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small>Манёвр · 6 AIM-120C</small></span></span></label>
+        <fieldset id="aircraft-options" class="aircraft-options"><legend data-en="Interceptor">Самолёт перехвата</legend>
+          <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b data-en="MiG-25">МиГ-25</b><small data-en="Speed · 4 R-40">Разгон · 4 Р-40</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small data-en="Agility · 6 AIM-120C">Манёвр · 6 AIM-120C</small></span></span></label>
         </fieldset>
-        <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Старт перехвата">
-          <label><input type="radio" name="intercept-start" value="runway" checked><span>С ВПП</span></label>
-          <label><input type="radio" name="intercept-start" value="air"><span>В воздухе · 21 км</span></label>
+        <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Старт перехвата" data-en-label="Intercept start">
+          <label><input type="radio" name="intercept-start" value="runway" checked><span data-en="Runway start">С ВПП</span></label>
+          <label><input type="radio" name="intercept-start" value="air"><span data-en="Air start · 21 km">В воздухе · 21 км</span></label>
         </fieldset>
-        <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend>Самолёт для дуэли</legend>
-          <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small>AIM-9X · Уверенный вираж</small></span></span></label>
-          <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small>AIM-9M · Быстрый крен</small></span></span></label>
-          <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>AIM-120C · Дальний обзор</small></span></span></label>
+        <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend data-en="Fighter">Самолёт для дуэли</legend>
+          <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small data-en="AIM-9X · Steady turn">AIM-9X · Уверенный вираж</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small data-en="AIM-9M · Quick roll">AIM-9M · Быстрый крен</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small data-en="AIM-120C · Long-range radar">AIM-120C · Дальний обзор</small></span></span></label>
         </fieldset>
-        <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend>Штурмовик</legend>
-          <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small>6 × AGM-65 · 676 км/ч</small></span></span></label>
-          <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b>Су-25 Frogfoot</b><small>4 × Х-25МЛ · 1000 км/ч</small></span></span></label>
+        <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend data-en="Attack aircraft">Штурмовик</legend>
+          <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small data-en="6 × AGM-65 · 676 km/h">6 × AGM-65 · 676 км/ч</small></span></span></label>
+          <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b data-en="Su-25 Frogfoot">Су-25 Frogfoot</b><small data-en="4 × Kh-25ML · 1,000 km/h">4 × Х-25МЛ · 1000 км/ч</small></span></span></label>
         </fieldset>
-        <fieldset class="profiles" id="profiles"><legend>Управление</legend>
-          <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
-          <label><input type="radio" name="profile" value="classic"><span>Классика</span></label>
+        <fieldset class="profiles" id="profiles"><legend data-en="Controls">Управление</legend>
+          <label><input type="radio" name="profile" value="arcade" checked><span data-en="Arcade">Аркада</span></label>
+          <label><input type="radio" name="profile" value="classic"><span data-en="Classic">Классика</span></label>
         </fieldset>
         <small id="profile-help" class="profile-help"></small>
-        <div class="menu-actions"><button class="primary" type="button" id="launch" disabled><canvas data-icon="play" width="12" height="12" aria-hidden="true"></canvas><span id="launch-text">Загрузка…</span><kbd>↵</kbd></button>
-          <button type="button" id="school" class="secondary school" disabled>Лётная школа</button>
-          <button type="button" id="restart" class="secondary" hidden>Начать заново</button><button type="button" id="briefing" class="secondary" hidden>Выбор режима</button></div>
+        <div class="menu-actions"><button class="primary" type="button" id="launch" disabled><canvas data-icon="play" width="12" height="12" aria-hidden="true"></canvas><span id="launch-text">Загрузка…</span><kbd aria-hidden="true">↵</kbd></button>
+          <button type="button" id="school" class="secondary school" disabled data-en="Flight School">Лётная школа</button>
+          <button type="button" id="restart" class="secondary" hidden>Начать заново</button><button type="button" id="briefing" class="secondary" hidden data-en="Mission select">Выбор режима</button></div>
       </div>
-      <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" hidden>
-        <div><b>АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
+      <aside class="awacs-panel" id="awacs-panel" aria-label="Канал АВАКС" data-en-label="AWACS channel" hidden>
+        <div><b data-en="AWACS">АВАКС</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
       </aside>
-      <aside class="awacs-panel strike-panel" id="strike-panel" aria-label="Наземный сектор" hidden>
+      <aside class="awacs-panel strike-panel" id="strike-panel" aria-label="Наземный сектор" data-en-label="Ground attack sector" hidden>
         <div><b id="strike-sector"></b><span id="strike-remaining"></span></div>
         <p id="strike-message" role="status"></p>
-        <small id="strike-wing"></small>
+        <small id="strike-wing" class="wing-status">
+          <span class="wing-status__item" data-wing><b></b><span></span></span>
+          <span class="wing-status__item" data-wing><b></b><span></span></span>
+        </small>
       </aside>
-      <div class="combat-hud" id="combat-hud" role="group" aria-label="Состояние и боезапас" hidden>
-        <div class="combat-hud__flight"><b id="hud-speed" title="Скорость">0 уз</b><span id="hud-load" title="Перегрузка">1,0 g</span><span id="hud-hull" title="Состояние корпуса">100%</span></div>
+      <div class="combat-hud" id="combat-hud" role="group" aria-label="Состояние и боезапас" data-en-label="Aircraft status and stores" hidden>
+        <div class="combat-hud__flight"><b id="hud-speed" title="Скорость" data-en-title="Airspeed">0 уз</b><span id="hud-load" title="Перегрузка" data-en-title="G-load">1,0 g</span><span id="hud-hull" title="Состояние корпуса" data-en-title="Airframe condition">100%</span></div>
         <div class="combat-hud__stores">
-          <span title="Ракеты"><kbd>R</kbd><b id="hud-rockets" aria-label="Ракеты">0</b></span>
-          <span title="Пулемёт"><kbd>E</kbd><b id="hud-rounds" aria-label="Патроны">0</b></span>
-          <span title="Ловушки"><kbd>F</kbd><b id="hud-flares" aria-label="Ловушки">0</b></span>
+          <span title="Ракеты" data-en-title="Missiles"><kbd>R</kbd><b id="hud-rockets" aria-label="Ракеты" data-en-label="Missiles">0</b></span>
+          <span title="Пулемёт" data-en-title="Gun"><kbd>E</kbd><b id="hud-rounds" aria-label="Патроны" data-en-label="Rounds">0</b></span>
+          <span title="Ловушки" data-en-title="Flares"><kbd>F</kbd><b id="hud-flares" aria-label="Ловушки" data-en-label="Flares">0</b></span>
         </div>
       </div>
       <div class="combat-alert" id="combat-alert" aria-hidden="true" hidden></div>
@@ -93,7 +100,7 @@
       <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
-      <div class="view-label" id="rear-label" role="status" hidden><i></i> ОБЗОР НАЗАД</div>
+      <div class="view-label" id="rear-label" role="status" hidden><i></i><span data-en="REAR VIEW">ОБЗОР НАЗАД</span></div>
       <div class="radar-alt" id="radar-alt" role="group" aria-label="Высота над землёй" hidden>
         <span class="alt-tape" aria-hidden="true"><i class="alt-floor"></i></span>
         <div><small id="alt-caption">НАД ЗЕМЛЁЙ</small><span class="alt-value"><b id="alt-value">0</b><span id="alt-unit">м</span></span><small id="climb-rate" title="Вертикальная скорость">→ 0 м/с</small></div>
@@ -107,55 +114,55 @@
       <div class="threat" id="threat" role="status" hidden><span class="warn-icon">!</span><span id="threat-bearing">РАКЕТА БОТА</span><span class="threat-action" id="threat-action">F — ловушки · Q — бочка</span><b id="threat-time" aria-hidden="true"></b></div>
       <div class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     </div>
-    <div class="annunciators" aria-label="Панель предупреждений">
+    <div class="annunciators" aria-label="Панель предупреждений" data-en-label="Warning panel">
       <div class="annunciator-title">
-        <div class="annunciator-heading"><b>СИГНАЛЫ</b><div class="voice-language" id="warning-language" role="group" aria-label="Язык предупреждений" title="Язык голоса и предупреждений на панели">
-          <button type="button" data-lang="ru" aria-label="Предупреждения на русском" aria-pressed="true">RU</button>
-          <button type="button" data-lang="en" aria-label="Warnings in English" lang="en" aria-pressed="false">EN</button>
+        <div class="annunciator-heading"><b data-en="VOICE">ГОЛОС</b><div class="voice-language" id="warning-language" role="group" aria-label="Язык озвучки" data-en-label="Voice language" title="Язык озвучки предупреждений" data-en-title="Warning voice language">
+          <button type="button" data-lang="ru" aria-label="Озвучка на русском" aria-pressed="true">RU</button>
+          <button type="button" data-lang="en" aria-label="English warning voice" lang="en" aria-pressed="false">EN</button>
         </div></div>
         <small id="lamp-hint">Нажми на сигнал</small>
       </div>
-      <div id="warning-lamps" class="warning-lamps" role="group" aria-label="Световые табло"></div>
+      <div id="warning-lamps" class="warning-lamps" role="group" aria-label="Световые табло" data-en-label="Warning lights"></div>
     </div>
-    <div class="instruments" aria-label="Состояние самолёта и боекомплект">
-      <div class="instrument speed"><div><span>СКОРОСТЬ</span><div class="reading"><b id="speed">398</b><small>уз</small><i id="powerbar"></i></div></div></div>
-      <div id="flight-load" class="instrument telemetry" title="Выше +6 G темнеют края обзора. К +10 G темнеет и центр. Длительная перегрузка выше 10 G может оторвать крыло."><div><span>ПЕРЕГРУЗКА</span><div class="reading"><b id="g-load">1,0</b><small>g</small><span id="aoa" aria-label="Угол атаки">α 3°</span></div><i class="stress-strip" aria-hidden="true"></i></div></div>
-      <div class="instrument hull"><canvas data-icon="hull" width="29" height="22" aria-hidden="true"></canvas><div><span>КОРПУС</span><div class="reading"><b id="hull">100</b><small>%</small><i id="healthbar"></i></div></div></div>
-      <div class="instrument"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><div><span>РАКЕТЫ</span><div class="reading"><b id="missiles">04</b></div></div></div>
-      <div class="instrument"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><div><span>ПУЛЕМЁТ</span><div class="reading"><b id="ammo">240</b></div></div></div>
-      <div class="instrument"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><div><span>ЛОВУШКИ</span><div class="reading"><b id="flares">06</b></div></div></div>
+    <div class="instruments" aria-label="Состояние самолёта и боекомплект" data-en-label="Aircraft condition and stores">
+      <div class="instrument speed"><div><span data-en="AIRSPEED">СКОРОСТЬ</span><div class="reading"><b id="speed">398</b><small data-en="kt">уз</small><i id="powerbar"></i></div></div></div>
+      <div id="flight-load" class="instrument telemetry" title="Выше +6 G темнеют края обзора. К +10 G темнеет и центр. Длительная перегрузка выше 10 G может оторвать крыло." data-en-title="Peripheral vision darkens above +6 G, then central vision near +10 G. Sustained loads above 10 G can break a wing."><div><span data-en="G-LOAD">ПЕРЕГРУЗКА</span><div class="reading"><b id="g-load">1,0</b><small>g</small><span id="aoa" aria-label="Угол атаки" data-en-label="Angle of attack">α 3°</span></div><i class="stress-strip" aria-hidden="true"></i></div></div>
+      <div class="instrument hull"><canvas data-icon="hull" width="29" height="22" aria-hidden="true"></canvas><div><span data-en="AIRFRAME">КОРПУС</span><div class="reading"><b id="hull">100</b><small>%</small><i id="healthbar"></i></div></div></div>
+      <div class="instrument"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><div><span data-en="MISSILES">РАКЕТЫ</span><div class="reading"><b id="missiles">04</b></div></div></div>
+      <div class="instrument"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><div><span data-en="GUN">ПУЛЕМЁТ</span><div class="reading"><b id="ammo">240</b></div></div></div>
+      <div class="instrument"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><div><span data-en="FLARES">ЛОВУШКИ</span><div class="reading"><b id="flares">06</b></div></div></div>
     </div>
   </section>
   <div class="home-dock" id="home-dock">
     <span class="home-hint" id="home-hint">Мышь или WASD · пилотирование</span>
     <div class="home-options">
-      <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles warning-lamps"><span aria-hidden="true">≡</span> Управление и сигналы</button>
+      <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles warning-lamps"><span aria-hidden="true">≡</span><span data-en="Controls &amp; warnings">Управление и сигналы</span></button>
       <button type="button" id="share-game" hidden>Поделиться игрой</button>
       <span class="sr-only" id="share-result" role="status"></span>
     </div>
   </div>
-  <div class="controls" aria-label="Управление">
-    <span class="control-title">УПРАВЛЕНИЕ</span>
-    <div class="binding moves"><div class="keys" aria-label="Направление">
-      <button type="button" data-code="KeyW" aria-label="Вверх" title="Вверх. Дважды после тушения — запуск двигателя">W</button><button type="button" data-code="KeyA" aria-label="Влево" title="Влево">A</button><button type="button" data-code="KeyS" aria-label="Вниз" title="Вниз">S</button><button type="button" data-code="KeyD" aria-label="Вправо" title="Вправо">D</button>
-    </div><span>Манёвр</span></div>
+  <div class="controls" aria-label="Управление" data-en-label="Controls">
+    <span class="control-title" data-en="CONTROLS">УПРАВЛЕНИЕ</span>
+    <div class="binding moves"><div class="keys" aria-label="Направление" data-en-label="Flight controls">
+      <button type="button" data-code="KeyW" aria-label="Вверх" data-en-label="Pitch up" title="Вверх. Дважды после тушения — запуск двигателя" data-en-title="Pitch up. Double-tap after extinguishing the fire to restart the engine">W</button><button type="button" data-code="KeyA" aria-label="Влево" data-en-label="Turn left" title="Влево" data-en-title="Turn left">A</button><button type="button" data-code="KeyS" aria-label="Вниз" data-en-label="Pitch down" title="Вниз" data-en-title="Pitch down">S</button><button type="button" data-code="KeyD" aria-label="Вправо" data-en-label="Turn right" title="Вправо" data-en-title="Turn right">D</button>
+    </div><span data-en="Steer">Манёвр</span></div>
     <div class="flight-keys">
-      <div class="binding"><button type="button" data-code="ShiftLeft" aria-label="Разгон" title="Удерживать для разгона">Shift</button><span>Разгон</span></div>
-      <div class="binding"><button type="button" data-code="KeyX" aria-label="Воздушный тормоз">X</button><span>Тормоз</span></div>
-      <div class="binding"><button type="button" data-code="KeyC" aria-label="Смотреть назад" title="Удерживать для обзора назад">C</button><span>Назад</span></div>
-      <div class="binding"><button type="button" data-code="KeyQ" aria-label="Выполнить бочку" title="Q или двойное нажатие A / D">Q</button><span>Бочка</span></div>
-      <div class="binding roll-keys"><button type="button" data-code="ArrowLeft" aria-label="Крен влево" title="Удерживать для свободного вращения влево">←</button><button type="button" data-code="ArrowRight" aria-label="Крен вправо" title="Удерживать для свободного вращения вправо">→</button><span>Крен</span></div>
-      <div class="binding" id="climb-binding" hidden><button type="button" data-code="KeyH" aria-label="Помощь набора 25 км" aria-pressed="false">H</button><span>Эшелон</span></div>
-      <div class="binding engine-keys"><button type="button" data-code="KeyO" aria-label="Выключить тягу" title="Выключить тягу">O</button><button type="button" data-code="KeyP" aria-label="Потушить пожар" title="Потушить пожар после отключения тяги">P</button><span>Двигатель</span></div>
+      <div class="binding"><button type="button" data-code="ShiftLeft" aria-label="Разгон" data-en-label="Boost" title="Удерживать для разгона" data-en-title="Hold to boost">Shift</button><span data-en="Boost">Разгон</span></div>
+      <div class="binding"><button type="button" data-code="KeyX" aria-label="Воздушный тормоз" data-en-label="Airbrake">X</button><span data-en="Airbrake">Тормоз</span></div>
+      <div class="binding"><button type="button" data-code="KeyC" aria-label="Смотреть назад" data-en-label="Look back" title="Удерживать для обзора назад" data-en-title="Hold for rear view">C</button><span data-en="Rear view">Назад</span></div>
+      <div class="binding"><button type="button" data-code="KeyQ" aria-label="Выполнить бочку" data-en-label="Barrel roll" title="Q или двойное нажатие A / D">Q</button><span data-en="Barrel roll">Бочка</span></div>
+      <div class="binding roll-keys"><button type="button" data-code="ArrowLeft" aria-label="Крен влево" data-en-label="Roll left" title="Удерживать для свободного вращения влево" data-en-title="Hold to roll left">←</button><button type="button" data-code="ArrowRight" aria-label="Крен вправо" data-en-label="Roll right" title="Удерживать для свободного вращения вправо" data-en-title="Hold to roll right">→</button><span data-en="Roll">Крен</span></div>
+      <div class="binding" id="climb-binding" hidden><button type="button" data-code="KeyH" aria-label="Помощь набора 25 км" data-en-label="25 km climb assist" aria-pressed="false">H</button><span data-en="Climb assist">Эшелон</span></div>
+      <div class="binding engine-keys"><button type="button" data-code="KeyO" aria-label="Выключить тягу" data-en-label="Cut throttle" title="Выключить тягу" data-en-title="Cut throttle">O</button><button type="button" data-code="KeyP" aria-label="Потушить пожар" data-en-label="Put out the engine fire" title="Потушить пожар после отключения тяги" data-en-title="Put out the engine fire after cutting throttle">P</button><span data-en="Engine">Двигатель</span></div>
     </div>
     <div class="weapons">
-      <div class="binding"><button type="button" data-code="KeyR" aria-label="Пуск ракеты">R</button><span>Ракета</span></div>
-      <div class="binding"><button type="button" data-code="KeyE" aria-label="Стрелять из пулемёта">E</button><span>Пулемёт</span></div>
-      <div class="binding"><button type="button" data-code="KeyF" aria-label="Выпустить ловушки">F</button><span>Ловушки</span></div>
+      <div class="binding"><button type="button" data-code="KeyR" aria-label="Пуск ракеты" data-en-label="Fire missile">R</button><span data-en="Missile">Ракета</span></div>
+      <div class="binding"><button type="button" data-code="KeyE" aria-label="Стрелять из пулемёта" data-en-label="Fire gun">E</button><span data-en="Gun">Пулемёт</span></div>
+      <div class="binding"><button type="button" data-code="KeyF" aria-label="Выпустить ловушки" data-en-label="Deploy flares">F</button><span data-en="Flares">Ловушки</span></div>
     </div>
-    <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
+    <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить" data-en-label="Pause or resume">Esc</button><span data-en="Pause">Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=wing-11"></script>
+<script type="module" src="main.js?v=ui-12"></script>
 </body>
 </html>

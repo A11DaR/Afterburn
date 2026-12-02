@@ -1,15 +1,15 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=airframes-3';
+import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=ui-12';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=desert-10';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=launch-8';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=ui-12';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=airframes-3';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=launch-8';
-import {MISSIONS} from './missions.js?v=wing-11';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
+import {MISSIONS} from './missions.js?v=ui-12';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=airframes-3';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
 import {missileStation} from './missile-stores.js?v=wing-11';
-import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=wing-11';
+import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=ui-12';
 import {desertHeight} from './desert-map.js?v=desert-10';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
@@ -308,14 +308,14 @@ export class Flight {
   }
   missile(v){
     if(this.mode!=='live' || this.wingLoss || this.rear)return false;
-    if(this.raid?.onGround){this.emit('info','Сначала выполни взлёт.');return false;}
-    if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info','Сначала набери 25 км.');return false;}
-    if(!this.rockets){this.emit('denied');this.emit('info','Ракеты закончились · E — пулемёт');return false;}
+    if(this.raid?.onGround){this.emit('info',['Сначала выполни взлёт.','Take off first.']);return false;}
+    if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info',['Сначала набери 25 км.','Climb to 25 km first.']);return false;}
+    if(!this.rockets){this.emit('denied');this.emit('info',['Ракеты закончились · E — пулемёт','Missiles depleted · E for gun']);return false;}
     const b=this.inSight(v);
     if(!b || this.lockId!==b.id || this.lock<this.lockSeconds || this.terrainBetween(this,b)){
       this.emit('denied');
       const beyond=this.raid&&this.raid.bomber.range>this.airframe.engagementRange;
-      this.emit('info',beyond?'Цель вне зоны пуска · смотри отметку АВАКС':'Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с');
+      this.emit('info',beyond?['Цель вне зоны пуска · смотри отметку АВАКС','Target out of range · check the AWACS fix']:['Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с','Keep the target in the ring to lock · '+this.lockSeconds+' s']);
       return false;
     }
     const station=missileStation(this.modelId,this.rockets);
@@ -347,11 +347,11 @@ export class Flight {
       if(b.hp<=0)this.destroy(b);
       else if(b.state==='approach' && this.waveTime>3.2){b.timer=0;}
     }
-    if(!this.rounds){this.reload=2.7;this.emit('reload');this.emit('info',this.ground?'Перезарядка пушки':'Перезарядка пулемёта');}
+    if(!this.rounds){this.reload=2.7;this.emit('reload');this.emit('info',this.ground?['Перезарядка пушки','Reloading cannon']:['Перезарядка пулемёта','Reloading gun']);}
   }
   deployFlares(){
     if(this.mode!=='live'||this.wingLoss||this.flareWait>0)return false;
-    if(!this.flares){this.emit('denied');this.emit('info','Ловушки закончились · Q — бочка');return false;}
+    if(!this.flares){this.emit('denied');this.emit('info',['Ловушки закончились · Q — бочка','Flares depleted · Q to barrel roll']);return false;}
     this.flares--;this.flareWait=.8;this.flareCover=1.15;
     const threats=this.threats.filter(t=>!t.free);
     for(const t of threats)this.divert(t,'flare');
@@ -458,7 +458,7 @@ export class Flight {
       const separation=Math.hypot(t.x-this.x,t.z-this.z,t.alt-this.alt);
       if(t.ttl<=0 && separation>18){this.divert(t,'maneuver');active.push(t);continue;}
       if(t.ttl<=0 || separation<5.5){
-        if(t.training){this.emit('info','Ещё попытка. Выпусти ловушки, пока идёт отсчёт.');continue;}
+        if(t.training){this.emit('info',['Ещё попытка. Выпусти ловушки, пока идёт отсчёт.','Try again. Deploy flares while the timer is running.']);continue;}
         this.receiveHit(t,this.strikeFrame?Math.round(38*this.strikeFrame.armor):23+this.wave*3,'missile');
         if(!this.hull)return;
       }else active.push(t);

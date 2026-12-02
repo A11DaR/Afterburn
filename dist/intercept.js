@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent} from './opponents.js?v=airframes-3';
+import {newOpponent,flyOpponent} from './opponents.js?v=ui-12';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=airframes-3';
 export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=airframes-3';
@@ -18,13 +18,14 @@ export const LEVEL_METRES=25000;
 export const BORDER_SECONDS=15*60;
 const AIR_START_HEIGHT=21000,AIR_BORDER_SECONDS=5*60;
 const routeChanges=[
-  {height:7500,offset:138,call:'Цель отклонилась вправо. Проверь новую отметку АВАКС.'},
-  {height:14500,offset:-152,call:'Бомбардировщик меняет курс. Су-30СМ расходятся по высоте.'},
-  {height:20500,offset:33,call:'Группа возвращается к маршруту. Готовься к сближению.'}
+  {height:7500,offset:138,call:['Цель отклонилась вправо. Проверь новую отметку АВАКС.','The target turned right. Check the new AWACS fix.']},
+  {height:14500,offset:-152,call:['Бомбардировщик меняет курс. Су-30СМ расходятся по высоте.','The bomber is turning. Its Su-30SM escorts are splitting by altitude.']},
+  {height:20500,offset:33,call:['Группа возвращается к маршруту. Готовься к сближению.','The group is back on its route. Get ready to close in.']}
 ];
-export function radioTime(seconds){
+export function radioTime(seconds,language='ru'){
   const n=Math.max(0,Math.ceil(seconds)),minutes=Math.floor(n/60),rest=n%60;
-  return minutes?minutes+' мин '+String(rest).padStart(2,'0')+' с':rest+' с';
+  const minute=language==='en'?' min ':' мин ',second=language==='en'?' s':' с';
+  return minutes?minutes+minute+String(rest).padStart(2,'0')+second:rest+second;
 }
 export function levelAirfield(heights){
   const {x,z,length}=FIELD,level=heights[(z+length/2)*1024+x];
@@ -33,15 +34,15 @@ export function levelAirfield(heights){
     const i=(z+dz)*1024+x+dx;heights[i]=Math.round(heights[i]+(level-heights[i])*blend);
   }
 }
-function sector(p,point){
+function sector(p,point,language){
   const d=angleDiff(Math.atan2(point.x-p.x,point.z-p.z),p.trackYaw);
-  if(Math.abs(d)<.32)return 'прямо по курсу';
-  if(Math.abs(d)>2.52)return 'позади';
-  return d<0?'слева от курса':'справа от курса';
+  if(Math.abs(d)<.32)return language==='en'?'straight ahead':'прямо по курсу';
+  if(Math.abs(d)>2.52)return language==='en'?'behind you':'позади';
+  return d<0?(language==='en'?'left of course':'слева от курса'):(language==='en'?'right of course':'справа от курса');
 }
-export function report(p,text){
+export function report(p,text,english){
   const r=p.raid;
-  r.message=text;r.transmission++;r.sentAt=p.time;
+  r.message=text;r.messageEn=english;r.transmission++;r.sentAt=p.time;
   p.emit('awacs',text);
 }
 function radarFix(p){
@@ -77,6 +78,9 @@ export function beginIntercept(p){
   radarFix(p);r.message=airborne
     ?'Ты на 21 км. До границы пять минут. Набери 25 км. H переключает помощь.'
     :'Полоса свободна. Shift — разгон, затем W для отрыва.';
+  r.messageEn=airborne
+    ?'You are at 21 km. Five minutes to the border. Climb to 25 km. H toggles climb assist.'
+    :'Runway clear. Hold Shift to accelerate, then press W to lift off.';
   r.transmission=1;
 }
 export function rollOnRunway(p,dt,keys){
@@ -97,7 +101,8 @@ export function rollOnRunway(p,dt,keys){
   if(rotating&&lift>=1.04){
     r.onGround=false;r.airborneAt=p.time;r.stage=1;r.director=p.profile==='arcade';r.ignorePull=true;p.pointerAim=null;
     p.pathPitch=0;p.lowSpeed=false;
-    report(p,r.director?'Отрыв. Держу набор до 25 км. H — отключить помощь.':'Отрыв. Набери 25 км. H включает помощь в наборе.');
+    report(p,r.director?'Отрыв. Держу набор до 25 км. H — отключить помощь.':'Отрыв. Набери 25 км. H включает помощь в наборе.',
+      r.director?'Liftoff. Climb assist is holding a climb to 25 km. Press H to turn it off.':'Liftoff. Climb to 25 km. Press H to enable climb assist.');
   }
 }
 export function localContact(p,b){
@@ -113,7 +118,7 @@ export function toggleDirector(p){
   if(p.mode!=='live'||!p.raid||p.raid.onGround||p.wingLoss)return false;
   p.raid.director=!p.raid.director;
   if(p.raid.director)p.pointerAim=null;
-  p.emit('info',p.raid.director?'Помощь включена · эшелон 25 км':'Ручное управление');return true;
+  p.emit('info',p.raid.director?['Помощь включена · эшелон 25 км','Climb assist on · 25 km']:['Ручное управление','Manual flight']);return true;
 }
 export function directorPitch(p,manualPitch,elevator){
   const r=p.raid;
@@ -139,7 +144,7 @@ function moveBomber(p,b,dt){
       b.reactAt=null;
       if(b.claimed&&b.decoys>0){
         b.decoys--;b.defenseWait=2.2;b.signal=1;p.shedPursuer(b);p.emit('botFlare',b);
-        report(p,'Цель сбросила ловушки. Проверь захват.');
+        report(p,'Цель сбросила ловушки. Проверь захват.','The target dropped flares. Check your lock.');
       }
     }
   }
@@ -168,31 +173,37 @@ export function advanceIntercept(p,dt){
   const h=sortieAltitude(p),remaining=p.exit.remaining/p.exit.leg;
   const change=routeChanges[r.routeIndex];
   if(change&&h>=change.height&&(p.interceptStart!=='air'||p.time>=12)){
-    r.routeIndex++;r.routeX=r.strip.x+24+change.offset;radarFix(p);report(p,change.call);
+    r.routeIndex++;r.routeX=r.strip.x+24+change.offset;radarFix(p);report(p,...change.call);
     r.nextCall=p.time+14;return;
   }
   if(!r.qualified&&h>=LEVEL_METRES){
     r.qualified=true;r.stage=2;radarFix(p);
-    report(p,'Эшелон 25 км занят. Бомбардировщик '+sector(p,b)+'.');
+    report(p,'Эшелон 25 км занят. Бомбардировщик '+sector(p,b)+'.','25 km reached. Bomber '+sector(p,b,'en')+'.');
   }else if(!r.contact&&localContact(p,b)){
     r.contact=true;radarFix(p);
-    report(p,'Группа на радаре. Держи бомбардировщик у центра прицела.');
+    report(p,'Группа на радаре. Держи бомбардировщик у центра прицела.','Group on radar. Keep the bomber near the center of your sight.');
   }else if(!r.launchWindow&&availableTarget(p,b)){
     r.launchWindow=true;
-    report(p,'Цель в зоне пуска. Удерживай захват, затем R.');
+    report(p,'Цель в зоне пуска. Удерживай захват, затем R.','Target in range. Hold lock, then press R.');
   }else if(!r.escortCall&&p.bots.some(j=>j.defending)){
-    r.escortCall=true;report(p,'Два Су-30СМ разошлись для прикрытия цели.');
+    r.escortCall=true;report(p,'Два Су-30СМ разошлись для прикрытия цели.','Two Su-30SMs are splitting to cover the bomber.');
   }else if((remaining<.15&&r.borderCall<2)||(remaining<.38&&r.borderCall<1)){
-    r.borderCall=remaining<.15?2:1;radarFix(p);report(p,'До границы '+radioTime(p.exit.remaining/b.speed)+'. Цель '+sector(p,b)+'.');
+    r.borderCall=remaining<.15?2:1;radarFix(p);
+    const seconds=p.exit.remaining/b.speed;
+    report(p,'До границы '+radioTime(seconds)+'. Цель '+sector(p,b)+'.',
+      radioTime(seconds,'en')+' to the border. Target '+sector(p,b,'en')+'.');
   }else if(!r.qualified&&Math.floor(h/5000)>r.altitudeBand){
-    r.altitudeBand=Math.floor(h/5000);report(p,'Прошёл '+r.altitudeBand*5+' км. Продолжай набор.');
+    r.altitudeBand=Math.floor(h/5000);report(p,'Прошёл '+r.altitudeBand*5+' км. Продолжай набор.','Passing '+r.altitudeBand*5+' km. Keep climbing.');
   }else if(p.time>=r.nextCall&&p.time-r.sentAt>3){
     radarFix(p);const seconds=Math.ceil(p.exit.remaining/b.speed);
     const escorts=p.bots.filter(j=>j.role==='escort').length;
     const distance=Math.round(Math.hypot(r.fix.x-p.x,r.fix.z-p.z)*METRES_PER_MAP_UNIT/1000);
     const call=r.onGround?'Борт на полосе. Shift для разгона.':!r.qualified?'Группа '+sector(p,b)+', '+distance+' км. Эшелон цели 25 км.':
       localContact(p,b)?'Цель в зоне бортового радара. Охранение: '+escorts+'.':'Обновляю отметку. Группа '+sector(p,b)+', '+distance+' км.';
-    report(p,call+' До границы '+radioTime(seconds)+'.');
+    const bearing=sector(p,b,'en');
+    const english=r.onGround?'Aircraft on the runway. Hold Shift to accelerate.':!r.qualified?'Group '+bearing+', '+distance+' km out at 25 km altitude.':
+      localContact(p,b)?'Target on your radar. Escorts: '+escorts+'.':'Fix updated. Group '+bearing+', '+distance+' km out.';
+    report(p,call+' До границы '+radioTime(seconds)+'.',english+' '+radioTime(seconds,'en')+' to the border.');
   }else return;
   r.nextCall=p.time+(r.onGround?40:localContact(p,b)?12:r.qualified?22:47);
 }

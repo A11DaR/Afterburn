@@ -11,10 +11,10 @@ export const DUEL_AIRFRAMES={
 };
 
 export const DUEL_OPPONENTS=[
-  {id:'su27',name:'Су-27',brief:'Длинные дуги, мощный разгон на прямой',extendAt:94,extendTime:3.4,pace:2,turn:.86,breakTime:1.50,
+  {id:'su27',name:'Су-27',brief:'Длинные дуги, мощный разгон на прямой',briefEn:'Wide turns and fast on the straight',extendAt:94,extendTime:3.4,pace:2,turn:.86,breakTime:1.50,
     accel:12,drag:.27,bankRate:1.45,lift:.88,stall:27,attackDelay:2.6,decoys:0,rounds:1},
-  {id:'su30',name:'Су-30СМ',brief:'Меняет высоту и чередует короткие виражи',extendAt:81,extendTime:2.8,pace:1,turn:1.06,breakTime:1.85,
+  {id:'su30',name:'Су-30СМ',brief:'Меняет высоту и чередует короткие виражи',briefEn:'Changes altitude and strings short turns together',extendAt:81,extendTime:2.8,pace:1,turn:1.06,breakTime:1.85,
     accel:10,drag:.34,bankRate:2.10,lift:1.08,stall:25,attackDelay:1.9,decoys:1,rounds:2},
-  {id:'su35',name:'Су-35',brief:'Держит скорость и резко меняет направление',extendAt:69,extendTime:2.6,pace:6,turn:1.23,breakTime:2.15,
+  {id:'su35',name:'Су-35',brief:'Держит скорость и резко меняет направление',briefEn:'Carries speed and reverses direction sharply',extendAt:69,extendTime:2.6,pace:6,turn:1.23,breakTime:2.15,
     accel:15,drag:.26,bankRate:2.55,lift:1.24,stall:23,attackDelay:1.25,decoys:2,rounds:2}
 ];

@@ -2,7 +2,7 @@ import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
 import {createChipBank} from './chip.js?v=wing-11';
 import {FlightMusic} from './music.js?v=wing-11';
 
-const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact'};
+const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
 const strikeEngines={
   a10:{pitch:39,span:44,noise:174,hiss:305,rpm:.59,rpmSpan:.52,chip:.15,roar:.128,twin:.42,twinRatio:1.065},

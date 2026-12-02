@@ -1,6 +1,6 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=wing-11';
-import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=wing-11';
+import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={
   a10:{name:'A-10C',call:'THUNDERBOLT II',maxKnots:365,cruise:263,rotate:147,liftSpeed:287,liftSlope:.319,
@@ -41,7 +41,10 @@ export function loadSector(p){
 export function beginGroundRaid(p){
   const frame=STRIKE_AIRFRAMES[p.strikeAircraft],x=508,z=64,speed=frame.cruise;
   p.strikeFrame=frame;
-  p.ground={name:'',targets:[],shots:[],wing:[],delay:0,radio:'Звено на подходе. E — пушка · R — ракета после захвата.'};
+  p.ground={name:'',targets:[],shots:[],wing:[],delay:0,radio:[
+    'Звено на подходе. E — пушка · R — ракета после захвата.',
+    'Flight inbound. E for cannon · R to fire after lock.'
+  ]};
   const floor=p.heightAt(x,z);
   Object.assign(p,{x,z,alt:floor+37,clearance:37,pitch:-.16,pathPitch:-.10,speed,throttle:407,
     rounds:frame.rounds,flares:frame.flares,rockets:frame.rockets});
@@ -108,8 +111,8 @@ function moveGroundShots(p,dt,before,wingBefore){
     const old={x:s.x,z:s.z,alt:s.alt};
     const w=s.target,guided=s.kind==='wingMissile',shell=s.kind==='shell';
     const end=w??p,start=w?(wingBefore.get(w.id)??w):before;
-    if(guided&&w.hp>0){
-      const aim=relativeTo(w,s),d=direction(aim.bearing,aim.elev),mix=Math.min(1,dt*4.5);
+    if(guided&&(s.diversion||w.hp>0)){
+      const aim=relativeTo(s.diversion??w,s),d=direction(aim.bearing,aim.elev),mix=Math.min(1,dt*4.5);
       s.dx+=(d.x*114-s.dx)*mix;s.dz+=(d.z*114-s.dz)*mix;s.dy+=(d.y*114-s.dy)*mix;
     }
     s.x+=s.dx*dt;s.z+=s.dz*dt;s.alt+=s.dy*dt;
@@ -117,7 +120,7 @@ function moveGroundShots(p,dt,before,wingBefore){
     const x=old.x-start.x,z=old.z-start.z,y=old.alt-start.alt;
     const dx=s.x-end.x-x,dz=s.z-end.z-z,dy=s.alt-end.alt-y;
     const t=clamp(-(x*dx+z*dz+y*dy)/(dx*dx+dz*dz+dy*dy||1),0,1);
-    if((!w||w.hp>0)&&Math.hypot(x+dx*t,z+dz*t,y+dy*t)<(guided?4.4:shell?3.4:1.95)){
+    if(!s.diversion&&(!w||w.hp>0)&&Math.hypot(x+dx*t,z+dz*t,y+dy*t)<(guided?4.4:shell?3.4:1.95)){
       if(w)hitWing(p,w,guided?66:shell?53:11);
       else p.receiveHit(s,Math.round((shell?46:9)*p.strikeFrame.armor),shell?'shell':'tracers');
       if(p.mode!=='live')return;
@@ -145,7 +148,7 @@ export function advanceGroundRaid(p,dt,before){
       if(p.threats.some(x=>!x.free))continue;
       p.launchThreat(t,'sam');
     }else{
-      if(t.kind==='sam'&&g.shots.some(s=>s.kind==='wingMissile'&&s.target===victim))continue;
+      if(t.kind==='sam'&&g.shots.some(s=>s.kind==='wingMissile'&&!s.diversion&&s.target===victim))continue;
       groundShot(p,t,victim);
     }
     t.shots++;
@@ -160,6 +163,7 @@ export function advanceGroundRaid(p,dt,before){
   if(p.wave===sectors.length-1){p.finish(true);return;}
   p.wave++;p.rounds=p.strikeFrame.rounds;p.reload=0;p.flares=Math.min(p.strikeFrame.flares,p.flares+3);
   p.hull=Math.min(100,p.hull+10);
-  g.radio='Следующий сектор открыт. Боезапас пополнен.';
+  g.radio=['Следующий сектор открыт. Боезапас пополнен.','Next sector open. Ammunition replenished.'];
+  g.radioUntil=p.time+3;
   loadSector(p);p.emit('wave');
 }

@@ -1,3 +1,4 @@
+import {tr,flightName} from './interface.js?v=ui-12';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
 
@@ -130,5 +131,5 @@ export function drawGroundArrow(c,game,cam,v){
   const x=v.cx+dx*k,y=v.cy+dy*k;
   c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx));
   shape(c,[{x:7,y:0},{x:-4,y:-4},{x:-2,y:0},{x:-4,y:4}],'#ffdaae');c.restore();
-  caption(c,p.visible?t.label:'ЦЕЛЬ ПОЗАДИ',x,y+10,'#ffe0b8',8);
+  caption(c,p.visible?flightName(t.label):tr('ЦЕЛЬ ПОЗАДИ','TARGET BEHIND'),x,y+10,'#ffe0b8',8);
 }
