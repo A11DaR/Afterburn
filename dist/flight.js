@@ -4,7 +4,7 @@ import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=fl
 import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flaps-15';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=night-13';
+import {MISSIONS} from './missions.js?v=orbit-16';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';

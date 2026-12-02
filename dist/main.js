@@ -2,10 +2,10 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=flaps-15';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=flaps-15';
-import {loadArt} from './scenery.js?v=flaps-15';
-import {Display} from './display.js?v=flaps-15';
+import {drawAircraftCard} from './intercept-art.js?v=orbit-16';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=orbit-16';
+import {loadArt} from './scenery.js?v=orbit-16';
+import {Display} from './display.js?v=orbit-16';
 import {Radio} from './audio.js?v=smooth-14';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js';
@@ -13,8 +13,8 @@ import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls} from './pilot-input.js';
-import {HangarScene} from './hangar-scene.js?v=flaps-15';
+import {bindPointControls} from './pilot-input.js?v=orbit-16';
+import {HangarScene} from './hangar-scene.js?v=orbit-16';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
 
@@ -147,8 +147,18 @@ for(const input of profiles)input.addEventListener('change',()=>{
 coarse.addEventListener('change',profileState);
 profileState();
 const cameraButton=el('camera');
+const orbitControls=el('orbit-controls'),orbitAngle=el('orbit-angle');
+const orbitKeys=new Map([['Digit1',-1],['Digit2',0],['Digit3',1]]);
+const orbitNames=[
+  ['Сзади','Behind'],['Справа сзади','Rear right'],['Справа','Right side'],['Справа спереди','Front right'],
+  ['Спереди','Front'],['Слева спереди','Front left'],['Слева','Left side'],['Слева сзади','Rear left']
+];
 let external=false;
 try{external=localStorage.getItem('afterburn-view')==='chase';}catch{}
+function paintOrbit(){
+  orbitControls.hidden=!external||game.mode!=='live';
+  if(!orbitControls.hidden)setText(orbitAngle,tr(...orbitNames[display?.orbitIndex??0]));
+}
 function cameraState(){
   display?.setExternal(external);
   const name=external?tr('Вид от третьего лица','Third-person view'):tr('Вид из кабины','Cockpit view');
@@ -158,6 +168,7 @@ function cameraState(){
   paintIcon(cameraButton.querySelector('canvas'),external);
   ui.world.setAttribute('aria-label',name+' '+flightName(selectedPlane()?.name??'F/A-18E'));
   ui.viewport.classList.toggle('external',external);
+  paintOrbit();
 }
 function switchCamera(){
   clearPointControls();
@@ -448,10 +459,12 @@ function refreshReadouts(){
   ui.viewport.classList.toggle('rear-view',game.rear);
   const altitude=el('radar-alt');altitude.hidden=!live;
   if(live){
-    const metres=Math.round(raid?sortieAltitude(game):Math.max(0,game.clearance)*METRES_PER_UNIT);
-    altitude.lang=lang;altitude.setAttribute('aria-label',words.altTitle);altitude.title=words.altTitle;
-    if(raid){altitude.title=lang==='ru'?'Высота над аэродромом':'Height above airfield';altitude.setAttribute('aria-label',altitude.title);}
-    setText(el('alt-caption'),raid?(lang==='ru'?'НАД БАЗОЙ':'ABOVE BASE'):words.altLabel);setText(el('alt-value'),metres);setText(el('alt-unit'),words.metres);
+    const metres=Math.round(raid?sortieAltitude(game):Math.max(0,game.night?game.alt:game.clearance)*METRES_PER_UNIT);
+    const title=raid?tr('Высота над аэродромом','Height above airfield'):
+      game.night?tr('Высота над уровнем моря','Height above sea level'):words.altTitle;
+    const caption=raid?tr('НАД БАЗОЙ','ABOVE BASE'):game.night?tr('НАД МОРЕМ','ABOVE SEA'):words.altLabel;
+    altitude.lang=lang;altitude.setAttribute('aria-label',title);altitude.title=title;
+    setText(el('alt-caption'),caption);setText(el('alt-value'),metres);setText(el('alt-unit'),words.metres);
     const climb=Math.round(raid?sortieClimbRate(game):game.speed/9*Math.sin(game.pathPitch)*METRES_PER_UNIT),rate=el('climb-rate');
     setText(rate,(climb>0?'↑':climb<0?'↓':'→')+' '+Math.abs(climb)+' '+words.rateUnit);
     rate.title=words.rateTitle;
@@ -687,6 +700,10 @@ function press(code){
   if(code==='Escape'){pauseToggle();return;}
   if(game.mode!=='live' || keys.has(code))return;
   keys.add(code);keycap(code)?.classList.add('held');
+  if(orbitKeys.has(code)){
+    if(display.turnOrbit(orbitKeys.get(code))){game.pointerAim=null;paintOrbit();}
+    return;
+  }
   if(code==='KeyC'){clearPointControls();game.setRear(true);}
   if(['KeyW','KeyA','KeyS','KeyD'].includes(code))game.pointerAim=null;
   if(code==='KeyO')game.cutThrust();

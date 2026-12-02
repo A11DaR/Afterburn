@@ -36,7 +36,7 @@ export function bindPointControls(world,p,getDisplay,stick){
   world.addEventListener('mousedown',e=>{
     if(!available()||lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||(e.button!==0&&e.button!==2))return;
     e.preventDefault();
-    if(!p.pointerAim)aimAt(e);
+    if(!p.pointerAim&&!getDisplay().orbiting)aimAt(e);
     if(e.button===0){p.mouseGun=true;p.gun(getDisplay().v);}
     if(e.button===2)p.missile(getDisplay().v);
   });
@@ -45,7 +45,7 @@ export function bindPointControls(world,p,getDisplay,stick){
     lastDevice=e.pointerType;
     if(!available())return;
     if(e.pointerType==='touch'){if(e.pointerId===touchId){e.preventDefault();slide(e);}return;}
-    if(touchId===null)aimAt(e);
+    if(touchId===null&&!getDisplay().orbiting)aimAt(e);
   });
   world.addEventListener('pointerleave',e=>{
     if(e.pointerType!=='touch'){p.pointerAim=null;p.mouseGun=false;}

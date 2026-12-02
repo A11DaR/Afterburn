@@ -1,4 +1,4 @@
-import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=smooth-14';
+import {drawNightExhaust,drawNightNavigation} from './night-art.js?v=orbit-16';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=night-13';
 import {missileFacets} from './missile-art.js?v=missiles-9';
@@ -100,6 +100,8 @@ designs.f35={skin:'82939f',shadow:'526070',light:'bac7cf',accent:'8ba5ca',nose:'
   shoulder:[[.62,.120,.052,.212,.10,.304,.014],[.41,.150,.105,.236,.15,.345,.03],
     [.11,.194,.133,.247,.158,.326,.054],[-.55,.175,.093,.216,.104,.275,.04]]};
 const bodyLength={f35:1.04,mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
+const burnerTone={mig25:'blue',f15c:'orange',f18:'orange',f16:'orange',f22:'blue',
+  f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -561,7 +563,7 @@ function makeMesh(id){
   const hinges=verts.map(([x,,,part])=>part===ELEVATOR?[tailHeight,tailHinge(Math.abs(x))]:
     Math.abs(part)===FLAP||Math.abs(part)===AILERON?[wingY+wingOffset(x),wingHinge(Math.abs(x))]:null);
   return {design,verts,faces,hinges,length:bodyLength[id],stations:missileStations[id],nozzles,
-    tip:[tipX,id==='bomber'?.078:.047,tipZ],reheat:!['bomber','a10','su25'].includes(id)};
+    tip:[tipX,id==='bomber'?.078:.047,tipZ],burner:burnerTone[id]};
 }
 
 const meshCache=new Map(),buffers=new Map();
@@ -704,7 +706,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const ox=fit?-w/2:l-center,oy=fit?-h/2:t-center;
   const at=(u,h,z)=>({x:x+span*.5*(u*ax[0]+h*ay[0]+z*model.length*az[0]),
     y:y+span*.5*(u*ax[1]+h*ay[1]+z*model.length*az[1])});
-  if(opts.night&&!fit)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.reheat);
+  if(opts.night&&!fit)drawNightExhaust(ctx,at,model.nozzles,{...opts,span},model.burner);
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
   ctx.restore();

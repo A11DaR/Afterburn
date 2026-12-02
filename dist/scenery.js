@@ -1,11 +1,11 @@
 import {levelAirfield} from './intercept.js?v=flaps-15';
-import {SteepTerrain} from './steep-terrain.js?v=smooth-14';
-import {angleDiff,clamp} from './geometry.js?v=camera-4';
+import {SteepTerrain} from './steep-terrain.js?v=orbit-16';
+import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 import {GRAPHICS_LEVELS} from './render-budget.js?v=smooth-14';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
-const MAP=1024, MASK=MAP-1, PANO_SCALE=4096/(Math.PI*2);
+const MAP=1024, MASK=MAP-1;
 const packed=(r,g,b)=>(255<<24)|(b<<16)|(g<<8)|r;
 const shadowStride=32*96;
 const occlusionRanges=[35,65,100,150,220,315,440,620,840,1120,1480];
@@ -98,17 +98,26 @@ export class Scenery {
   }
   paint(cam,v,clock) {
     const w=this.world.width,h=this.world.height,cx=v.cx+this.padX,cy=v.cy+this.padY;
-    const horizon=cy+v.f*Math.tan(cam.pitch), sky=this.art.horizon, c=this.wc;
-    const scale=v.f/PANO_SCALE, imageWidth=sky.width*scale;
-    let skyLeft=cx-(512+cam.yaw*PANO_SCALE)*scale;
+    const horizon=cy+v.f*Math.tan(cam.pitch),nightSky=this.art.sky,c=this.wc;
+    const exposure=nightSky?.exposure(cam.alt)??0;
+    const sky=exposure===1?nightSky.upper:this.art.horizon,panoScale=sky.width/TAU;
+    const scale=v.f/panoScale,imageWidth=sky.width*scale;
+    let skyLeft=cx-(sky.width/8+cam.yaw*panoScale)*scale;
     skyLeft=((skyLeft%imageWidth)+imageWidth)%imageWidth-imageWidth;
-    const skyTop=horizon-471*scale;
+    const skyTop=Math.round(horizon-(nightSky?.zero??471)*scale),skyHeight=Math.ceil(sky.height*scale);
     const [zenith,low]=this.art.skyColours??['#2d3850','#a48b95'];
     c.fillStyle=zenith;c.fillRect(0,0,w,h);
     c.fillStyle=low;c.fillRect(0,Math.round(horizon),w,h);
     for(let x=skyLeft;x<w;x+=imageWidth) {
       const from=Math.max(0,Math.floor(x)),to=Math.min(w,Math.ceil(x+imageWidth));
-      if(to>from)c.drawImage(sky,(from-x)/scale,0,(to-from)/scale,sky.height,from,Math.round(skyTop),to-from,Math.ceil(sky.height*scale));
+      if(to<=from)continue;
+      const start=(from-x)/scale,width=to-from;
+      c.drawImage(sky,start,0,width/scale,sky.height,from,skyTop,width,skyHeight);
+      if(exposure>0&&exposure<1){
+        c.globalAlpha=exposure;
+        c.drawImage(nightSky.upper,start,0,width/scale,sky.height,from,skyTop,width,skyHeight);
+        c.globalAlpha=1;
+      }
     }
     if(cam.alt>160&&!this.art.night){
       c.fillStyle='rgba(55,77,115,'+Math.min(.115,(cam.alt-160)*.00025)+')';c.fillRect(0,0,w,h);
@@ -118,7 +127,7 @@ export class Scenery {
     const fog=this.shadedFog,shadow=this.weather.shadow;
     const left=-cx/v.f, sn=Math.sin(cam.yaw),cs=Math.cos(cam.yaw);
     const xStart=sn+left*cs, zStart=cs-left*sn;
-    const sunAngle=angleDiff((729-512)/PANO_SCALE,cam.yaw),sunVisible=!this.art.night&&Math.abs(sunAngle)<1.12;
+    const sunAngle=angleDiff((729-512)/panoScale,cam.yaw),sunVisible=!this.art.night&&Math.abs(sunAngle)<1.12;
     const sunX=cx+Math.tan(sunAngle)*v.f, rayWidth=v.f*.125;
     const driftX=clock*windX,driftZ=clock*windZ;
     const aerial=Math.floor(clamp((cam.alt-110)/200,0,3));

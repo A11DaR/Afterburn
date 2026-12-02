@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {Flight,LOCK_SECONDS,angleDiff,project,viewFor} from '../dist/flight.js';
-import {cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
+import {anglesFor,axesFor,cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
 import {contactAxes} from '../dist/intercept-art.js';
-import {chaseView,chaseSight} from '../dist/chase-camera.js';
+import {chaseView,chaseSight,ORBIT_STEP} from '../dist/chase-camera.js';
+import {Display} from '../dist/display.js';
 
 import {cockpitFor} from '../dist/cockpits.js';
 
@@ -62,6 +63,43 @@ for(const rear of [false,true]){
   close(project(p,blocked.camera,v).y,blocked.jet.y);
 }
 console.log('Chase and look-back framing, terrain obstruction, bank and banked sight parallax passed.');
+
+const inspector=Object.assign(Object.create(Display.prototype),{external:true,orbit:0,orbitTarget:0,reduce:false});
+const level={...low,alt:90};
+for(let side=1;side<=8;side++){
+  assert.ok(inspector.turnOrbit(1));
+  assert.equal(inspector.orbitIndex,side%8);
+  for(let frame=0;frame<60;frame++)inspector.advanceOrbit(1/60);
+  const {camera,jet}=chaseView(level,v,flat,false,0,inspector.orbit);
+  const relative=Math.atan2(camera.x-level.x,level.z-camera.z);
+  close(angleDiff(relative,side*ORBIT_STEP),0);
+  const pixel=project(level,camera,v);
+  assert.ok(pixel.visible);close(pixel.x,jet.x);close(pixel.y,jet.y);
+}
+assert.equal(inspector.orbiting,false);
+inspector.turnOrbit(-1);inspector.advanceOrbit(1/60);
+assert.ok(inspector.orbit<0&&inspector.orbit>-ORBIT_STEP);
+inspector.turnOrbit(0);
+for(let frame=0;frame<60;frame++)inspector.advanceOrbit(1/60);
+assert.equal(inspector.orbiting,false);
+inspector.reduce=true;
+for(let step=0;step<3;step++){inspector.turnOrbit(-1);inspector.advanceOrbit(1/60);}
+assert.equal(inspector.orbit,-3*ORBIT_STEP);
+const {camera:behind}=chaseView({...level,rear:true},v,flat,false,0,inspector.orbit);
+assert.ok(behind.z>level.z+20&&Math.abs(behind.x-level.x)<1e-6);
+const mountain=(x)=>x>8&&x<13?32:0;
+const sideCamera=chaseView(low,v,mountain,false,0,2*ORBIT_STEP).camera;
+assert.ok(sideCamera.x<=8&&sideCamera.alt>mountain(sideCamera.x));
+const looping={...level},angle=3*ORBIT_STEP;
+let prior;
+for(let frame=0;frame<=400;frame++){
+  const body=axesFor(.5,frame*.018,.31);
+  Object.assign(looping,anglesFor(body.forward,body.right,looping.yaw),{time:frame/60});
+  const current=cameraAxes(chaseView(looping,v,flat,false,0,angle).camera);
+  if(prior)assert.ok(dot(prior.forward,current.forward)>.96&&dot(prior.up,current.up)>.95);
+  prior=current;
+}
+console.log('Eight camera angles, smooth orbit, recentering, terrain and vertical loop continuity passed.');
 
 // A real bank rotates the aircraft around its own nose, including when viewed broadside.
 const observer={x:0,alt:0,z:0,pitch:0,yaw:0,bank:0};

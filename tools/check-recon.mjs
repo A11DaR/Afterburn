@@ -5,6 +5,8 @@ import {missileStations} from '../dist/missile-stores.js';
 import {cockpitFor} from '../dist/cockpits.js';
 import {renderScore} from '../dist/music.js';
 import {RenderBudget,GRAPHICS_LEVELS} from '../dist/render-budget.js';
+import {METRES_PER_UNIT} from '../dist/ground-awareness.js';
+import {nightSkyExposure} from '../dist/night-sky.js';
 
 const view=viewFor(916,565),dt=1/60,fleet=Object.keys(RECON_AIRFRAMES);
 assert.equal(fleet.length,12);
@@ -16,6 +18,7 @@ for(const id of fleet){
   assert.equal(p.modelId,id);
   assert.deepEqual(p.equipment,RECON_AIRFRAMES[id]);
   assert.ok(p.night&&p.alt>80&&cockpitFor(p)?.screens.length>0);
+  assert.equal(nightSkyExposure(p.alt),0);
   assert.deepEqual(p.bots,[]);
   assert.equal(p.lockId,null);
   const rockets=p.rockets,rounds=p.rounds,firstSpeed=p.speed;
@@ -45,6 +48,13 @@ for(const id of fleet){
   assert.equal(p.night,false);assert.equal(p.rockets,2);assert.equal(p.missile(view),false);
 }
 
+const exposureAt=metres=>nightSkyExposure(metres/METRES_PER_UNIT);
+assert.equal(exposureAt(1200),0);
+assert.ok(exposureAt(1600)>0&&exposureAt(1600)<exposureAt(2000));
+assert.ok(Math.abs(exposureAt(2100)-.5)<1e-10);
+assert.ok(exposureAt(2800)<exposureAt(3000));
+assert.equal(exposureAt(3000),1);
+
 const context={createBuffer(channels,length,rate){
   const data=Array.from({length:channels},()=>new Float32Array(length));
   return {duration:length/rate,getChannelData:i=>data[i]};
@@ -68,4 +78,4 @@ for(let i=0;i<180;i++)budget.sample(1/60,4);
 assert.equal(budget.level,reduced);
 for(let i=0;i<1600;i++)budget.sample(1/60,4);
 assert.equal(budget.level,0);
-console.log('All 12 night airframes, ammunition, launch bays, impacts, sortie transitions and night music passed.');
+console.log('All 12 night airframes, altitude sky blend, ammunition, launch bays, impacts, sortie transitions and night music passed.');

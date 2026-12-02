@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=flaps-15">
+<link rel="stylesheet" href="style.css?v=orbit-16">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -38,7 +38,7 @@
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="Вид из кабины МиГ-25" aria-describedby="flight-help"></canvas>
       <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
-      <span id="flight-help" class="sr-only" data-en="For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. V switches camera, and holding C looks back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
+      <span id="flight-help" class="sr-only" data-en="For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.">В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">ЯНТАРНЫЙ ПРОЛИВ</span></div>
@@ -134,6 +134,12 @@
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
       <div class="view-label" id="rear-label" role="status" hidden><i></i><span data-en="REAR VIEW">ОБЗОР НАЗАД</span></div>
+      <div class="orbit-controls" id="orbit-controls" role="group" aria-label="Ракурс внешней камеры" data-en-label="External camera angle" hidden>
+        <button type="button" data-code="Digit1" aria-keyshortcuts="1" aria-label="Камера на 45° влево" data-en-label="Rotate camera left by 45°" title="Камера влево (1)" data-en-title="Camera left (1)">1</button>
+        <button type="button" data-code="Digit2" aria-keyshortcuts="2" aria-label="Вернуть камеру за самолёт" data-en-label="Return camera behind the aircraft" title="Камера за самолётом (2)" data-en-title="Camera behind aircraft (2)">2</button>
+        <button type="button" data-code="Digit3" aria-keyshortcuts="3" aria-label="Камера на 45° вправо" data-en-label="Rotate camera right by 45°" title="Камера вправо (3)" data-en-title="Camera right (3)">3</button>
+        <span id="orbit-angle" role="status">Сзади</span>
+      </div>
       <div class="radar-alt" id="radar-alt" role="group" aria-label="Высота над землёй" hidden>
         <span class="alt-tape" aria-hidden="true"><i class="alt-floor"></i></span>
         <div><small id="alt-caption">НАД ЗЕМЛЁЙ</small><span class="alt-value"><b id="alt-value">0</b><span id="alt-unit">м</span></span><small id="climb-rate" title="Вертикальная скорость">→ 0 м/с</small></div>
@@ -196,6 +202,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить" data-en-label="Pause or resume">Esc</button><span data-en="Pause">Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=flaps-15"></script>
+<script type="module" src="main.js?v=orbit-16"></script>
 </body>
 </html>

@@ -1,8 +1,22 @@
-import {angleDiff,cameraAxes,clamp} from './geometry.js?v=camera-4';
+import {angleDiff,cameraAxes,clamp,TAU} from './geometry.js?v=camera-4';
 import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
 
 const SIZE=1024,MASK=SIZE-1,CELL=16,CELLS=SIZE/CELL,FAR=1480;
-const panoramaScale=4096/(2*Math.PI),skyTop=0xff50382d,skyBottom=0xff958ba4;
+const skyTop=0xff50382d,skyBottom=0xff958ba4;
+
+function skyPixels(sky){
+  const buffer=document.createElement('canvas');buffer.width=sky.width;buffer.height=sky.height;
+  const ctx=buffer.getContext('2d',{willReadFrequently:true});ctx.drawImage(sky,0,0);
+  return new Uint32Array(ctx.getImageData(0,0,sky.width,sky.height).data.buffer);
+}
+
+function mixSky(dark,bright,amount){
+  const remaining=256-amount;
+  const r=((dark&255)*remaining+(bright&255)*amount)>>8;
+  const g=(((dark>>>8)&255)*remaining+((bright>>>8)&255)*amount)>>8;
+  const b=(((dark>>>16)&255)*remaining+((bright>>>16)&255)*amount)>>8;
+  return (255<<24)|(b<<16)|(g<<8)|r;
+}
 
 export function terrainBounds(heights){
   const tops=new Uint8Array(CELLS*CELLS);let ceiling=0;
@@ -62,13 +76,13 @@ export function traceTerrain(scene,cam,dx,dy,dz,limit=FAR){
 export class SteepTerrain{
   constructor(scene){
     this.scene=scene;scene.bounds??=terrainBounds(scene.art.heights);
-    const sky=scene.art.horizon,buffer=document.createElement('canvas');
-    buffer.width=sky.width;buffer.height=sky.height;
-    const ctx=buffer.getContext('2d',{willReadFrequently:true});ctx.drawImage(sky,0,0);
-    this.sky=new Uint32Array(ctx.getImageData(0,0,sky.width,sky.height).data.buffer);
-    this.skyHeight=sky.height;
-    this.skyTop=scene.art.night?0xff201007:skyTop;
-    this.skyBottom=scene.art.night?0xff492e30:skyBottom;
+    const panorama=scene.art.horizon,nightSky=scene.art.sky;
+    this.sky=nightSky?.low??skyPixels(panorama);
+    this.skyHigh=nightSky?.high;this.exposure=nightSky?.exposure;
+    this.skyWidth=panorama.width;this.skyHeight=panorama.height;
+    this.skyZero=nightSky?.zero??471;
+    this.skyTop=scene.art.night?0xff200f07:skyTop;
+    this.skyBottom=scene.art.night?0xff200f07:skyBottom;
     this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
     this.clock=-Infinity;
   }
@@ -81,6 +95,9 @@ export class SteepTerrain{
     const {forward,right,up}=cameraAxes(cam);
     const u0=(v.w/(2*w)-v.cx)/v.f,du=v.w/(w*v.f),ax=right.x*du,ay=right.y*du,az=right.z*du;
     const driftX=time*windX,driftZ=time*windZ,fog=field.shadedFog,maps=field.paintMap;
+    const width=this.skyWidth,panoScale=width/TAU,zero=this.skyZero;
+    const exposure=Math.round((this.exposure?.(cam.alt)??0)*256);
+    const mainSky=exposure===256?this.skyHigh:this.sky,crossfade=exposure>0&&exposure<256;
     this.extended=extended;
     const aerial=Math.floor(clamp((cam.alt-110)/200,0,3));
     for(let row=0,k=0;row<h;row++){
@@ -97,10 +114,14 @@ export class SteepTerrain{
             this.colors[k]=field.art.fog[haze*96+pigment];
             continue;
           }
-          const sy=Math.round(471-panoramaScale*Math.atan2(dy,Math.hypot(dx,dz)));
+          const sy=Math.round(zero-panoScale*Math.atan2(dy,Math.hypot(dx,dz)));
           if(sy<0)this.colors[k]=this.skyTop;
           else if(sy>=this.skyHeight)this.colors[k]=this.skyBottom;
-          else this.colors[k]=this.sky[sy*4096+((Math.round(512+panoramaScale*Math.atan2(dx,dz)))&4095)];
+          else{
+            const sample=sy*width+(Math.round(width/8+panoScale*Math.atan2(dx,dz))&(width-1));
+            const base=mainSky[sample];
+            this.colors[k]=crossfade?mixSky(base,this.skyHigh[sample],exposure):base;
+          }
           continue;
         }
         const wx=cam.x+d*dx,wz=cam.z+d*dz,x=Math.floor(wx),z=Math.floor(wz);

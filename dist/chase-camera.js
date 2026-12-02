@@ -1,5 +1,7 @@
 import {angleDiff,clamp,project,axesFor,anglesFor,pointOnRay,TAU} from './geometry.js?v=camera-4';
 
+export const ORBIT_STEP=Math.PI/4;
+
 // Retract the camera along its boom when a ridge crosses the line to the jet.
 function clearBoom(plane,dx,dy,dz,length,heightAt){
   const clearance=Math.min(1.35,Math.max(0,plane.alt-heightAt(plane.x,plane.z)-.01));
@@ -41,11 +43,13 @@ function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
   return bank;
 }
 
-export function chaseView(plane,v,heightAt,reduced=false,bayView=0){
+export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0){
   const rear=Boolean(plane.rear),dir=rear?-1:1;
+  if(rear)orbit=0;
+  const around=Math.abs(Math.sin(orbit/2)),co=Math.cos(orbit),so=Math.sin(orbit);
   const horizontal=Math.cos(plane.pitch);
   const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.12,-.072,.072)*horizontal;
-  const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1);
+  const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1)*(1-clamp(around*6,0,1));
   const heading=angleDiff(plane.yaw-turnLag-peek*.17+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
   // The horizon is an unreliable roll reference straight up or down. Hand the
   // camera over to the wings before crossing either pole, including in rear view.
@@ -53,19 +57,23 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0){
   const stableBank=reduced?0:dir*.11*Math.sin(plane.bank);
   const cameraBank=followBank(plane,heading,dir*plane.pitch,fullBank,stableBank,blend,rear,reduced);
   const base=axesFor(heading,dir*plane.pitch,cameraBank);
+  // Move the camera around the jet in the chase frame so the orbit stays
+  // continuous through vertical climbs and loops.
+  const look={x:base.forward.x*co-base.right.x*so,y:base.forward.y*co-base.right.y*so,z:base.forward.z*co-base.right.z*so};
+  const right={x:base.right.x*co+base.forward.x*so,y:base.right.y*co+base.forward.y*so,z:base.right.z*co+base.forward.z*so};
   const lag=reduced?0:clamp(plane.pitch-(plane.pathPitch??plane.pitch),-.5,.5)*.13*horizontal;
-  const anchorY=v.h*(.706-peek*.135),drop=(anchorY-v.cy)/v.f;
-  const loft=.053+lag*dir*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);
+  const anchorY=v.h*(.706-.106*around-peek*.135),drop=(anchorY-v.cy)/v.f;
+  const loft=.053+lag*dir*co*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);
   const tilt=loft+(underbody-loft)*peek,ct=Math.cos(tilt),st=Math.sin(tilt);
-  const forward={x:base.forward.x*ct-base.up.x*st,y:base.forward.y*ct-base.up.y*st,z:base.forward.z*ct-base.up.z*st};
-  const up={x:base.up.x*ct+base.forward.x*st,y:base.up.y*ct+base.forward.y*st,z:base.up.z*ct+base.forward.z*st};
-  const attitude=anglesFor(forward,base.right,heading);
+  const forward={x:look.x*ct-base.up.x*st,y:look.y*ct-base.up.y*st,z:look.z*ct-base.up.z*st};
+  const up={x:base.up.x*ct+look.x*st,y:base.up.y*ct+look.y*st,z:base.up.z*ct+look.z*st};
+  const attitude=anglesFor(forward,right,heading-orbit);
   const speed=plane.speed??398,extension=reduced?0:clamp((speed-398)/330,0,1);
   const boom=34+extension*3.5;
-  const anchorX=v.cx+clamp(turnLag*v.f*.31,-v.w*.025,v.w*.025),offset=(anchorX-v.cx)/v.f;
-  const dx=boom*(-forward.x+drop*up.x-offset*base.right.x);
-  const dy=boom*(-forward.y+drop*up.y-offset*base.right.y);
-  const dz=boom*(-forward.z+drop*up.z-offset*base.right.z);
+  const anchorX=v.cx+clamp(turnLag*v.f*.31,-v.w*.025,v.w*.025)*(1-around),offset=(anchorX-v.cx)/v.f;
+  const dx=boom*(-forward.x+drop*up.x-offset*right.x);
+  const dy=boom*(-forward.y+drop*up.y-offset*right.y);
+  const dz=boom*(-forward.z+drop*up.z-offset*right.z);
   const fraction=clearBoom(plane,dx,dy,dz,boom,heightAt);
   const camera={x:plane.x+dx*fraction,z:plane.z+dz*fraction,alt:plane.alt+dy*fraction,...attitude};
   const modelCamera=fraction>0?camera:{x:plane.x+dx,z:plane.z+dz,alt:plane.alt+dy,...attitude};

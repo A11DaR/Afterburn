@@ -417,6 +417,15 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
 .combat-hud__stores span{display:inline-flex;align-items:center;gap:3px}
 .combat-hud__stores kbd{font:inherit;color:#b6c8b7}
 .combat-hud .hot{color:#ffb08d}
+.orbit-controls{position:absolute;left:2.1%;bottom:3.3%;z-index:2;display:flex;align-items:center;gap:4px;
+  padding:4px;background:#14232bd9;border:1px solid #78938e9c;color:#d0e7df;
+  font:600 clamp(.72rem,.96vw,.86rem)/1.15 var(--mono)}
+.orbit-controls button{width:27px;height:26px;border:1px solid #647f7d;border-radius:2px;
+  background:#233840;color:#e4f3e9;font:inherit;cursor:pointer;touch-action:manipulation}
+.orbit-controls button:is(:hover,:focus-visible,.held){background:#3b5b60;color:#fff}
+.orbit-controls button:focus-visible{outline:2px solid #a6e2d4;outline-offset:1px}
+.orbit-controls span{padding:0 4px;white-space:nowrap}
+.orbit-controls[hidden]{display:none}
 @media(pointer:fine),(pointer:none){
   .viewport:not(.external):not(.rear-view) .combat-hud{inset:auto auto 0 50%;transform:translateX(-50%);
     grid-auto-flow:column;height:var(--deck-strip-height);padding:0 11px;gap:12px;
@@ -442,6 +451,8 @@ h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spac
   .in-flight .weapons .binding{min-width:36px}
   .in-flight .weapons .binding button{height:36px;min-height:36px;padding:4px 7px}
   .in-flight .viewport .notice{bottom:15%}
+  .orbit-controls{bottom:max(71px,calc(env(safe-area-inset-bottom) + 64px))}
+  .orbit-controls button{width:40px;height:38px}
 }
 
 /* Compact wingman cards share the radio panel during a ground sortie. */
