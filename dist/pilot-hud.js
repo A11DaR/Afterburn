@@ -1,4 +1,4 @@
-import {tr} from './interface.js?v=night-13';
+import {tr,PIXEL_FONT} from './interface.js?v=pixel-20';
 import {clamp,project} from './geometry.js?v=camera-4';
 
 const TAU=2*Math.PI;
@@ -7,7 +7,6 @@ const gunWhite='#fff6d8',gunHot='#ffc372';
 const seekerIdle='#b9d6a8',seekerTrack='#ffd184',seekerReady='#ceffa7';
 const gateLight='#9ce9d6',gateDark='#294a49',gateBack='#5c9992';
 const cursorBlue='#a8e2ff';
-const mono='"Consolas","Liberation Mono",monospace';
 const octagon=Array.from({length:8},(_,i)=>{
   const a=(i+.5)*Math.PI/4;return [Math.cos(a),Math.sin(a)];
 });
@@ -41,7 +40,7 @@ export function drawGunPipper(c,x,y,r,hot=false){
 function caption(c,text,x,y,colour,size,width){
   const w=width||Math.ceil(text.length*size*.64+7),h=size+5;
   c.fillStyle='#273739';c.fillRect(Math.round(x-w/2),Math.round(y-h/2),w,h);
-  c.font='bold '+size+'px '+mono;c.textAlign='center';c.textBaseline='middle';
+  c.font='bold '+size+'px '+PIXEL_FONT;c.textAlign='center';c.textBaseline='middle';
   c.fillStyle=colour;c.fillText(text,Math.round(x),Math.round(y)+.5);
 }
 

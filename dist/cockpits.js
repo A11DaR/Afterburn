@@ -1,4 +1,4 @@
-import {tr,flightName} from './interface.js?v=night-13';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
 import {angleDiff,clamp,headingDegrees} from './geometry.js?v=camera-4';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 
@@ -82,7 +82,7 @@ function polygon(ctx,points,color){
   ctx.closePath();ctx.fillStyle=color;ctx.fill();
 }
 function text(ctx,value,x,y,color,size=10,align='left'){
-  ctx.fillStyle=color;ctx.font='bold '+size+'px monospace';ctx.textAlign=align;ctx.textBaseline='middle';
+  ctx.fillStyle=color;ctx.font='bold '+size+'px '+PIXEL_FONT;ctx.textAlign=align;ctx.textBaseline='middle';
   ctx.fillText(value,Math.round(x),Math.round(y));
 }
 function box(ctx,x,y,w,h,body,edge){

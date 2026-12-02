@@ -29,11 +29,11 @@ function localVoice(synth,language,failed,preferredOnly){
 
 export class Radio {
   constructor() {
-    this.enabled=true;this.musicEnabled=true;this.language='ru';
+    this.enabled=true;this.musicEnabled=true;this.language='en';
     try{
       this.enabled=localStorage.getItem('afterburn-audio')!=='off';
       this.musicEnabled=localStorage.getItem('afterburn-music')!=='off';
-      if(localStorage.getItem('afterburn-warning-language')==='en')this.language='en';
+      if(localStorage.getItem('afterburn-warning-language')==='ru')this.language='ru';
     }catch{}
     this.live=false;this.engineAudible=true;this.musicTrack='flight';this.nightOverride=null;this.warning=null;this.queue=new WarningQueue();
     this.playingChips=new Set();this.lastChip=new Map();

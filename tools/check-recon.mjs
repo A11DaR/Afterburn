@@ -27,6 +27,7 @@ for(const id of fleet){
   const rockets=p.rockets,rounds=p.rounds,firstSpeed=p.speed;
   const dossier=AIRCRAFT_DOSSIERS[id],catalogue=hangarLoadout(id,'night');
   assert.ok(dossier.history.length>=2&&dossier.history.every(paragraph=>paragraph.length===2&&paragraph.every(text=>typeof text==='string'&&text.trim())));
+  assert.ok(dossier.fact.length===2&&dossier.fact.every(text=>typeof text==='string'&&text.trim()),id+' needs a fact in both languages');
   if(id!=='bomber'){
     assert.ok(dossier.specs.speed.value>0&&dossier.specs.ceiling>0&&dossier.specs.range>0);
     assert.ok(dossier.sources.every(([url])=>url.startsWith('https://'))&&dossier.sources.length>0);

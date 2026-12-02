@@ -1,4 +1,4 @@
-import {tr,flightName} from './interface.js?v=night-13';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=desert-10';
 
@@ -19,7 +19,7 @@ function stroke(c,points,color,w=1){
 }
 function pixel(c,x,y,w,h,fill){c.fillStyle=fill;c.fillRect(snap(x),snap(y),Math.max(1,snap(w)),Math.max(1,snap(h)));}
 function caption(c,value,x,y,fill,pt){
-  c.font='bold '+pt+'px monospace';c.textAlign='center';c.textBaseline='middle';
+  c.font='bold '+pt+'px '+PIXEL_FONT;c.textAlign='center';c.textBaseline='middle';
   c.fillStyle='#302415';c.fillText(value,snap(x)+1,snap(y)+1);
   c.fillStyle=fill;c.fillText(value,snap(x),snap(y));
 }

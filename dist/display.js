@@ -1,13 +1,13 @@
-import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=effects-19';
+import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=pixel-20';
 import {RenderBudget} from './render-budget.js?v=smooth-14';
-import {tr,decimal,flightName} from './interface.js?v=night-13';
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=night-13';
+import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=pixel-20';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=pixel-20';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=flaps-15';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=effects-19';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=pixel-20';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=effects-19';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=pixel-20';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=night-13';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=pixel-20';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
 import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=orbit-16';
@@ -17,13 +17,12 @@ import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=orbit-16';
-import {drawSupportF35} from './support-f35.js?v=launch-8';
-import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=night-13';
+import {drawSupportF35} from './support-f35.js?v=pixel-20';
+import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=pixel-20';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
-const mono='"Consolas","Liberation Mono",monospace';
 const shadowOutline=[[0,6],[.8,2.1],[4.9,-1.1],[4.8,-1.9],[1.45,-1.3],[1.3,-3.2],
   [2.45,-4.35],[1.1,-4.15],[.6,-4.8],[-.6,-4.8],[-1.1,-4.15],[-2.45,-4.35],
   [-1.3,-3.2],[-1.45,-1.3],[-4.8,-1.9],[-4.9,-1.1],[-.8,2.1]];
@@ -54,7 +53,7 @@ function drawGunTrace(c,jet,model,progress,seed){
   c.restore();
 }
 function label(c,text,x,y,col,size=8,align='center'){
-  c.fillStyle=col;c.font='bold '+integer(size)+'px '+mono;c.textAlign=align;c.textBaseline='middle';c.fillText(text,integer(x),integer(y));
+  c.fillStyle=col;c.font='bold '+integer(size)+'px '+PIXEL_FONT;c.textAlign=align;c.textBaseline='middle';c.fillText(text,integer(x),integer(y));
 }
 function brackets(c,x,y,half,col,arm=5) {
   for(const sx of [-1,1])for(const sy of [-1,1]){
@@ -104,7 +103,7 @@ export class Display {
     this.scenery.cloudLayer=(ctx,cam,view,time)=>this.coast.sky(ctx,cam,view,time);this.fx=[];this.clock=0;this.demoTime=0;this.endAge=0;this.impact=null;
     this.reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.external=false;this.orbit=this.orbitTarget=0;
-    this.warningLanguage='ru';this.budget=new RenderBudget();this.dirty=true;
+    this.warningLanguage='en';this.budget=new RenderBudget();this.dirty=true;
     this.resize();
   }
   setExternal(value){
@@ -266,7 +265,7 @@ export class Display {
     if(chase){
       if(!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
         const gear=game.raid?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):0;
-        drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost&&!ground,speed:game.speed,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
+        drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
           wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
           aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle},game.modelId);
       }
@@ -370,7 +369,7 @@ export class Display {
     // Independent depth-tested F-35I mesh; same pixel shading as the player's Hornet.
     drawSupportF35(c,{x:p.x,y:p.y,span,bank:jet.bank*Math.cos(aspect)-cam.bank,
       attitude:clamp(jet.pitch-elev-.49,-1.2,1.2),slip:rear?angleDiff(aspect,Math.PI):aspect,rear,
-      boost:true,speed:650,throttle:650,time:this.clock,reduced:this.reduce,bay:jet.fire?launchPhase(jet.fire.age,true).door:0});
+      boost:true,throttle:650,time:this.clock,reduced:this.reduce,bay:jet.fire?launchPhase(jet.fire.age,true).door:0});
     if(jet.fire){
       const hit=project(jet.fire,cam,v);
       const rack=mountedMissilePoint({...p,span,viewAxes:contactAxes(jet,cam)},'f35',{x:.11,y:-.17,z:.03});
@@ -410,7 +409,8 @@ export class Display {
       if(w.crashed||!p.visible||p.depth<5||p.x< -95||p.x>v.w+95||p.y< -70||p.y>v.h+65||game.terrainBetween(cam,w))continue;
       const size=clamp(v.f*13/p.depth,8,130);
       drawInterceptContact(c,p.x,p.y,size,0,0,w.model,0,{viewAxes:contactAxes(w,cam),
-        powered:w.hp>0,onFire:w.hp<45,rounds:0,time:this.clock,reduced:this.reduce});
+        powered:w.hp>0,onFire:w.hp<45,rounds:0,time:this.clock,reduced:this.reduce,
+        throttle:w.speed});
       if(w.fire>0&&w.aim){
         const at=project(w.aim,cam,v),t=1-w.fire/.31;
         const start=[p.x+(at.x-p.x)*Math.max(0,t-.21),p.y+(at.y-p.y)*Math.max(0,t-.21)];
@@ -466,13 +466,14 @@ export class Display {
     }
     if(b.role||b.model){
       drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.model??b.role,Math.asin(viewHeight),
-        {viewAxes:contactAxes(b,cam),boost:b.model&&b.speed>65,time:this.clock,reduced:this.reduce,rounds:b.enemyRockets??(b.model?Math.max(0,2-(b.shotsFired??0)):0),showMounts:true});
+        {viewAxes:contactAxes(b,cam),boost:b.speed>65,powered:b.hp>0,throttle:210+clamp((b.speed-18)*12,0,546),
+          time:this.clock,reduced:this.reduce,rounds:b.enemyRockets??(b.model?Math.max(0,2-(b.shotsFired??0)):0),showMounts:true});
     }else{
       c.save();c.translate(integer(p.x),integer(p.y));c.rotate(tilt);
       c.drawImage(this.art.jets,frame*112,(row+(b.slot%2)*5)*112,112,112,-size/2,-size/2,size,size);
       c.restore();
     }
-    if(ca>.48 && b.speed>48){
+    if((!b.role&&!b.model||size<12)&&ca>.48&&b.speed>48){
       const exhaust=project({x:b.x-sx*4,z:b.z-cz*4,alt:b.alt-.55},cam,v);
       if(exhaust.visible)dot(c,exhaust.x,exhaust.y,clamp(size*.015,.65,2.4),'#ffd19c');
     }

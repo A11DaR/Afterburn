@@ -1,7 +1,9 @@
+import {drawEngineExhaust} from './night-art.js?v=pixel-20';
+
 // A small, depth-tested pixel sprite from an original faceted airframe. X is starboard,
 // Y is up, and Z points toward the nose. Independent ally airframe.
 const W=310,H=268,CX=155,CY=135,PIXELS=12,MODEL_SPAN=10.56;
-const BODY=0,FLAME=2,FIRE=4,CORE=5,FLAP=6,BAY=7;
+const BODY=0,FLAP=6,BAY=7;
 const hingeAt=x=>-2.39+(Math.abs(x)-1.77)*.239;
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
@@ -102,14 +104,13 @@ for(const s of [-1,1]){
     decal([[2.21,-4.80],[2.31,-4.87],[2.36,-5.77],[2.25,-5.78]],'4d79ab');
   }
 }
-// Single circular exhaust and layered flame; no second engine.
+// Single circular exhaust with its attachment point in half-span units.
+const nozzle=[[0,0,-6.96/(MODEL_SPAN/2),.69/(MODEL_SPAN/2)]];
 const steel=['59616a','818580','90928a','616d72','47515b','4a535c','59626b','70797c'];
 loft([ring(0,0,-5.72,.78,.69),ring(0,0,-6.29,.72,.66),ring(0,0,-6.86,.66,.61),ring(0,0,-6.94,.69,.64)],steel);
 face(ring(0,0,-6.95,.69,.64),'333b41',BODY,[0,0,-1]);
 face(ring(0,0,-6.96,.54,.48),'817266',BODY,[0,0,-1]);
 face(ring(0,0,-6.97,.43,.38),'3e3835',BODY,[0,0,-1]);
-face(ring(0,0,-6.98,.23,.20),'d39765',CORE,[0,0,-1],true);
-loft([ring(0,0,-6.96,.48,.43),ring(0,0,-7.65,.31,.29),ring(0,0,-8.74,.12,.11),ring(0,0,-9.18,.01,.01)],['e58d59','ffd087','ffe4a5','f4b576','bd7781','bd7980','e19061','ffbf77'],FLAME,true);
 const count=vertices.length,screenX=new Float32Array(count),screenY=new Float32Array(count),screenZ=new Float32Array(count);
 const depth=new Float32Array(W*H),ce=Math.cos(.49),se=Math.sin(.49);
 let surface,mask,lastFrame='';
@@ -146,13 +147,14 @@ function triangle(a,b,c,colour,pixels){
   }
 }
 
-function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,onFire,powered,flapAngle,bay){
+function render(frame,bank,pitch,slip,front,lost,age,reduced,flapAngle,bay){
   const cb=Math.cos(bank),sb=Math.sin(bank),cp=Math.cos(pitch),sp=Math.sin(pitch),ch=Math.cos(slip),sh=Math.sin(slip);
   // Rotated local unit axes, then the elevated observer basis and fixed high-left sun.
   const axes=[[cb*ch+sb*sp*sh,-sb*cp,cb*-sh+sb*sp*ch],[sb*ch-cb*sp*sh,cb*cp,-sb*sh-cb*sp*ch],[cp*sh,sp,cp*ch]];
   const hand=front?-1:1;
   const xx=axes.map(a=>hand*a[0]*PIXELS),yy=axes.map(a=>-(a[1]*ce+hand*a[2]*se)*PIXELS);
   const zz=axes.map(a=>a[1]*se-hand*a[2]*ce),sun=axes.map(a=>-.48*a[0]+.82*a[1]+.30*a[2]);
+  frame.exhaust={xx,yy,towardTail:-zz[2]};
   const t=clamp(age,0,1.4),breakTime=reduced ? .30 : t;
   const twist=lost*breakTime*3.7,tw=Math.cos(twist),sw=Math.sin(twist),flip=breakTime*2.4,cf=Math.cos(flip),sf=Math.sin(flip);
   const doorCos=Math.cos(bay*1.36),doorSin=Math.sin(bay*1.36);
@@ -169,10 +171,6 @@ function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,on
       z=hinge+dz*Math.cos(a)-dy*Math.sin(a);y=.034+dy*Math.cos(a)+dz*Math.sin(a);
       part=Math.sign(part);
     }
-    if(part===FLAME||part===FIRE){
-      if((part===FLAME&&!burn)||(part===FIRE&&!onFire))continue;
-      z=-6.96+(z+6.96)*flameLength;
-    }
     if(Math.abs(part)===3&&part/3!==lost)continue;
     if(lost&&part===lost){
       if(age>1.34)continue;
@@ -187,8 +185,7 @@ function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,on
   }
   depth.fill(-Infinity);mask.fill(0);frame.rgba.fill(0);
   for(const f of faces){
-    if((f.part===FLAME&&!burn)||(f.part===FIRE&&!onFire)||(f.part===CORE&&!powered)||
-      (Math.abs(f.part)===3&&f.part/3!==lost)||(lost&&(f.part===lost||f.part===lost*FLAP)&&age>1.34))continue;
+    if((Math.abs(f.part)===3&&f.part/3!==lost)||(lost&&(f.part===lost||f.part===lost*FLAP)&&age>1.34))continue;
     const light=f.nx*sun[0]+f.ny*sun[1]+f.nz*sun[2];
     const colour=f.ramp[f.glow?10:clamp(Math.round(6+6*light),0,12)],ids=f.indices;
     for(let j=2;j<ids.length;j++)triangle(ids[0],ids[j-1],ids[j],colour,frame.rgba);
@@ -202,18 +199,19 @@ function render(frame,bank,pitch,slip,front,burn,flameLength,lost,age,reduced,on
   frame.context.putImageData(frame.image,0,0,left,top,right-left+1,bottom-top+1);
 }
 
-export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false,boost=false,speed=398,throttle=398,wingLoss=null,time=0,reduced=false,onFire=false,powered=true,flapAngle=0,bay=0}){
+export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false,boost=false,throttle=398,wingLoss=null,time=0,reduced=false,powered=true,flapAngle=0,bay=0}){
   if(!(span>0))return;
   const frame=target(ctx),side=wingLoss?.side||0,age=wingLoss?.age||0;
-  const power=clamp((throttle-210)/546,0,1),flow=clamp((speed-180)/620,0,1);
-  const phase=reduced?0:Math.floor(time*11)%8;
-  const flicker=Math.sin(phase*2.3);
-  const length=onFire ? .96+.16*flicker : .80+power*.32+flow*.14+.10*flicker;
   const flap=Math.round(flapAngle);
-  const key=[Math.round(bank*480),Math.round(attitude*480),Math.round(slip*480),rear,boost,onFire,powered,boost||onFire?Math.round(length*100):0,side,side?Math.round(age*90):0,reduced,flap,Math.round(bay*60)].join('/');
-  if(key!==lastFrame){render(frame,bank,attitude,slip,rear,boost,length,side,age,reduced,onFire,powered,flap,bay);lastFrame=key;}
+  const key=[Math.round(bank*480),Math.round(attitude*480),Math.round(slip*480),rear,side,side?Math.round(age*90):0,reduced,flap,Math.round(bay*60)].join('/');
+  if(key!==lastFrame){render(frame,bank,attitude,slip,rear,side,age,reduced,flap,bay);lastFrame=key;}
   const [left,top,width,height]=frame.bounds,k=span/(PIXELS*MODEL_SPAN);
+  const {xx,yy,towardTail}=frame.exhaust,scale=span/(2*PIXELS);
+  const at=(u,h,z)=>({x:x+scale*(u*xx[0]+h*xx[1]+z*xx[2]),y:y+scale*(u*yy[0]+h*yy[1]+z*yy[2])});
+  const plume={span,time,reduced,powered,boost,throttle},inFront=towardTail>.12;
+  if(!inFront)drawEngineExhaust(ctx,at,nozzle,plume,'blue');
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.drawImage(frame.canvas,left,top,width,height,Math.round(x+(left-CX)*k),Math.round(y+(top-CY)*k),Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
   ctx.restore();
+  if(inFront)drawEngineExhaust(ctx,at,nozzle,plume,'blue',towardTail);
 }

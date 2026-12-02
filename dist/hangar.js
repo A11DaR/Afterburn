@@ -1,5 +1,5 @@
-import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=stories-18';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=effects-19';
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=pixel-20';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=pixel-20';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {INTERCEPTORS} from './intercept.js?v=flaps-15';
@@ -8,7 +8,7 @@ import {missileStations} from './missile-stores.js?v=night-13';
 import {Flight} from './flight.js?v=orbit-16';
 import {MISSIONS} from './missions.js?v=orbit-16';
 import {angleDiff} from './geometry.js?v=camera-4';
-import {tr,flightName,interfaceLanguage} from './interface.js?v=night-13';
+import {tr,flightName,interfaceLanguage} from './interface.js?v=pixel-20';
 
 const ids=Object.keys(AIRCRAFT_DOSSIERS);
 const modeName=mode=>flightName(MISSIONS[mode].name);
@@ -89,6 +89,7 @@ function showSpecs(panel,record){
 function showHistory(panel,record){
   const story=node('div',null,'hangar-story');
   story.append(...record.history.map(paragraph=>node('p',copy(paragraph))));
+  story.append(node('p',copy(record.fact),'hangar-fact'));
   panel.replaceChildren(story);
 }
 

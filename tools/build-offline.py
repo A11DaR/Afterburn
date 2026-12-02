@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
-MIME = {".png": "image/png", ".ttf": "font/ttf", ".wav": "audio/wav", ".json": "application/json"}
+MIME = {".png": "image/png", ".ttf": "font/ttf", ".woff": "font/woff", ".wav": "audio/wav", ".json": "application/json"}
 IMAGES = ["terrain.png", "horizon.png", "bandits.png", "coast.png", "icon.png"]
+FONTS = ["afterburn-grid.ttf", "afterburn-pixel.woff"]
 OFFLINE_POLICY = (
     "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; "
     "img-src data:; font-src data:; connect-src data:; base-uri 'none'; form-action 'none'"
@@ -26,7 +27,7 @@ def replace_once(source, old, new):
 
 def build():
     art = DIST / "art"
-    active = [art / name for name in IMAGES + ["palette.json", "afterburn-grid.ttf"]]
+    active = [art / name for name in IMAGES + ["palette.json"]]
     active.extend(sorted((art / "voice").rglob("*.wav")))
     assets = {
         path.relative_to(DIST).as_posix(): data_url(MIME[path.suffix], path.read_bytes())
@@ -41,13 +42,17 @@ def build():
         modules["afterburn/" + path.name] = data_url("text/javascript", source.encode("utf-8"))
 
     css = (DIST / "style.css").read_text(encoding="utf-8")
-    css = replace_once(css, "art/afterburn-grid.ttf", assets["art/afterburn-grid.ttf"])
+    for name in FONTS:
+        font = art / name
+        css = replace_once(css, f"art/{name}", data_url(MIME[font.suffix], font.read_bytes()))
     page = (DIST / "index.html").read_text(encoding="utf-8")
     page = replace_once(page, '<head>', f'<head>\n<meta http-equiv="Content-Security-Policy" content="{OFFLINE_POLICY}">')
     page = re.sub(r'(style\.css|main\.js)\?v=[a-zA-Z0-9_.-]+', r"\1", page)
     page = re.sub(r'<link rel="preload"[^>]+>\s*', "", page)
     page = replace_once(page, 'href="art/icon.png"', 'href="' + assets["art/icon.png"] + '"')
     page = replace_once(page, '<link rel="stylesheet" href="style.css">', "<style>" + css + "</style>")
+    license_text = (art / "pixelify-OFL.txt").read_text(encoding="utf-8")
+    page = replace_once(page, '</head>', f'<script type="text/plain" id="pixel-font-license">\n{license_text}</script>\n</head>')
     compact = (",", ":")
     boot = "<script>globalThis.afterburnGameAssets=" + json.dumps(assets, separators=compact) + ";</script>\n"
     boot += '<script type="importmap">' + json.dumps({"imports": modules}, separators=compact) + "</script>\n"

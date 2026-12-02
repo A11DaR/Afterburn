@@ -1,8 +1,10 @@
 @font-face{font-family:Grid;src:url('art/afterburn-grid.ttf') format('truetype');font-weight:400;font-display:swap}
-:root{color-scheme:dark;--bg:#111719;--panel:#192124;--edge:#384245;--soft:#a2adae;--text:#f2eee3;--orange:#ffab61;--green:#a8d8a1;--mono:"IBM Plex Mono","Cascadia Mono","Consolas","Liberation Mono",monospace;--sans:"Inter",Arial,sans-serif}
+@font-face{font-family:"Afterburn Pixel";src:url('art/afterburn-pixel.woff') format('woff');font-weight:400 700;font-display:swap}
+:root{color-scheme:dark;--bg:#111719;--panel:#192124;--edge:#384245;--soft:#a2adae;--text:#f2eee3;--orange:#ffab61;--green:#a8d8a1;--pixel:"Afterburn Pixel",monospace;--mono:var(--pixel);--sans:var(--pixel)}
 *{box-sizing:border-box}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px}
+select,option,optgroup,input,kbd{font-family:inherit}
 button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 button:focus-visible,canvas:focus-visible{outline:2px solid #ffce94;outline-offset:3px}
 button[hidden],[hidden]{display:none!important}
@@ -38,7 +40,7 @@ canvas[data-icon]{image-rendering:pixelated;display:block;flex:none}
 .menu{position:absolute;top:clamp(25px,10%,78px);left:clamp(24px,5.4%,100px);max-width:min(49%,650px);display:flex;align-items:flex-start;flex-direction:column;text-shadow:0 2px #1b202147;z-index:2}
 .kicker{font:700 clamp(.7rem,.86vw,.93rem) var(--mono);letter-spacing:.18em;color:#ffc189;gap:10px;margin-bottom:clamp(11px,1.9vh,24px)}
 .kicker>span:first-child{width:23px;height:2px;background:var(--orange)}
-h1{font:400 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 Grid,var(--mono);letter-spacing:-.07em;margin:0;color:#fff2d9;text-shadow:.057em .057em 0 #3a3736;white-space:nowrap}
+h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:-.025em;margin:0;color:#fff2d9;text-shadow:.057em .057em 0 #3a3736;white-space:nowrap}
 .menu p{color:#ebe8dd;font:500 clamp(.9rem,1.2vw,1.2rem)/1.47 var(--sans);max-width:30ch;margin:clamp(10px,2vh,23px) 0 clamp(14px,2.8vh,29px)}
 .primary{font:700 clamp(.85rem,1vw,1.05rem) var(--mono);gap:12px;line-height:1.15;background:#ffac63;color:#221e19;border:0;border-bottom:3px solid #ae633c;min-height:clamp(40px,5.9vh,55px);padding:0 14px;letter-spacing:.02em;border-radius:1px;text-shadow:none;box-shadow:0 2px 0 #25262559}
 .primary canvas{width:14px;height:14px}.primary:hover{background:#ffc485}.primary:active{transform:translateY(2px);border-bottom-width:1px}.primary:disabled{opacity:.72;cursor:progress}
@@ -396,6 +398,7 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .hangar-note,.hangar-game-note{margin:12px 0 0;color:#bacad1;font:.87rem/1.48 var(--sans)}
 .hangar-game-note{margin:0 0 10px;color:#e1e9e9}
 .hangar-story{max-width:47ch;color:#dfe8ec;font:1rem/1.6 var(--sans)}
+.hangar-fact{padding:8px 12px;border-left:2px solid #edba88;background:#f1bd8710;color:#ffddb4}
 .hangar-story p{margin:0}
 .hangar-story p+p{margin-top:1em}
 .hangar-sources{margin-top:14px;color:#bbcdd5;font:.83rem/1.35 var(--sans)}

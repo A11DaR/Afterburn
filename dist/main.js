@@ -2,11 +2,11 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=effects-19';
+import {drawAircraftCard} from './intercept-art.js?v=pixel-20';
 import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=orbit-16';
 import {loadArt} from './scenery.js?v=orbit-16';
-import {Display} from './display.js?v=effects-19';
-import {Radio} from './audio.js?v=smooth-14';
+import {Display} from './display.js?v=pixel-20';
+import {Radio} from './audio.js?v=pixel-20';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
@@ -14,10 +14,10 @@ import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=flaps-15';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
 import {bindPointControls} from './pilot-input.js?v=orbit-16';
-import {HangarScene} from './hangar-scene.js?v=effects-19';
-import {bindHangar} from './hangar.js?v=effects-19';
+import {HangarScene} from './hangar-scene.js?v=pixel-20';
+import {bindHangar} from './hangar.js?v=pixel-20';
 import {RECON_AIRFRAMES} from './recon.js?v=flaps-15';
-import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish} from './interface.js?v=night-13';
+import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=pixel-20';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -833,7 +833,8 @@ function frame(now){
 async function init(){
   loadError=false;ui.launch.disabled=true;setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   try{
-    const [art]=await Promise.all([loadArt(),document.fonts.ready]);display=new Display(ui.world,art);
+    const hudFont=document.fonts.load('700 16px '+PIXEL_FONT).catch(()=>[]);
+    const [art]=await Promise.all([loadArt(),document.fonts.ready,hudFont]);display=new Display(ui.world,art);
     game.coastalHeightAt=(x,z)=>display.scenery.heightAt(x,z);
     cameraState();paintedMask=-1;
     screen();ui.launch.disabled=false;

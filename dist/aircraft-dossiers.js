@@ -19,10 +19,13 @@ export const AIRCRAFT_DOSSIERS={
       ['Первый Super Hornet взлетел в ноябре 1995 года. Из проекта выросли одноместный F/A-18E и двухместный F/A-18F. В 2001 году VFA-115 стала первой эскадрильей, готовой к службе на новом самолёте.',
         'The first Super Hornet flew in November 1995. The program produced the single-seat E and two-seat F. In 2001, VFA-115 became the first squadron ready for operational service on the new aircraft.']
     ],
+    fact:["В год своего 75-летия, в 2021-м, группа Blue Angels перешла на Super Hornet. Новый самолёт занял место в их знаменитом строю из шести машин.",
+      "For their 75th anniversary in 2021, the Blue Angels switched to the Super Hornet. The jet took its place in their signature six-aircraft delta formation."],
     play:['Плавно входит в вираж и уверенно держит крен.',
       'Banks smoothly and stays steady through turns.'],
     sources:[
-      ['https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2383479/fa-18a-d-hornet-and-fa-18ef-super-hornet-strike-fighter/','ВМС США','U.S. Navy']
+      ['https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2383479/fa-18a-d-hornet-and-fa-18ef-super-hornet-strike-fighter/','ВМС США','U.S. Navy'],
+      ["https://www.blueangels.navy.mil/history/","ВМС США · История Blue Angels","U.S. Navy · Blue Angels history"]
     ]
   },
   f16:{
@@ -37,6 +40,8 @@ export const AIRCRAFT_DOSSIERS={
       ['General Dynamics задумывала YF-16 как лёгкий и отзывчивый истребитель. В 1984 году взлетел F-16C. Обновлённая кабина и новый радар помогли лёгкому истребителю взять на себя больше задач.',
         'General Dynamics designed the YF-16 as a light, responsive fighter. In 1984, the F-16C flew with a revised cockpit and a new radar that helped the lightweight jet take on more roles.']
     ],
+    fact:["У F-16 ручка управления находится справа, а спинка кресла откинута на 30°. Такую кабину спроектировали, чтобы пилоту было легче управлять самолётом при больших перегрузках.",
+      "The F-16 has a control stick on the pilot’s right and a seat reclined by 30°. That cockpit layout helps the pilot stay in control under high G."],
     play:['Быстро перекладывается из крена в крен, поэтому легко менять направление в дуэли.',
       'Rolls quickly from one bank to the other, making it easy to change direction in a duel.'],
     sources:[
@@ -57,11 +62,14 @@ export const AIRCRAFT_DOSSIERS={
       ['Победивший прототип ещё предстояло довести до серии. Первый F-22A полетел в 1997 году. В 2005 году Raptor достиг начальной боевой готовности.',
         'The winning prototype still had to become a production aircraft. The first F-22A flew in 1997, and the Raptor reached initial operational capability in 2005.']
     ],
+    fact:["У двух соперников оказался общий испытатель. Пол Метц впервые поднял в воздух YF-23 в 1990 году, а семь лет спустя выполнил первый полёт F-22A.",
+      "The two rivals shared a test pilot. Paul Metz made the YF-23’s maiden flight in 1990, then flew the first F-22A seven years later."],
     play:['Самый дальний радар среди самолётов, доступных игроку в догфайте.',
       'The longest radar reach among the player’s aircraft in Dogfight.'],
     sources:[
       [airforce(104506,'f-22-raptor'),...usaf],
-      ['https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196040/lockheed-martin-f-22a-raptor/','Национальный музей ВВС США','National Museum of the U.S. Air Force']
+      ['https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196040/lockheed-martin-f-22a-raptor/','Национальный музей ВВС США','National Museum of the U.S. Air Force'],
+      ["https://www.nationalmuseum.af.mil/Upcoming/Press-Room/News/Article/630273/former-test-pilot-paul-metz-to-speak-about-the-f-22-raptor-at-the-national-muse/","Национальный музей ВВС США · Пол Метц","National Museum of the U.S. Air Force · Paul Metz"]
     ]
   },
   f35:{
@@ -76,6 +84,8 @@ export const AIRCRAFT_DOSSIERS={
       ['В 2016 году первый F-35I представили в Форт-Уэрте. Затем самолётам и экипажам предстояло освоиться на базе Неватим. В конце 2017 года израильские ВВС объявили парк Adir готовым к службе.',
         'The first F-35I was unveiled in Fort Worth in 2016. The aircraft and their crews then had to settle in at Nevatim. In late 2017, the Israeli Air Force declared its Adir fleet operational.']
     ],
+    fact:["Израильские ВВС выбрали для самолёта имя Adir, что на иврите означает «могучий».",
+      "Israel’s air force chose its own name for the jet. Adir means “mighty one” in Hebrew."],
     play:['Доступен для свободного полёта в ночной разведке. В других вылетах может появиться как самолёт поддержки.',
       'Flyable in Night Recon and can appear as a support aircraft in other sorties.'],
     sources:[
@@ -97,12 +107,15 @@ export const AIRCRAFT_DOSSIERS={
       ['9 сентября 1964 года взлетел Е-155П-1, прототип перехватчика МиГ-25П. На той же основе появились разведывательные версии, для которых скорость и высота были столь же важны.',
         'On September 9, 1964, the Ye-155P-1 flew for the first time. It became the MiG-25P interceptor. MiG-25 reconnaissance variants grew out of the same design, with speed and altitude just as central to their role.']
     ],
+    fact:["31 августа 1977 года Александр Федотов на специально подготовленном МиГ-25 поднялся на 37 650 м. Международная авиационная федерация зарегистрировала этот полёт как абсолютный рекорд высоты для самолётов.",
+      "On August 31, 1977, Alexandr Fedotov reached 37,650 m in a specially prepared MiG-25. The Fédération Aéronautique Internationale ratified the flight as an absolute altitude record for powered aeroplanes."],
     play:['Сильный разгон на прямой и широкие виражи. В перехвате задача — выйти на эшелон 25 км.',
       'Strong acceleration in a straight line and broad turns. Intercept takes you up to the 25 km flight level.'],
     sources:[
       ['https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196331/mikoyan-gurevich-mig-25/','Национальный музей ВВС США','National Museum of the U.S. Air Force'],
       ['https://www.testpilot.ru/russia/mikoyan/mig/25/mig25_1_e.htm','Testpilot · МиГ-25П','Testpilot · MiG-25P'],
-      ['https://www.redstar.gr/en/russian-aerial-means/aircraft/mikoyan-gurevich/mig-25p-interceptor-fighter.html','Redstar · МиГ-25П','Redstar · MiG-25P']
+      ['https://www.redstar.gr/en/russian-aerial-means/aircraft/mikoyan-gurevich/mig-25p-interceptor-fighter.html','Redstar · МиГ-25П','Redstar · MiG-25P'],
+      ["https://www.fai.org/news/day-history-alexandr-fedotov-flies-record-books","FAI · Рекорд Александра Федотова","FAI · Alexandr Fedotov’s record"]
     ]
   },
   f15c:{
@@ -117,12 +130,15 @@ export const AIRCRAFT_DOSSIERS={
       ['Первый F-15A взлетел на базе Эдвардс в 1972 году. Через семь лет появился F-15C. Одним из главных изменений стал увеличенный внутренний запас топлива, позволивший Eagle дольше оставаться в воздухе.',
         'The first F-15A flew at Edwards Air Force Base in 1972. The F-15C followed seven years later. A key change was additional internal fuel, which let the Eagle stay in the air longer.']
     ],
+    fact:["Ещё до появления F-15C ранний F-15A по прозвищу Streak Eagle подготовили к рекордным полётам. Его оставили без краски, чтобы снизить массу. За чуть больше двух недель в 1975 году самолёт установил восемь рекордов скороподъёмности.",
+      "Before the F-15C arrived, an early F-15A nicknamed Streak Eagle was prepared for record flights. Its bare metal finish saved weight. It set eight time-to-climb records in just over two weeks in 1975."],
     play:['Быстро отзывается на управление в наборе высоты и легко доворачивает к цели.',
       'Responds quickly to control inputs in the climb and turns readily toward a contact.'],
     sources:[
       [airforce(104501,'f-15-eagle'),...usaf],
       ['https://www.eglin.af.mil/Portals/56/documents/history/AFD-141104-028.pdf','Авиабаза Эглин · F-15C','Eglin Air Force Base · F-15C'],
-      ['https://www.aftc.af.mil/News/On-This-Day-in-Test-History/Article-Display-Test-History/Article/2517413/march-28-1983-f-15-flew-first-of-27-test-flights/','Центр лётных испытаний ВВС США','U.S. Air Force Test Center']
+      ['https://www.aftc.af.mil/News/On-This-Day-in-Test-History/Article-Display-Test-History/Article/2517413/march-28-1983-f-15-flew-first-of-27-test-flights/','Центр лётных испытаний ВВС США','U.S. Air Force Test Center'],
+      ["https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197972/mcdonnell-douglas-f-15-streak-eagle/","Национальный музей ВВС США · Streak Eagle","National Museum of the U.S. Air Force · Streak Eagle"]
     ]
   },
   su27:{
@@ -137,11 +153,14 @@ export const AIRCRAFT_DOSSIERS={
       ['Переработанный Т-10С взлетел в 1981 году. Из него вырос серийный Су-27, а та же конструкция дала начало двухместному Су-30 и палубному Су-33.',
         'The redesigned T-10S flew in 1981 and became the production Su-27. That same design eventually led to the two-seat Su-30 and the carrier-based Su-33.']
     ],
+    fact:["Для рекордов один Су-27 превратили в П-42. В октябре 1986 года Виктор Пугачёв набрал на нём 3 000 м за 25,37 секунды.",
+      "One Su-27 was turned into the P-42 record aircraft. In October 1986, Viktor Pugachev took it to 3,000 m in 25.37 seconds."],
     play:['Первый соперник в догфайте. Разгоняется на прямой и разворачивается по широкой дуге.',
       'The first Dogfight opponent. It accelerates on the straight and turns in broad arcs.'],
     sources:[
       ['https://www.rostec.ru/media/news/istrebitel-su-27-bezgranichnyy-potentsial/','Ростех · История Су-27','Rostec · Su-27 history'],
-      ['https://abovetenthousand.com/en/aircraft/sukhoi-su-27/su-27sk/','Above Ten Thousand · Су-27СК','Above Ten Thousand · Su-27SK']
+      ['https://abovetenthousand.com/en/aircraft/sukhoi-su-27/su-27sk/','Above Ten Thousand · Су-27СК','Above Ten Thousand · Su-27SK'],
+      ["https://www.rostec.ru/media/news/vyshe-bystree-dalshe-aviarekordy-nashey-strany-chast-ii/","Ростех · Рекорды П-42","Rostec · P-42 records"]
     ]
   },
   su30:{
@@ -156,11 +175,14 @@ export const AIRCRAFT_DOSSIERS={
       ['Опыт экспортного проекта использовали при создании Су-30СМ для российских ВВС. Самолёт унаследовал от МКИ переднее оперение и двигатели, способные менять направление тяги. Первый Су-30СМ взлетел в 2012 году.',
         'The export program informed the Su-30SM for the Russian Air Force. It inherited the MKI’s canards and thrust-vectoring engines. The first Su-30SM flew in 2012.']
     ],
+    fact:["В октябре 2016 года пилотажная группа «Русские витязи» получила первую четвёрку Су-30СМ. Из Иркутска в Кубинку новые двухместные машины перегнали сами пилоты группы.",
+      "In October 2016, the Russian Knights aerobatic team received its first four Su-30SMs. The team’s own pilots flew the two-seaters from Irkutsk to their home airfield at Kubinka."],
     play:['Второй соперник в догфайте, часто меняет высоту. В перехвате Су-30СМ сопровождают бомбардировщик.',
       'The second Dogfight opponent often changes altitude. Su-30SMs escort the bomber in Intercept.'],
     sources:[
       ['https://uacrussia.ru/ru/aircraft/lineup/lineup/su-30sme/',...uac],
-      ['https://rostec.ru/media/news/istrebitel-su-30sm2-gospodstvo-v-vozdukhe/','Ростех · Семейство Су-30','Rostec · Su-30 family']
+      ['https://rostec.ru/media/news/istrebitel-su-30sm2-gospodstvo-v-vozdukhe/','Ростех · Семейство Су-30','Rostec · Su-30 family'],
+      ["https://www.interfax.ru/russia/532482","Интерфакс · «Русские витязи»","Interfax · Russian Knights"]
     ]
   },
   su35:{
@@ -173,9 +195,14 @@ export const AIRCRAFT_DOSSIERS={
       ['Прототип поднялся в воздух 19 февраля 2008 года. В следующем году российские ВВС заказали первые серийные Су-35С.',
         'The prototype flew on February 19, 2008. The following year brought the first Russian Air Force production order for the Su-35S.']
     ],
+    fact:["Имя Су-35 использовали дважды. В 1990-х так называли Су-27М, который предлагали на экспорт. Современный Су-35С появился позже как новая модернизация семейства Flanker.",
+      "The Su-35 name has two lives. It was first used in the 1990s for the Su-27M offered for export. The modern Su-35S came later as a new development of the Flanker family."],
     play:['Финальный соперник в догфайте. Быстро перекладывает крен и держит скорость при смене направления.',
       'The final Dogfight opponent. It rolls quickly and carries speed when changing direction.'],
-    sources:[['https://uacrussia.ru/ru/aircraft/lineup/lineup/su-35/',...uac]]
+    sources:[
+      ['https://uacrussia.ru/ru/aircraft/lineup/lineup/su-35/',...uac],
+      ["https://www.cna.org/archive/CNA_Files/pdf/iop-2020-u-028810-final.pdf#page=14","CNA · Эволюция семейства Су-27","CNA · Evolution of the Su-27 family"]
+    ]
   },
   a10:{
     title:'A-10C Thunderbolt II',country:US,designer:'Fairchild Republic',role:['Штурмовик непосредственной поддержки','Close-air-support aircraft'],
@@ -187,12 +214,15 @@ export const AIRCRAFT_DOSSIERS={
       ['Через несколько десятилетий у уже служивших A-10 появилась новая кабина с цифровыми дисплеями и обновлённой электроникой. Модернизированная версия A-10C была готова к службе в 2007 году.',
         'Decades later, A-10s already in service received digital cockpit displays and new avionics. The upgraded A-10C reached initial operational capability in 2007.']
     ],
+    fact:["Планер A-10 спроектировали вокруг семиствольной пушки GAU-8/A Avenger. Её стреляющий ствол вывели на ось самолёта, поэтому носовую стойку шасси сместили вправо.",
+      "The A-10’s airframe was built around its seven-barrel GAU-8/A Avenger cannon. The firing barrel lined up with the aircraft’s centerline, so the nose gear was moved to the right."],
     play:['Медленнее Су-25 и выдерживает больше попаданий. Длинная очередь слегка сбрасывает скорость благодаря игровой отдаче GAU-8.',
       'Slower than the Su-25 and can take more hits. A long burst costs a little airspeed through simulated GAU-8 recoil.'],
     sources:[
       [airforce(104490,'a-10c-thunderbolt-ii'),...usaf],
       ['https://www.edwards.af.mil/News/Article/1514256/this-week-in-edwards-history/','Авиационная история базы Эдвардс','Edwards Air Force Base history'],
-      ['https://www.acc.af.mil/News/Article-Display/Article/202402/precision-engagement-increases-warthogs-lethality/','ACC · Модернизация A-10C','ACC · A-10C upgrade']
+      ['https://www.acc.af.mil/News/Article-Display/Article/202402/precision-engagement-increases-warthogs-lethality/','ACC · Модернизация A-10C','ACC · A-10C upgrade'],
+      ["https://www.442fw.afrc.af.mil/Portals/116/Documents/mohawk/2007/June_2007.pdf#page=9","442-е авиакрыло ВВС США · Компоновка A-10","442nd Fighter Wing · A-10 design"]
     ]
   },
   su25:{
@@ -207,6 +237,8 @@ export const AIRCRAFT_DOSSIERS={
       ['22 февраля 1975 года испытатель Владимир Ильюшин впервые поднял Т-8-1 в воздух. Спустя четыре года в Тбилиси начался серийный выпуск Су-25.',
         'Test pilot Vladimir Ilyushin took the T-8-1 on its first flight on February 22, 1975. Four years later, the Su-25 entered series production in Tbilisi.']
     ],
+    fact:["Будущий Су-25 вырос из инициативы группы конструкторов, которые сами взялись за проект Т-8. Когда самолёт пришёл в войска, за ним закрепилось прозвище «Грач».",
+      "The Su-25 began as a project a small design team took on at its own initiative. Once the jet reached Soviet units, it picked up the nickname Grach, Russian for “rook.”"],
     play:['Отзывчивый крен и хороший запас скорости для смены направления между заходами.',
       'Responsive roll control and enough speed to change direction between passes.'],
     sources:[
@@ -224,6 +256,8 @@ export const AIRCRAFT_DOSSIERS={
       ['В «Ночной разведке» игрок уже сам садится за его штурвал. На тяжёлом борту даже знакомый пролив ощущается иначе, потому что каждый вираж занимает больше времени.',
         'Night Recon puts the player at the bomber’s controls. In a heavy aircraft, even the familiar strait feels different as each turn takes longer.']
     ],
+    fact:["Длинное стреловидное крыло и четыре отдельных двигателя под ним задают силуэт вымышленной машины. По этим признакам её легко узнать в ангаре и среди двухмоторных истребителей сопровождения в перехвате.",
+      "The fictional bomber has a long swept wing with four separate engine nacelles underneath. That silhouette makes it easy to pick out in the hangar and among the twin-engine escorts in Intercept."],
     play:['Медленно набирает крен и разворачивается по широкой дуге.',
       'Banks slowly and needs room to turn.'],
     sources:[]
