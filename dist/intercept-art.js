@@ -1,5 +1,5 @@
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=missiles-9';
+import {missileStations} from './missile-stores.js?v=wing-11';
 import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.

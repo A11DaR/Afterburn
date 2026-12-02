@@ -1,18 +1,25 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
+import {missileStations} from './missile-stores.js?v=wing-11';
+import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=wing-11';
 
 export const STRIKE_AIRFRAMES={
   a10:{name:'A-10C',call:'THUNDERBOLT II',maxKnots:365,cruise:263,rotate:147,liftSpeed:287,liftSlope:.319,
     handling:.88,rollAuthority:.83,stall:19.7,energyDrag:1.22,enginePower:.95,spool:.76,
-    recoil:.34,gunInterval:.078,gunDamage:34,rounds:360,flares:7,armor:.79},
+    recoil:.34,gunInterval:.078,gunDamage:34,rounds:360,flares:7,armor:.79,
+    rockets:missileStations.a10.length,store:'AGM-65',lockSeconds:.58,missileDamage:148,missileLife:6.8},
   su25:{name:'Су-25',call:'FROGFOOT',maxKnots:540,cruise:337,rotate:172,liftSpeed:343,liftSlope:.300,
     handling:1.04,rollAuthority:1.04,stall:17.8,energyDrag:1.04,enginePower:1.18,spool:1.07,
-    recoil:.060,gunInterval:.105,gunDamage:26,rounds:260,flares:6,armor:.94}
+    recoil:.060,gunInterval:.105,gunDamage:26,rounds:260,flares:6,armor:.94,
+    rockets:missileStations.su25.length,store:'Х-25МЛ',lockSeconds:.70,missileDamage:158,missileLife:6.5}
 };
 
 const sectors=[
-  {name:'Южный пост',targets:[['rifle',508,237],['tank',548,318],['sam',525,398]]},
-  {name:'Каменный проход',targets:[['tank',470,789],['rifle',502,860],['sam',464,951]]},
-  {name:'Сухое русло',targets:[['rifle',487,1425],['tank',452,1537],['sam',520,1648]]}
+  {name:'Южный пост',targets:[['rifle',508,237],['tank',548,320],['sam',525,398],['rifle',473,375],
+    ['tank',497,451],['sam',554,488]]},
+  {name:'Каменный проход',targets:[['tank',470,782],['rifle',502,839],['sam',464,907],['rifle',536,924],
+    ['tank',512,994],['sam',545,1030],['tank',449,1057]]},
+  {name:'Сухое русло',targets:[['rifle',487,1415],['tank',452,1499],['sam',520,1530],['rifle',557,1562],
+    ['tank',572,1617],['sam',488,1653],['rifle',514,1715],['tank',548,1749]]}
 ];
 const units={
   rifle:{label:'ПЕХОТА',hp:44,height:1.7,range:186,first:1.03,interval:1.34},
@@ -27,17 +34,18 @@ export function loadSector(p){
   p.ground.targets=sector.targets.map(([kind,x,z],i)=>{
     const attrs=units[kind],surface=p.heightAt(x,z);
     return {id:p.nextId++,kind,x,z,surface,alt:surface+attrs.height,heading:i*.85-.7,hp:attrs.hp,maxHp:attrs.hp,
-      label:attrs.label,wait:attrs.first+i*.45,burst:0,flash:0,range:Infinity};
+      label:attrs.label,wait:attrs.first+(i%3)*.48,burst:0,flash:0,shots:0,range:Infinity,claimed:false};
   });
 }
 
 export function beginGroundRaid(p){
   const frame=STRIKE_AIRFRAMES[p.strikeAircraft],x=508,z=64,speed=frame.cruise;
   p.strikeFrame=frame;
-  p.ground={name:'',targets:[],shots:[],delay:0,radio:'Подведи прицел к наземной метке и удерживай E для стрельбы.'};
+  p.ground={name:'',targets:[],shots:[],wing:[],delay:0,radio:'Звено на подходе. E — пушка · R — ракета после захвата.'};
   const floor=p.heightAt(x,z);
   Object.assign(p,{x,z,alt:floor+37,clearance:37,pitch:-.16,pathPitch:-.10,speed,throttle:407,
-    rounds:frame.rounds,flares:frame.flares,rockets:0});
+    rounds:frame.rounds,flares:frame.flares,rockets:frame.rockets});
+  p.ground.wing=makeWing(p);
   loadSector(p);
 }
 
@@ -54,41 +62,64 @@ export function groundGunTarget(p,v){
   return best;
 }
 
-export function strikeTarget(p,target){
-  target.hp=Math.max(0,target.hp-p.strikeFrame.gunDamage);
+export function groundLockTarget(p,v){
+  let best=null,score=Infinity;
+  for(const t of p.ground.targets){
+    if(t.claimed)continue;
+    const pos=project(t,p,v),dx=(pos.x-v.cx)/v.r,dy=(pos.y-v.cy)/v.r,distance=Math.hypot(dx,dy);
+    const tracked=t.id===p.lockId;
+    if(!pos.visible||pos.range<29||pos.range>510||distance>(tracked?3.36:p.searchRadius)||p.terrainBetween(p,t))continue;
+    const weight=distance-(tracked ? .36 : t.id===p.pointerAim?.groundAimId ? .24 : 0);
+    if(weight<score){score=weight;best={bot:t,dx,dy,distance};}
+  }
+  return best;
+}
+
+export function strikeTarget(p,target,damage=p.strikeFrame.gunDamage,weapon='cannon'){
+  target.hp=Math.max(0,target.hp-damage);
   if(target.hp){p.emit('hit',target);return;}
   if(p.pointerAim?.groundAimId===target.id)p.pointerAim=null;
   p.ground.targets=p.ground.targets.filter(t=>t!==target);p.kills++;
-  p.emit('kill',{...target,range:rangeTo(p,target),weapon:'cannon',ground:true});
+  p.shedPursuer(target);
+  if(p.lockId===target.id)p.resetLock();
+  p.emit('kill',{...target,range:rangeTo(p,target),weapon,ground:true});
   if(p.ground.targets.length===0)p.ground.delay=1.45;
 }
 
-function groundShot(p,t){
-  const tank=t.kind==='tank',speed=tank?126:198;
-  const lead=(t.range/speed)*(tank?.71:.49);
-  const velocity=direction(p.trackYaw,p.pathPitch),travel=p.speed/9*lead;
-  const spread=tank?2:9;
-  const aim=relativeTo({x:p.x+velocity.x*travel+(p.random()-.5)*spread,z:p.z+velocity.z*travel+(p.random()-.5)*spread,
-    alt:p.alt+velocity.y*travel+(p.random()-.5)*spread*.60},t);
+function groundShot(p,t,victim){
+  const tank=t.kind==='tank',guided=t.kind==='sam',speed=guided?114:tank?126:198;
+  const ally=victim!==p;
+  const lead=(rangeTo(t,victim)/speed)*(tank?.71:.49);
+  const velocity=direction(victim.trackYaw??victim.heading,victim.pathPitch??victim.pitch),travel=victim.speed/9*lead;
+  const spread=guided?0:tank?2:9;
+  const aim=relativeTo({x:victim.x+velocity.x*travel+(p.random()-.5)*spread,z:victim.z+velocity.z*travel+(p.random()-.5)*spread,
+    alt:victim.alt+velocity.y*travel+(p.random()-.5)*spread*.60},t);
   const dir=direction(aim.bearing,aim.elev);
-  const ttl=clamp(aim.range/speed+.55,.7,2.9),shot={kind:tank?'shell':'tracer',x:t.x,z:t.z,alt:t.alt,
-    dx:dir.x*speed,dz:dir.z*speed,dy:dir.y*speed,ttl,age:0};
+  const ttl=guided?4:clamp(aim.range/speed+.55,.7,2.9);
+  const shot={kind:guided?'wingMissile':tank?'shell':'tracer',x:t.x,z:t.z,alt:t.alt,
+    dx:dir.x*speed,dz:dir.z*speed,dy:dir.y*speed,ttl,age:0,target:ally?victim:null};
   p.ground.shots.push(shot);
-  if(tank)p.emit('groundShell',shot);
+  if(tank&&!ally)p.emit('groundShell',shot);
 }
 
-function moveGroundShots(p,dt,before){
+function moveGroundShots(p,dt,before,wingBefore){
   const active=[];
   for(const s of p.ground.shots){
     const old={x:s.x,z:s.z,alt:s.alt};
+    const w=s.target,guided=s.kind==='wingMissile',shell=s.kind==='shell';
+    const end=w??p,start=w?(wingBefore.get(w.id)??w):before;
+    if(guided&&w.hp>0){
+      const aim=relativeTo(w,s),d=direction(aim.bearing,aim.elev),mix=Math.min(1,dt*4.5);
+      s.dx+=(d.x*114-s.dx)*mix;s.dz+=(d.z*114-s.dz)*mix;s.dy+=(d.y*114-s.dy)*mix;
+    }
     s.x+=s.dx*dt;s.z+=s.dz*dt;s.alt+=s.dy*dt;
     s.age+=dt;s.ttl-=dt;
-    const dx=s.x-p.x-(old.x-before.x),dz=s.z-p.z-(old.z-before.z),dy=s.alt-p.alt-(old.alt-before.alt);
-    const t=clamp(-((old.x-before.x)*dx+(old.z-before.z)*dz+(old.alt-before.alt)*dy)/(dx*dx+dz*dz+dy*dy||1),0,1);
-    const separation=Math.hypot(old.x-before.x+dx*t,old.z-before.z+dz*t,old.alt-before.alt+dy*t);
-    const shell=s.kind==='shell';
-    if(separation<(shell?3.4:1.95)){
-      p.receiveHit(s,Math.round((shell?46:9)*p.strikeFrame.armor),shell?'shell':'tracers');
+    const x=old.x-start.x,z=old.z-start.z,y=old.alt-start.alt;
+    const dx=s.x-end.x-x,dz=s.z-end.z-z,dy=s.alt-end.alt-y;
+    const t=clamp(-(x*dx+z*dz+y*dy)/(dx*dx+dz*dz+dy*dy||1),0,1);
+    if((!w||w.hp>0)&&Math.hypot(x+dx*t,z+dz*t,y+dy*t)<(guided?4.4:shell?3.4:1.95)){
+      if(w)hitWing(p,w,guided?66:shell?53:11);
+      else p.receiveHit(s,Math.round((shell?46:9)*p.strikeFrame.armor),shell?'shell':'tracers');
       if(p.mode!=='live')return;
       continue;
     }
@@ -99,18 +130,30 @@ function moveGroundShots(p,dt,before){
 
 export function advanceGroundRaid(p,dt,before){
   const g=p.ground;
+  const wingBefore=new Map(g.wing.map(w=>[w.id,{x:w.x,z:w.z,alt:w.alt}]));
+  advanceWing(p,dt,(target,damage)=>strikeTarget(p,target,damage,'wing'));
   for(const t of g.targets){
     t.range=rangeTo(t,p);t.flash=Math.max(0,t.flash-dt);t.wait-=dt;
-    if(t.wait>0||t.range>units[t.kind].range||p.terrainBetween(t,p))continue;
-    if(t.kind==='sam'){
+    if(t.wait>0)continue;
+    const limit=units[t.kind].range,open=v=>rangeTo(t,v)<=limit&&!p.terrainBetween(t,v);
+    const wing=g.wing.filter(w=>w.hp>0&&open(w));
+    const playerOpen=open(p);
+    const preferWing=wing.length&&(!playerOpen||(t.id+t.shots)%3!==0);
+    const victim=preferWing?wing[(t.id+t.shots)%wing.length]:playerOpen?p:null;
+    if(!victim)continue;
+    if(t.kind==='sam'&&victim===p){
       if(p.threats.some(x=>!x.free))continue;
       p.launchThreat(t,'sam');
-    }else groundShot(p,t);
+    }else{
+      if(t.kind==='sam'&&g.shots.some(s=>s.kind==='wingMissile'&&s.target===victim))continue;
+      groundShot(p,t,victim);
+    }
+    t.shots++;
     if(t.kind==='rifle'){
       t.burst=(t.burst+1)%3;t.wait=t.burst?.11:units.rifle.interval;t.flash=.105;
     }else{t.wait=units[t.kind].interval;t.flash=.32;}
   }
-  moveGroundShots(p,dt,before);
+  moveGroundShots(p,dt,before,wingBefore);
   if(p.mode!=='live'||g.delay<=0)return;
   g.delay-=dt;
   if(g.delay>0)return;

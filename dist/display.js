@@ -1,13 +1,13 @@
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=desert-10';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=wing-11';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=launch-8';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint} from './intercept-art.js?v=desert-10';
-import {genericMissile,launchPhase} from './missile-stores.js?v=missiles-9';
+import {genericMissile,launchPhase} from './missile-stores.js?v=wing-11';
 import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=missiles-9';
 import {desertArt,desertHeight} from './desert-map.js?v=desert-10';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=desert-10';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=wing-11';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=hud-5';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=desert-10';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=wing-11';
 import {Scenery} from './scenery.js?v=hud-5';
 import {Coast} from './coast.js';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
@@ -115,6 +115,10 @@ export class Display {
       }
     }
     if(type==='gun')this.fx.push({type,age:0,ttl:.19,hit:Boolean(data),seed:Math.random()});
+    if(type==='wingmateCrash'){
+      this.fx.push({type:'enemyMissileImpact',anchor:{x:data.x,z:data.z,alt:data.alt},age:0,ttl:1.75,seed:Math.random()*999});
+      return;
+    }
     if(type==='damage'){
       if(data.cause!=='tracers')this.fx.push({type:'playerMissileImpact',...data,age:0,ttl:data.fatal?1.9:1.42,seed:Math.random()*999});
       return;
@@ -179,6 +183,7 @@ export class Display {
     if(game.lesson?.gate&&!game.rear)drawLessonGate(c,v,cam,game.lesson.gate);
     const ordered=[...bots].sort((a,b)=>b.range-a.range);
     for(const b of ordered)this.drawBandit(b,cam,game,v,menu);
+    if(game.ground)this.drawGroundWing(game,cam,v);
     if(!menu&&game.supportJet)this.drawSupportJet(game.supportJet,cam,game,v);
     if(!menu){
       this.drawProjectiles(game,cam,v,release);this.drawEffects(game,cam,v,chase);
@@ -310,6 +315,43 @@ export class Display {
       }
     }
     if(span>8)label(c,'BIBI · ALLY',p.x,p.y+span*.48+7,'#b8eaff',clamp(span*.11,7,11));
+  }
+  drawGroundWing(game,cam,v){
+    const c=this.c;
+    const wings=game.ground.wing.map(w=>({w,p:project(w,cam,v)})).sort((a,b)=>b.p.depth-a.p.depth);
+    for(const {w,p} of wings){
+      if(w.hp<50){
+        let before=null;
+        for(const [i,h] of w.history.entries()){
+          const pos=project({...h,alt:h.alt+.12*i},cam,v);
+          if(pos.visible&&before?.visible){
+            const alpha=(1-i/w.history.length)*.66;
+            path(c,[[before.x,before.y],[pos.x,pos.y]],'rgba(68,59,56,'+alpha+')',clamp(v.f/pos.depth*.46,1,5));
+          }
+          before=pos;
+        }
+      }
+      if(w.crashed||!p.visible||p.depth<5||p.x< -95||p.x>v.w+95||p.y< -70||p.y>v.h+65||game.terrainBetween(cam,w))continue;
+      const size=clamp(v.f*13/p.depth,8,130);
+      drawInterceptContact(c,p.x,p.y,size,0,0,w.model,0,{viewAxes:contactAxes(w,cam),
+        powered:w.hp>0,onFire:w.hp<45,rounds:0,time:this.clock,reduced:this.reduce});
+      if(w.fire>0&&w.aim){
+        const at=project(w.aim,cam,v),t=1-w.fire/.31;
+        const start=[p.x+(at.x-p.x)*Math.max(0,t-.21),p.y+(at.y-p.y)*Math.max(0,t-.21)];
+        const end=[p.x+(at.x-p.x)*t,p.y+(at.y-p.y)*t];
+        if(at.visible)path(c,[start,end],'#ffe0a2',1.5);
+        if(t<.25)dot(c,p.x,p.y,1.6,'#fff5c9');
+      }
+      if(w.hit>0)dot(c,p.x+size*.18,p.y,clamp(size*.05,2,7),'#ffc084');
+      if(w.hp>0&&size>17){
+        const ink=w.hp<45?'#ffb797':'#c3e8ef';
+        label(c,w.name.toUpperCase(),p.x,p.y-size*.24-9,ink,8);
+        if(w.hp<100){
+          const x=p.x-13,y=p.y-size*.24-2;
+          rect(c,x,y,26,3,'#293a3a');rect(c,x,y,26*w.hp/100,2,ink);
+        }
+      }
+    }
   }
   drawBandit(b,cam,game,v,demo){
     const c=this.c,p=project(b,cam,v);

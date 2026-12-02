@@ -1,12 +1,12 @@
 import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=launch-8';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=launch-8';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=desert-10';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=wing-11';
 import {drawAircraftCard} from './intercept-art.js?v=desert-10';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=desert-10';
+import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=wing-11';
 import {loadArt} from './scenery.js?v=hud-5';
-import {Display} from './display.js?v=desert-10';
-import {Radio} from './audio.js?v=desert-10';
+import {Display} from './display.js?v=wing-11';
+import {Radio} from './audio.js?v=wing-11';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js';
 import {paintIcon} from './icons.js';
@@ -284,8 +284,9 @@ function refreshReadouts(){
   strike.hidden=!live||!ground;
   if(ground&&live){
     setText(el('strike-sector'),ground.name.toUpperCase());
-    setText(el('strike-remaining'),ground.targets.length+' / 3');
+    setText(el('strike-remaining'),ground.targets.length+' / '+game.mission.stages[game.wave]);
     setText(el('strike-message'),ground.delay>0?'Сектор зачищен.':ground.radio);
+    setText(el('strike-wing'),'ВЕДОМЫЕ · '+ground.wing.map(w=>w.hp>0?w.hp+'%':'СБИТ').join(' / '));
   }
   el('climb-binding').hidden=!live||!raid;
   const climbKey=keyButtons.get('KeyH');climbKey.disabled=Boolean(raid?.onGround);
@@ -334,7 +335,9 @@ function refreshReadouts(){
   ui.healthbar.style.setProperty('--hp',game.hull+'%');
   ui.hull.style.color=game.hull<35?'#ffac87':'';
   const tracking=game.lockId!==null;
-  const lockMessage=ground?'Наземные цели · E — пушка':!game.rockets?'Ракеты закончились. E — пулемёт.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':tracking?'Идёт захват цели.':game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.missileName:'Поиск цели.';
+  const lockMessage=!game.rockets?'Ракеты закончились. E — пушка.':game.lock>=game.lockSeconds?'Цель захвачена. Нажми R для пуска.':
+    tracking?'Идёт захват цели.':ground?'Наземные цели · '+game.missileName:
+      game.equipment?(game.bots.some(b=>localContact(game,b))?'Поиск · ':'Нет контакта · ')+game.missileName:'Поиск цели.';
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
   setText(ui.speed,Math.round(game.speed));
   combatHud.hidden=!live;
@@ -375,7 +378,7 @@ function refreshReadouts(){
     groundAlert.lang=lang;groundAlert.classList.toggle('directional',!game.groundWarning);
     setText(el('ground-message'),game.groundWarning?words.terrain:(turn<0?'A · ':'D · ')+turnLabel[lang].label);
   }
-  const shell=ground?.shots.find(t=>t.kind==='shell'&&t.ttl>.06);
+  const shell=ground?.shots.find(t=>t.kind==='shell'&&!t.target&&t.ttl>.06);
   const guided=game.threats.find(t=>!t.free),threat=guided??shell;
   if(threat){
     const bearing=Math.atan2(threat.x-game.x,threat.z-game.z);
@@ -406,9 +409,7 @@ function screen(){
   ui.shell.classList.toggle('at-home',game.mode==='ready');
   ui.shell.classList.toggle('desert-brief',game.mode==='ready'&&game.missionId==='desert');
   ui.shell.classList.toggle('in-flight',live);
-  ui.shell.classList.toggle('strike-sortie',Boolean(game.ground));
   ui.viewport.classList.toggle('playing',live);
-  ui.viewport.classList.toggle('strike-sortie',Boolean(game.ground));
   ui.viewport.classList.toggle('preflight',game.mode==='ready');
   ui.viewport.classList.toggle('missile-loss',game.mode==='lost'&&game.deathCause==='missile');
   const choosing=game.mode==='ready'||game.mode==='paused';
@@ -444,7 +445,11 @@ function screen(){
     if(game.raid&&game.mode==='won'){
       ui['mission-title'].innerHTML='ПЕРЕХВАТ<br>ВЫПОЛНЕН';setText(ui.brief,'Бомбардировщик сбит до границы. '+stats+' '+stats2);
     }
-    if(game.ground&&game.mode==='won')ui['mission-title'].innerHTML='СЕКТОРЫ<br>ЗАЧИЩЕНЫ';
+    if(game.ground&&game.mode==='won'){
+      ui['mission-title'].innerHTML='СЕКТОРЫ<br>ЗАЧИЩЕНЫ';
+      const wing=game.ground.wing;
+      setText(ui.brief,stats+' '+stats2+' Ведомые вернулись: '+wing.filter(w=>w.hp>0).length+' из '+wing.length+'.');
+    }
     setText(ui['launch-text'],m.action);
     if(game.lesson){
       if(game.mode==='won'){
@@ -461,6 +466,7 @@ function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
   if(type==='won'||type==='lost'){supportRun=null;game.supportJet=null;}
   if(type==='kill'&&!game.lesson&&data?.weapon!=='support')supportCash+=25;
+  if(type==='start')radio.setMusicTrack(game.ground?'strike':'flight');
   display?.event(type,data);radio.event(type==='gun'&&game.ground?game.modelId+'Gun':type,data);
   if(['briefing','start','pause','resume','won','lost','lessonRetry'].includes(type)){
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
@@ -480,7 +486,8 @@ function onEvent(type,data) {
     info(pilot?pilot.name+' · '+pilot.brief:game.mission.stageName+' '+(game.wave+1)+' из '+game.mission.stages.length+' · Боезапас пополнен',2.6);
   }
   if(type==='wingBreak')info(WARNING_UI[radio.language][data.side<0?'leftWing':'rightWing']+' · '+data.load.toLocaleString(radio.language,{maximumFractionDigits:1})+' g',2.0);
-  if(type==='kill')info(data?.ground?'Наземная цель уничтожена':'Цель сбита',1.05);
+  if(type==='kill')info(data?.weapon==='wing'?'Ведомый уничтожил цель':data?.ground?'Наземная цель уничтожена':'Цель сбита',1.05);
+  if(type==='wingmateLost')info(data.name+' сбит',2.8);
   if(type==='groundShell'&&radio.enabled){radio.tone(483,.15,.046,0,'triangle');radio.tone(344,.13,.039,.17,'triangle');}
   if(type==='flares')info(data?'Ракета ушла за ловушкой':'Ловушки выпущены',1.5);
   if(type==='damage')info(WARNING_UI[radio.language].damage+' −'+data.amount+'% · '+game.hull+'%',1.7);

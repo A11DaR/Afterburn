@@ -98,22 +98,24 @@ export function drawGroundScene(c,cam,v,game,menu){
       pixel(c,p.x-1,p.y-1,3,3,'#fff0bb');
     }
     if(game.rear)continue;
-    const aimed=t===cue,ink=aimed?'#dcff9c':t.kind==='sam'?'#f5c596':'#ffdbaf';
+    const locked=t.id===game.lockId&&game.lock>=game.lockSeconds;
+    const aimed=t===cue,ink=locked||aimed?'#dcff9c':t.kind==='sam'?'#f5c596':'#ffdbaf';
     const half=clamp(span*.96,8,42),arm=clamp(half*.30,3,8);
     for(const x of [-1,1])for(const y of [-1,1]){
       const a=p.x+x*half,b=p.y+y*half;
       stroke(c,[{x:a-x*arm,y:b},{x:a,y:b},{x:a,y:b-y*arm}],ink);
     }
-    if(p.range<335||aimed)caption(c,t.label,p.x,p.y-half-7,ink,8);
+    if(p.range<335||aimed||locked)caption(c,t.label,p.x,p.y-half-7,ink,8);
     if(t.hp<t.maxHp){pixel(c,p.x-half,p.y+half+4,half*2,3,'#382b20');pixel(c,p.x-half,p.y+half+4,half*2*t.hp/t.maxHp,2,ink);}
   }
   for(const s of game.ground?.shots??[]){
     const p=project(s,cam,v);
     if(!p.visible||p.depth<3||p.x< -10||p.x>v.w+10||p.y< -10||p.y>v.h+10)continue;
-    const tail=Math.min(s.age,s.kind==='shell'?.13:.10),b=project({x:s.x-s.dx*tail,z:s.z-s.dz*tail,alt:s.alt-s.dy*tail},cam,v);
+    const big=s.kind!=='tracer';
+    const tail=Math.min(s.age,s.kind==='wingMissile'?.24:s.kind==='shell'?.13:.10),b=project({x:s.x-s.dx*tail,z:s.z-s.dz*tail,alt:s.alt-s.dy*tail},cam,v);
     if(b.visible&&Math.abs(b.x-p.x)+Math.abs(b.y-p.y)<v.w*.58){
-      stroke(c,[b,p],s.kind==='shell'?'#d78b57':'#f7ca83',s.kind==='shell'?2:1);
-      if(s.kind==='shell')pixel(c,p.x-1,p.y-1,3,3,'#fff2b0');
+      stroke(c,[b,p],s.kind==='wingMissile'?'#dbcab1':s.kind==='shell'?'#d78b57':'#f7ca83',big?2:1);
+      if(big)pixel(c,p.x-1,p.y-1,3,3,'#fff2b0');
     }
   }
 }

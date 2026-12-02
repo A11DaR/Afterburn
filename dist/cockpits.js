@@ -187,9 +187,10 @@ function screen(ctx,game,cam,layout,rect,flight,bots,detect,clock){
     for(const sx of [x+6,x+w-6])for(let i=0;i<6;i++)line(ctx,[[sx-2,y+43+i*8],[sx+2,y+43+i*8]],dim);
   }
   if(type==='stores'){
-    text(ctx,game.ground?(game.modelId==='a10'?'GAU-8/A':'ПУШКА'):game.missileName,x+8,y+33,color,12);
-    text(ctx,(game.ground?'E '+game.rounds:'R '+game.rockets)+'   F '+game.flares,x+8,y+51,color,12);
-    text(ctx,game.ground?(game.reload>0?'RELOAD':'READY'):game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':'READY',
+    text(ctx,game.missileName,x+8,y+33,color,12);
+    const ammo=game.ground?' E '+game.rounds:'';
+    text(ctx,'R '+game.rockets+ammo+' F '+game.flares,x+8,y+51,color,game.ground?10:12);
+    text(ctx,game.lock>=game.lockSeconds?'LOCK':game.lockId?'TRACK':game.reload>0?'RELOAD':'READY',
       x+8,y+70,game.lockId?'#ffc999':dim,10);
     text(ctx,game.gLoad.toFixed(1)+' G',x+w-8,y+70,color,9,'right');
   }

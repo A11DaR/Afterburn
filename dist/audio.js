@@ -1,9 +1,13 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
-import {createChipBank} from './chip.js?v=desert-10';
-import {FlightMusic} from './music.js';
+import {createChipBank} from './chip.js?v=wing-11';
+import {FlightMusic} from './music.js?v=wing-11';
 
-const CHIP_NAMES={dodged:'dodge',botFlare:'decoy'};
+const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
+const strikeEngines={
+  a10:{pitch:39,span:44,noise:174,hiss:305,rpm:.59,rpmSpan:.52,chip:.15,roar:.128,twin:.42,twinRatio:1.065},
+  su25:{pitch:62,span:78,noise:375,hiss:620,rpm:.91,rpmSpan:.80,chip:.23,roar:.10,twin:.26,twinRatio:1.16}
+};
 
 function localVoice(synth,language,failed,preferredOnly){
   if(!synth||!window.SpeechSynthesisUtterance)return null;
@@ -30,7 +34,7 @@ export class Radio {
       this.musicEnabled=localStorage.getItem('afterburn-music')!=='off';
       if(localStorage.getItem('afterburn-warning-language')==='en')this.language='en';
     }catch{}
-    this.live=false;this.engineAudible=true;this.warning=null;this.queue=new WarningQueue();
+    this.live=false;this.engineAudible=true;this.musicTrack='flight';this.warning=null;this.queue=new WarningQueue();
     this.playingChips=new Set();this.lastChip=new Map();
     this.voices=new Map();this.failedVoices=new Set();
     globalThis.speechSynthesis?.getVoices();
@@ -62,6 +66,7 @@ export class Radio {
         this.output=a.createGain();this.output.gain.value=.52;this.output.connect(a.destination);
         this.effects=a.createGain();this.effects.connect(this.output);
         this.music=new FlightMusic(a,this.output);
+        this.music.setTrack(this.musicTrack);
         this.chips=createChipBank(a);
         this.chipEngineGain=a.createGain();this.chipEngineGain.gain.value=0;this.chipEngineGain.connect(this.effects);
         this.chipEngine=a.createBufferSource();this.chipEngine.buffer=this.chips.get('engineLoop');
@@ -79,6 +84,9 @@ export class Radio {
         source.connect(wind);wind.connect(this.groundRush);this.groundRush.connect(this.effects);
         this.turbine=a.createOscillator();this.turbine.type='sine';this.turbine.frequency.value=57;
         const base=a.createGain();base.gain.value=.28;this.turbine.connect(base);base.connect(this.engine);this.turbine.start();
+        this.twin=a.createOscillator();this.twin.type='triangle';this.twin.frequency.value=65;
+        this.twinGain=a.createGain();this.twinGain.gain.value=0;
+        this.twin.connect(this.twinGain);this.twinGain.connect(this.engine);this.twin.start();
       }
       if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
       this.flight(this.live);
@@ -97,6 +105,9 @@ export class Radio {
     try{localStorage.setItem('afterburn-music',this.musicEnabled?'on':'off');}catch{}
     if(this.musicEnabled&&this.enabled)this.activate();
     this.music?.setPlaying(this.live&&this.enabled&&this.musicEnabled);
+  }
+  setMusicTrack(track){
+    this.musicTrack=track;this.music?.setTrack(track);
   }
   flight(live) {
     this.live=live;
@@ -119,6 +130,20 @@ export class Radio {
       return;
     }
     const sputter=game.engineFire?Math.max(0,Math.sin(t*20)+.35*Math.sin(t*33)):0;
+    const frame=strikeEngines[game.modelId];
+    if(frame){
+      const throttle=Math.max(0,Math.min(1,((game.throttle??400)-215)/425));
+      const rpm=frame.pitch+frame.span*throttle-sputter*9;
+      this.turbine.frequency.setTargetAtTime(rpm,t,.11);
+      this.twin.frequency.setTargetAtTime(Math.max(23,rpm*frame.twinRatio+(game.modelId==='a10'?4:11)),t,.10);
+      this.twinGain.gain.setTargetAtTime(frame.twin+throttle*.13,t,.10);
+      this.engineFilter.frequency.setTargetAtTime(frame.noise+frame.hiss*throttle+sputter*400,t,.10);
+      this.engine.gain.setTargetAtTime(frame.roar*(.58+.68*throttle)+sputter*.04,t,.11);
+      this.chipEngine.playbackRate.setTargetAtTime(frame.rpm+throttle*frame.rpmSpan-sputter*.08,t,.13);
+      this.chipEngineGain.gain.setTargetAtTime(frame.chip+throttle*.095,t,.12);
+      return;
+    }
+    this.twinGain.gain.setTargetAtTime(0,t,.08);
     this.chipEngine.playbackRate.setTargetAtTime(.82+power*1.26+(boost ? .16 : 0)-sputter*.12,t,.12);
     this.chipEngineGain.gain.setTargetAtTime(.28+power*.14+(boost ? .09 : 0),t,.12);
     this.turbine.frequency.setTargetAtTime(42+power*78+(boost?9:0)-sputter*15,t,.14);
@@ -229,7 +254,7 @@ export class Radio {
     if(type==='engineStart')this.tone(70,.76,.13,0,'triangle',245);
     let name=CHIP_NAMES[type]??type;
     if(type==='kill'&&data?.weapon==='missile')name='enemyMissileImpact';
-    if(type==='damage')name='playerMissileImpact';
+    if(type==='damage')name=data?.cause==='tracers'?'damage':'playerMissileImpact';
     if(type==='hit')name='enemyArmorHit';
     if(type==='start'||type==='resume')name='menuConfirm';
     if(type==='lost'&&data==='missile')return;

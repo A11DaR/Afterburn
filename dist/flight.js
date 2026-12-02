@@ -4,12 +4,12 @@ import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=de
 import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=launch-8';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=airframes-3';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=launch-8';
-import {MISSIONS} from './missions.js?v=desert-10';
+import {MISSIONS} from './missions.js?v=wing-11';
 import {arcadeAxes} from './pilot-assist.js?v=desert-10';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=airframes-3';
 import {scanTerrain,advisedRoll} from './ground-awareness.js';
-import {missileStation} from './missile-stores.js?v=missiles-9';
-import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=desert-10';
+import {missileStation} from './missile-stores.js?v=wing-11';
+import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=wing-11';
 import {desertHeight} from './desert-map.js?v=desert-10';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
@@ -264,7 +264,7 @@ export class Flight {
   }
   sightTarget(v,forGun=false){
     if(this.rear)return null;
-    if(this.ground)return forGun?{bot:groundGunTarget(this,v)}:null;
+    if(this.ground)return forGun?{bot:groundGunTarget(this,v)}:groundLockTarget(this,v);
     let best=Infinity,result=null,tracked=null,priority=null;
     const range=!forGun&&this.raid?this.airframe.engagementRange:700;
     for(const b of this.bots){
@@ -308,7 +308,6 @@ export class Flight {
   }
   missile(v){
     if(this.mode!=='live' || this.wingLoss || this.rear)return false;
-    if(this.ground){this.emit('info','Наземные цели · E — пушка');return false;}
     if(this.raid?.onGround){this.emit('info','Сначала выполни взлёт.');return false;}
     if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info','Сначала набери 25 км.');return false;}
     if(!this.rockets){this.emit('denied');this.emit('info','Ракеты закончились · E — пулемёт');return false;}
@@ -327,7 +326,9 @@ export class Flight {
       heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,
       turn:missileTurn,age:0,life:missileLife,free:false,history:[],sampleIn:0,station,launchedAt:this.time};
     this.missiles.push(shot);this.lastLaunch=shot;
-    if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.37;}else if(!b.training)markIncoming(this,b);
+    if(!this.ground){
+      if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.37;}else if(!b.training)markIncoming(this,b);
+    }
     this.resetLock();this.emit('missile',b);return true;
   }
   shedPursuer(b){
@@ -372,7 +373,12 @@ export class Flight {
       if(m.age>=m.life){if(m.target){m.target.claimed=false;this.emit('miss',m.target);}continue;}
       if(!m.free && m.target){
         const target=m.target,aim=relativeTo(target,m);
-        if(aim.range<12){this.missileHits++;this.destroy(target,'missile');continue;}
+        if(aim.range<(this.ground?7:12)){
+          this.missileHits++;
+          if(this.ground){target.claimed=false;strikeTarget(this,target,this.strikeFrame.missileDamage,'missile');}
+          else this.destroy(target,'missile');
+          continue;
+        }
         const yaw=angleDiff(aim.bearing,m.heading),up=aim.elev-m.pitch;
         const crossing=target.state==='evade' && aim.range<96 && Math.abs(target.lastTurn)>.70
           && Math.abs(angleDiff(target.heading,m.heading))>.78 && Math.abs(yaw)>.11;
@@ -384,7 +390,7 @@ export class Flight {
         }
       }
       m.speed=approach(m.speed,m.topSpeed??218*PLAYER_MISSILE_SPEED,1.7,dt);moveMarker(m,dt);
-      if(m.alt<this.heightAt(m.x,m.z)+1) {
+      if(m.alt<this.heightAt(m.x,m.z)+(this.ground?.32:1)) {
         if(m.target){m.target.claimed=false;this.emit('miss',m.target);}continue;
       }
       live.push(m);

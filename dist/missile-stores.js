@@ -15,6 +15,10 @@ const r73={name:'Р-73',length:.56,radius:.016,noseLength:.145,nose:'566663',ski
   fins:[[.052,.31,.181,.102,.063],[.041,.822,.75,.698,.674],[.030,.666,.592,.539,.516]]};
 const r77={name:'Р-77-1',length:.68,radius:.022,noseLength:.24,nose:'9ea9a1',skin:'c8cec3',grid:true,
   fins:[[.069,.231,.206,.111,.088],[.040,.679,.589,.535,.452]]};
+const agm65={name:'AGM-65',length:.48,radius:.028,noseLength:.16,nose:'465858',skin:'9aa899',
+  fins:[[.056,.238,.17,.04,.034],[.076,.66,.375,.31,.25]]};
+const kh25={name:'Х-25МЛ',length:.63,radius:.024,noseLength:.22,nose:'797f70',skin:'c7c9b8',
+  fins:[[.069,.28,.177,.06,.04],[.057,.724,.59,.54,.48]]};
 const pair=(type,x,y,z)=>[-x,x].map(x=>({type,x,y,z}));
 
 export const missileStations={
@@ -23,6 +27,8 @@ export const missileStations={
   f15c:[...pair(aim120,.52,-.073,.047),...pair(aim120,.24,-.143,.35),...pair(aim120,.25,-.158,-.42)],
   mig25:[...pair(r40,.52,-.043,.10),...pair(r40,.80,-.057,-.17)],
   f22:[...pair(aim120,.081,-.124,.10),...pair(aim120,.15,-.124,.08),...pair(aim120,.028,-.124,.12)],
+  a10:[...pair(agm65,.62,-.13,.03),...pair(agm65,.548,-.103,.035),...pair(agm65,.692,-.103,.035)],
+  su25:[...pair(kh25,.55,-.121,.018),...pair(kh25,.78,-.102,-.052)],
   su27:pair(r27,.42,-.087,.08),
   su30:pair(r73,.70,-.075,-.198),
   su35:pair(r77,.44,-.10,.13)

@@ -5,15 +5,16 @@ import {advanceGroundRaid} from '../dist/ground-raid.js';
 import {angleDiff,relativeTo} from '../dist/geometry.js';
 import {desertHeight} from '../dist/desert-map.js';
 
-const dt=1/60,view=viewFor(916,565),noKeys=new Set();
+const dt=1/60,view=viewFor(916,565);
 function sortie(id,emit=()=>{}){
   const p=new Flight(emit,()=>.5);
   assert.ok(p.selectStrikeAircraft(id));
   p.start('desert');
   assert.equal(p.modelId,id);
-  assert.equal(p.rockets,0);
+  assert.equal(p.rockets,id==='a10'?6:4);
   assert.equal(p.alt-p.clearance,desertHeight(p.x,p.z));
-  assert.equal(p.goal,9);
+  assert.equal(p.goal,21);
+  assert.equal(p.ground.wing.length,2);
   assert.deepEqual(new Set(p.ground.targets.map(t=>t.kind)),new Set(['rifle','tank','sam']));
   return p;
 }
@@ -35,6 +36,7 @@ assert.ok(level.su25>level.a10+130);
 
 const alerts=[];
 const p=sortie('a10',(type,data)=>alerts.push([type,data]));
+p.ground.wing.length=0;
 p.z=246;p.alt=48;p.pathPitch=0;
 for(const t of p.ground.targets)t.wait=0;
 const still={x:p.x,z:p.z,alt:p.alt};
@@ -63,25 +65,30 @@ assert.ok(p.hull<withoutDamage);
 assert.equal(alerts.filter(([type])=>type==='damage').at(-1)[1].cause,'shell');
 
 for(const id of ['a10','su25']){
-  const p=sortie(id),fire=new Set(['KeyE']);
+  const events=[],p=sortie(id,(type)=>events.push(type)),keys=new Set();
   for(let frame=0;frame<7200&&p.mode==='live';frame++){
-    const next=p.ground.targets.map(target=>({...relativeTo(target,p),target})).sort((a,b)=>a.range-b.range)[0];
-    let shoot=false;
+    const next=p.ground.targets.filter(t=>!t.claimed).map(target=>({...relativeTo(target,p),target})).sort((a,b)=>a.range-b.range)[0];
+    keys.clear();
     if(next){
-      const aligned=Math.abs(angleDiff(next.bearing,p.trackYaw))<.72&&next.range>30&&next.range<386&&!p.terrainBetween(p,next.target);
-      const pitch=aligned?next.elev:p.clearance<37?.18:p.clearance>74?-.047:.034;
+      const aligned=Math.abs(angleDiff(next.bearing,p.trackYaw))<.72&&next.range>30&&next.range<520&&!p.terrainBetween(p,next.target);
+      const pitch=aligned?next.elev:p.clearance<39?.19:p.clearance>77?-.041:.045;
       p.pointerAim={yaw:next.bearing,pitch,range:next.range,edge:0,groundAimId:aligned?next.target.id:null};
-      shoot=aligned&&Boolean(p.inSight(view,true));
+      if(aligned&&p.inSight(view,true))keys.add('KeyE');
+      if(next.range>190&&p.lock>=p.lockSeconds&&p.rockets)p.missile(view);
     }else p.pointerAim=null;
-    if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
-    p.step(dt,shoot?fire:noKeys,view);
+    const shell=p.ground.shots.find(s=>s.kind==='shell'&&!s.target);
+    if(shell&&p.hull<44&&p.clearance>30)keys.add('KeyD');
+    if(p.threats.some(t=>!t.free&&t.ttl<1.9)&&p.flares)p.deployFlares();
+    p.step(dt,keys,view);
   }
-  assert.equal(p.mode,'won',id+' must finish the assault using flight and cannon inputs');
-  assert.equal(p.kills,9);
+  assert.equal(p.mode,'won',id+' must finish with both weapons enabled');
+  assert.equal(p.kills,p.goal);
+  assert.ok(p.missileHits>0&&p.gunHits>0);
+  assert.ok(events.includes('wingmateLost')&&events.includes('wingmateCrash'));
   p.briefing();
   p.start('dogfight');
   assert.equal(p.ground,null);
   assert.equal(p.strikeFrame,null);
   assert.equal(p.modelId,'f18');
 }
-console.log('Both attack aircraft cleared all three sectors. Recoil, opposing fire, shell collision and flare diversion passed.');
+console.log('Both attack aircraft cleared 21 targets with guns and missiles. Wingmate loss, shell collision, flares and recoil passed.');

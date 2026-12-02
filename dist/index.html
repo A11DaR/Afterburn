@@ -8,7 +8,7 @@
 <title>Afterburn · Янтарный пролив</title>
 <link rel="icon" href="art/icon.png" type="image/png">
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="style.css?v=desert-10">
+<link rel="stylesheet" href="style.css?v=wing-11">
 </head>
 <body>
 <main class="shell at-home" id="shell">
@@ -60,8 +60,8 @@
           <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small>AIM-120C · Дальний обзор</small></span></span></label>
         </fieldset>
         <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend>Штурмовик</legend>
-          <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C</b><small>Thunderbolt II · 676 км/ч</small></span></span></label>
-          <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b>Су-25</b><small>Frogfoot · 1000 км/ч</small></span></span></label>
+          <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small>6 × AGM-65 · 676 км/ч</small></span></span></label>
+          <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b>Су-25 Frogfoot</b><small>4 × Х-25МЛ · 1000 км/ч</small></span></span></label>
         </fieldset>
         <fieldset class="profiles" id="profiles"><legend>Управление</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span>Аркада</span></label>
@@ -78,6 +78,7 @@
       <aside class="awacs-panel strike-panel" id="strike-panel" aria-label="Наземный сектор" hidden>
         <div><b id="strike-sector"></b><span id="strike-remaining"></span></div>
         <p id="strike-message" role="status"></p>
+        <small id="strike-wing"></small>
       </aside>
       <div class="combat-hud" id="combat-hud" role="group" aria-label="Состояние и боезапас" hidden>
         <div class="combat-hud__flight"><b id="hud-speed" title="Скорость">0 уз</b><span id="hud-load" title="Перегрузка">1,0 g</span><span id="hud-hull" title="Состояние корпуса">100%</span></div>
@@ -155,6 +156,6 @@
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Пауза или продолжить">Esc</button><span>Пауза</span></div>
   </div>
 </main>
-<script type="module" src="main.js?v=desert-10"></script>
+<script type="module" src="main.js?v=wing-11"></script>
 </body>
 </html>
