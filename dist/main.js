@@ -1,22 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=mobile-24';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=night-13';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=landscape-25';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=landscape-25';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees} from './flight.js?v=mobile-24';
-import {loadArt} from './scenery.js?v=mobile-24';
-import {Display} from './display.js?v=mobile-24';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=landscape-25';
+import {loadArt} from './scenery.js?v=landscape-25';
+import {Display} from './display.js?v=landscape-25';
 import {Radio} from './audio.js?v=forecast-23';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=weather-22';
+import {WING_LIMIT} from './aerodynamics.js?v=landscape-25';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=mobile-24';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=landscape-25';
+import {TOUCH_BOOST_THRESHOLD} from './pilot-assist.js?v=landscape-25';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=mobile-24';
-import {RECON_AIRFRAMES} from './recon.js?v=mobile-24';
+import {bindHangar} from './hangar.js?v=landscape-25';
+import {RECON_AIRFRAMES} from './recon.js?v=landscape-25';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
 
@@ -27,6 +28,8 @@ const interfaceButtons=[...el('interface-language').querySelectorAll('button')];
 try{setInterfaceLanguage(localStorage.getItem('afterburn-interface'));}catch{}
 const keys=new Set(), keyButtons=new Map([...document.querySelectorAll('[data-code]')].map(b=>[b.dataset.code,b]));
 const touchMode=window.matchMedia('(pointer: coarse)');
+const portrait=window.matchMedia('(orientation: portrait)'),rotateScreen=el('rotate-screen');
+const needsLandscape=()=>touchMode.matches&&portrait.matches;
 for(const canvas of document.querySelectorAll('canvas[data-icon]'))paintIcon(canvas);
 const pad=n=>String(n).padStart(2,'0');
 function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
@@ -136,9 +139,11 @@ try{game.setProfile(localStorage.getItem('afterburn-controls')??'arcade');}catch
 const touchControls=el('touch-controls');
 const touchButtons=new Map([...touchControls.querySelectorAll('[data-action]')].map(b=>[b.dataset.action,b]));
 const touchFields=Object.fromEntries(['rockets','rounds','flares'].map(id=>[id,el('touch-'+id)]));
+const touchThrottle=el('touch-throttle'),touchPower=el('touch-power');
+const powerMode=el('touch-power-mode'),powerValue=el('touch-power-value');
 const touchHeld=new Set(),touchKeyboard=new Set();
 const clearPointControls=bindPointControls(ui.world,game,()=>display,el('touch-stick'),()=>touchMode.matches);
-const clearFlightStick=bindFlightStick(el('flight-stick'),game,()=>touchMode.matches&&game.mode==='live'&&!game.wingLoss);
+const clearFlightStick=bindFlightStick(el('flight-stick'),game,()=>touchMode.matches&&!needsLandscape()&&game.mode==='live'&&!game.wingLoss);
 const clearTouchButtons=bindFlightButtons(touchButtons,code=>{touchHeld.add(code);press(code);},code=>{
   touchHeld.delete(code);
   if(!touchKeyboard.has(code))release(code);
@@ -150,11 +155,37 @@ function paintInputMode(){
   el('flight-help-touch').hidden=!mobile;
   ui.world.setAttribute('aria-describedby',mobile?'flight-help-touch':'flight-help');
 }
+function initializeThrottle(){
+  game.touchThrottle=null;
+  if(!touchMode.matches)return;
+  const [idle,range]=game.strikeFrame?[220,420]:[210,546];
+  game.touchThrottle=game.raid?.onGround||!game.enginePowered?0:clamp((game.throttle-idle)/range,0,1);
+}
+function paintTouchThrottle(){
+  const auto=Boolean(game.raid?.director)&&game.enginePowered;
+  const setting=auto?clamp((game.throttle-210)/546,0,1):(game.touchThrottle??0);
+  const value=String(Math.round(100*setting));
+  const high=auto?game.boost:setting>=TOUCH_BOOST_THRESHOLD;
+  const band=game.strikeFrame?tr('Макс','Max'):tr('Форсаж','Boost');
+  const mode=auto?tr('Авто','Auto'):high?band:tr('Тяга','Power');
+  if(touchThrottle.value!==value)touchThrottle.value=value;
+  touchThrottle.disabled=!game.enginePowered||Boolean(game.wingLoss);
+  touchPower.classList.toggle('high',high);
+  setText(powerMode,mode);setText(powerValue,value+'%');
+  const spoken=auto?tr('Автоматический набор высоты','Automatic climb'):value+'%'+(high?' · '+band:'');
+  if(touchThrottle.getAttribute('aria-valuetext')!==spoken)touchThrottle.setAttribute('aria-valuetext',spoken);
+}
+touchThrottle.addEventListener('input',()=>{
+  if(needsLandscape()||!touchMode.matches||game.mode!=='live'||!game.enginePowered||game.wingLoss)return;
+  game.touchThrottle=touchThrottle.valueAsNumber/100;
+  if(game.raid?.director)game.toggleClimb();
+  paintTouchThrottle();
+});
 function profileState(){
   const arcade=game.profile==='arcade';
   for(const input of profiles)input.checked=input.value===game.profile;
   ui.shell.classList.toggle('arcade',arcade);
-  const hint=touchMode.matches?tr('Джойстик слева — курс и высота. Огонь и форсаж справа.','Left stick to steer and pitch. Weapons and boost on the right.'):
+  const hint=touchMode.matches?tr('Джойстик слева, рычаг тяги и оружие справа.','Left stick to steer. Throttle and weapons on the right.'):
     arcade?tr('Мышь или WASD — курс. W / S — петля, ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. W / S to loop, ← / → to roll. Left / right click to fire.')
     :tr('W / S — петля, A / D — вираж, ← / → — крен. Q — бочка.','W / S to loop, A / D to turn, ← / → to roll, Q for a barrel roll.');
   setText(el('profile-help'),hint);
@@ -170,10 +201,11 @@ for(const input of profiles)input.addEventListener('change',()=>{
 });
 touchMode.addEventListener('change',()=>{
   clearKeys();paintInputMode();profileState();
+  if(game.mode==='live'||game.mode==='paused')initializeThrottle();
+  syncOrientation();
   display?.setMobile(touchMode.matches);hangarScene.mobile=touchMode.matches;
   screen();
 });
-matchMedia('(orientation: portrait)').addEventListener('change',()=>{if(touchMode.matches)clearKeys();});
 paintInputMode();profileState();
 const cameraButton=el('camera');
 const orbitControls=el('orbit-controls'),orbitAngle=el('orbit-angle');
@@ -285,12 +317,12 @@ function paintHangar(now){
   hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18');
 }
 function prepareNightInMenu(){
-  if(!display||!game.night||nightWarmPending)return;
+  if(!display||!game.night||nightWarmPending||needsLandscape())return;
   nightWarmPending=true;
   const idle=window.requestIdleCallback?.bind(window)??(callback=>setTimeout(callback,32));
   idle(()=>{
     nightWarmPending=false;
-    if(game.mode!=='ready'||!game.night)return;
+    if(game.mode!=='ready'||!game.night||needsLandscape())return;
     display.prepareNight();
     if(radio.musicEnabled)radio.music?.bufferFor('night');
   },{timeout:350});
@@ -460,7 +492,7 @@ function refreshReadouts(){
     const climbLabel=!raid.director?tr('РУЧНОЙ НАБОР','MANUAL CLIMB'):!game.enginePowered?tr('ПЛАНИРОВАНИЕ','GLIDE'):
       height<6500?tr('ФОРСАЖ · НАБОР','AFTERBURNER CLIMB'):height<13500?tr('РАЗГОН В НАБОРЕ','ACCELERATING CLIMB'):tr('ВЫСОТНЫЙ НАБОР','HIGH-ALTITUDE CLIMB');
     const rotate=mobile?tr('ОТРЫВ · ДЖОЙСТИК ВВЕРХ','LIFTOFF · STICK UP'):tr('СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА','ROTATE · PRESS W');
-    const accelerate=mobile?tr('ВПП · УДЕРЖИВАЙ ФОРСАЖ','RUNWAY · HOLD BOOST'):tr('ВПП · УДЕРЖИВАЙ SHIFT','RUNWAY · HOLD SHIFT');
+    const accelerate=mobile?tr('ВПП · ПОДНИМИ РЫЧАГ ТЯГИ','RUNWAY · RAISE THROTTLE'):tr('ВПП · УДЕРЖИВАЙ SHIFT','RUNWAY · HOLD SHIFT');
     const runway=game.speed>=game.airframe.rotate?rotate:accelerate;
     setText(el('intercept-phase'),raid.onGround?runway:raid.qualified?tr('ЭШЕЛОН ЗАНЯТ','AT ALTITUDE')+' · '+flightName(game.missileName)+' × '+game.rockets:climbLabel+' · '+km+' / 25 '+tr('КМ','KM'));
   }
@@ -525,6 +557,7 @@ function refreshReadouts(){
     combatFields.flares.classList.toggle('hot',!game.flares);
     if(mobile){
       setText(touchFields.rockets,rockets);setText(touchFields.rounds,rounds);setText(touchFields.flares,pad(game.flares));
+      paintTouchThrottle();
       touchButtons.get('KeyR').classList.toggle('armed',!game.rear&&!game.wingLoss&&(game.night||game.rockets>0&&game.lock>=game.lockSeconds));
       const climb=touchButtons.get('KeyH');climb.hidden=!raid;climb.disabled=Boolean(raid?.onGround||game.wingLoss);
       climb.setAttribute('aria-pressed',String(Boolean(raid?.director)));
@@ -609,7 +642,7 @@ const touchLossTips={
   water:['Потяни джойстик вверх.','Push the stick up.'],
   missile:['Следи за отсчётом. Нажми «Ловушки» при сближении ракеты.','Watch the countdown. Tap Flares as the missile closes in.'],
   fire:['Нажми «Выключить тягу», затем «Потушить пожар».','Tap Cut thrust, then Extinguish fire.'],
-  runway:['Удерживай «Форсаж» и потяни джойстик вверх, когда АВАКС разрешит отрыв.','Hold Boost and push the stick up when AWACS calls for rotation.'],
+  runway:['Подними рычаг тяги и потяни джойстик вверх, когда АВАКС разрешит отрыв.','Raise the throttle and push the stick up when AWACS calls for rotation.'],
   wing:['Верни джойстик к центру, чтобы разгрузить крыло.','Center the stick to unload the wing.']
 };
 function lossDetails(){
@@ -733,10 +766,11 @@ function screen(){
     }else if(!display)setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   }
   paintForecast();refreshReadouts();
-  if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());prepareNightInMenu();}
+  if(game.mode==='ready'&&!needsLandscape()){hangarScene.resize();paintHangar(performance.now());prepareNightInMenu();}
 }
 function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
+  if(type==='start'||type==='lessonRetry')initializeThrottle();
   if(type==='won'||type==='lost'){supportRun=null;game.supportJet=null;}
   if(type==='kill'&&!game.lesson&&data?.weapon!=='support')supportCash+=25;
   if(type==='start')radio.setMusicTrack(game.night?'night':game.ground?'strike':'flight');
@@ -791,7 +825,7 @@ function onEvent(type,data) {
   if(!['gun','hit','boost','brake','trackBeat','denied'].includes(type))refreshReadouts();
 }
 function startOrResume(){
-  if(hangar.open)return;
+  if(hangar.open||needsLandscape())return;
   if(loadError){init();return;}
   if(!display)return;
   radio.activate();
@@ -840,8 +874,9 @@ function release(code){
   if(!((code==='ShiftRight'||code==='ShiftLeft')&&(keys.has('ShiftLeft')||keys.has('ShiftRight'))))keycap(code)?.classList.remove('held');
 }
 window.addEventListener('keydown',event=>{
-  if(hangar.open)return;
+  if(hangar.open||needsLandscape())return;
   if(event.ctrlKey||event.altKey||event.metaKey||event.target===reconAircraft)return;
+  if(event.target===touchThrottle&&event.code.startsWith('Arrow'))return;
   if(game.mode!=='live'&&event.code.startsWith('Arrow'))return;
   if(event.code==='KeyV'){
     event.preventDefault();if(!event.repeat)switchCamera();return;
@@ -876,7 +911,7 @@ engineAction.addEventListener('click',()=>{
   else if(game.engineState==='off')game.tapRestart(performance.now()/1000);
 });
 ui.launch.addEventListener('click',startOrResume);
-el('school').addEventListener('click',()=>{if(!display)return;radio.activate();game.startTraining();ui.world.focus({preventScroll:true});});
+el('school').addEventListener('click',()=>{if(!display||needsLandscape())return;radio.activate();game.startTraining();ui.world.focus({preventScroll:true});});
 el('briefing').addEventListener('click',()=>{game.briefing();sortieOptions.querySelector('input:checked').focus({preventScroll:true});});
 ui.restart.addEventListener('click',()=>{radio.activate();if(game.lesson)game.repeatLesson();else game.start();ui.world.focus({preventScroll:true});});
 ui.pause.addEventListener('click',pauseToggle);
@@ -896,24 +931,38 @@ function fullState(){
   const name=active?tr('Выйти из полного экрана','Exit fullscreen'):tr('Полный экран','Fullscreen');ui.full.title=name;ui.full.setAttribute('aria-label',name);display?.resize();
 }
 ui.full.addEventListener('click',async()=>{
+  const target=touchMode.matches?document.documentElement:ui.shell;
   try{
     if(fullNode())await (document.exitFullscreen?.()??document.webkitExitFullscreen?.());
-    else if(ui.shell.requestFullscreen)await ui.shell.requestFullscreen();
-    else if(ui.shell.webkitRequestFullscreen)ui.shell.webkitRequestFullscreen();
+    else if(target.requestFullscreen)await target.requestFullscreen();
+    else if(target.webkitRequestFullscreen)target.webkitRequestFullscreen();
     else info(['Полный экран недоступен в этом браузере','Fullscreen is unavailable in this browser'],2);
   }catch{info(['Полный экран недоступен в этом окне','Fullscreen is unavailable in this window'],2);}
 });
 document.addEventListener('fullscreenchange',fullState);document.addEventListener('webkitfullscreenchange',fullState);
 const softPause=()=>{clearKeys();if(game.mode==='live')game.pause();else{clearLampTest();radio.stopWarning();paintWarnings();}};
+function syncOrientation(){
+  const blocked=needsLandscape();
+  ui.shell.hidden=blocked;rotateScreen.hidden=!blocked;
+  if(blocked){
+    if(hangar.open)el('aircraft-hangar').close();
+    if(game.mode==='live')game.pause();
+    return;
+  }
+  display?.resize();
+  if(game.mode==='ready'){hangarScene.resize();prepareNightInMenu();}
+  lastFrame=performance.now();
+}
+portrait.addEventListener('change',()=>{if(touchMode.matches)syncOrientation();});
 window.addEventListener('blur',softPause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)softPause();lastFrame=performance.now();});
 new ResizeObserver(()=>{
   display?.resize();
-  if(game.mode==='ready'){hangarScene.resize();paintHangar(performance.now());}
+  if(game.mode==='ready'&&!needsLandscape()){hangarScene.resize();paintHangar(performance.now());}
 }).observe(ui.viewport);
 function frame(now){
   const elapsed=Math.max(0,(now-lastFrame)/1000),dt=Math.min(elapsed,5/60);lastFrame=now;
-  if(!document.hidden && display){
+  if(!document.hidden && !needsLandscape() && display){
     const started=performance.now();
     if(game.mode==='live'){
       const n=Math.max(1,Math.ceil(dt*60));
@@ -965,5 +1014,5 @@ for(const button of interfaceButtons)button.addEventListener('click',()=>{
   try{localStorage.setItem('afterburn-interface',language);}catch{}
   radio.activate();radio.event('menuSelect');paintInterfaceLanguage();
 });
-paintInterfaceLanguage();
+syncOrientation();paintInterfaceLanguage();
 init();

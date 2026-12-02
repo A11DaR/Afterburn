@@ -10,9 +10,14 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=mobile-24">
+<link rel="stylesheet" href="style.css?v=landscape-25">
 </head>
 <body>
+<section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
+  <div class="rotate-screen__icon" aria-hidden="true"><i></i><i></i></div>
+  <h1 id="rotate-title" data-ru="Поверни устройство">Rotate your device</h1>
+  <p data-ru="На телефонах и планшетах AFTERBURN работает в альбомной ориентации.">Play AFTERBURN in landscape on phones and tablets.</p>
+</section>
 <main class="shell at-home" id="shell">
   <header class="mast">
     <div class="identity">
@@ -145,19 +150,27 @@
           <div class="flight-stick" id="flight-stick" role="img" aria-label="Steering joystick" data-ru-label="Джойстик управления самолётом"><i aria-hidden="true"></i></div>
         </div>
         <div class="touch-combat">
-          <div class="touch-actions touch-throttle">
-            <button type="button" data-action="KeyB" aria-label="Call F-35 support" data-ru-label="Вызвать поддержку F-35" hidden>F-35</button>
-            <button type="button" data-action="KeyX" aria-label="Hold to brake" data-ru-label="Удерживай для торможения"><span data-ru="Тормоз">Brake</span></button>
-            <button type="button" data-action="ShiftLeft" aria-label="Hold for afterburner" data-ru-label="Удерживай для форсажа"><span data-ru="Форсаж">Boost</span></button>
+          <div class="touch-combat-buttons">
+            <div class="touch-actions">
+              <button type="button" data-action="KeyB" aria-label="Call F-35 support" data-ru-label="Вызвать поддержку F-35" hidden>F-35</button>
+              <button type="button" data-action="KeyX" aria-label="Hold to brake" data-ru-label="Удерживай для торможения"><span data-ru="Тормоз">Brake</span></button>
+            </div>
+            <div class="touch-actions touch-stores">
+              <button type="button" data-action="KeyF" aria-label="Deploy flares" data-ru-label="Выпустить ловушки"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ловушки">Flares</span><b id="touch-flares"></b></button>
+              <button type="button" data-action="KeyR" aria-label="Launch missile" data-ru-label="Пуск ракеты"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ракета">Missile</span><b id="touch-rockets"></b></button>
+              <button type="button" data-action="KeyE" aria-label="Hold to fire the gun" data-ru-label="Удерживай для стрельбы из пушки"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Пушка">Gun</span><b id="touch-rounds"></b></button>
+            </div>
           </div>
-          <div class="touch-actions touch-stores">
-            <button type="button" data-action="KeyF" aria-label="Deploy flares" data-ru-label="Выпустить ловушки"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ловушки">Flares</span><b id="touch-flares"></b></button>
-            <button type="button" data-action="KeyR" aria-label="Launch missile" data-ru-label="Пуск ракеты"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ракета">Missile</span><b id="touch-rockets"></b></button>
-            <button type="button" data-action="KeyE" aria-label="Hold to fire the gun" data-ru-label="Удерживай для стрельбы из пушки"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Пушка">Gun</span><b id="touch-rounds"></b></button>
+          <div class="touch-power" id="touch-power">
+            <span id="touch-power-mode" aria-hidden="true">Power</span>
+            <div class="touch-power-slot">
+              <input type="range" id="touch-throttle" min="0" max="100" value="0" aria-orientation="vertical" aria-label="Throttle lever" data-ru-label="Рычаг тяги">
+            </div>
+            <b id="touch-power-value" aria-hidden="true">0%</b>
           </div>
         </div>
       </div>
-      <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Для взлёта удерживай «Форсаж» и потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате. При тревоге используй «Ловушки» или «Бочку».">Use the left joystick to turn and pitch. For takeoff, hold Boost and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked. Use Flares or Roll when a missile warning appears.</span>
+      <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
       <div class="view-label" id="rear-label" role="status" hidden><i></i><span data-ru="ОБЗОР НАЗАД">REAR VIEW</span></div>
       <div class="orbit-controls" id="orbit-controls" role="group" aria-label="External camera angle" data-ru-label="Ракурс внешней камеры" hidden>
@@ -278,6 +291,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=mobile-24"></script>
+<script type="module" src="main.js?v=landscape-25"></script>
 </body>
 </html>

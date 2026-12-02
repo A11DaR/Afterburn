@@ -22,11 +22,11 @@ class TouchTarget extends EventTarget{
   releasePointerCapture(id){this.captured.delete(id);this.event('lostpointercapture',id);}
 }
 
-const stick=new TouchTarget(),boost=new TouchTarget(),gun=new TouchTarget();
+const stick=new TouchTarget(),brake=new TouchTarget(),gun=new TouchTarget();
 const keys=new Set(),view=viewFor(540,280),calls=[];
 const flight=new Flight(type=>calls.push(type),()=>.41);
 const clearStick=bindFlightStick(stick,flight,()=>flight.mode==='live');
-const clearButtons=bindFlightButtons(new Map([['ShiftLeft',boost],['KeyE',gun]]),key=>keys.add(key),key=>keys.delete(key));
+const clearButtons=bindFlightButtons(new Map([['KeyX',brake],['KeyE',gun]]),key=>keys.add(key),key=>keys.delete(key));
 const step=seconds=>{for(let i=0;i<seconds*60;i++)flight.step(1/60,keys,view);};
 
 flight.selectInterceptStart('runway');
@@ -35,16 +35,23 @@ stick.event('pointerdown',1);
 assert.equal(Math.abs(flight.touchStick.y),0);
 stick.event('pointermove',1,50,2);
 assert.equal(flight.touchStick.y,1);
-boost.event('pointerdown',2);
-boost.event('pointerup',999);
-assert.ok(keys.has('ShiftLeft'));
+flight.touchThrottle=.42;
+step(4);
+assert.ok(flight.speed>4&&!flight.boost);
+flight.touchThrottle=1;
 for(let i=0;i<110&&flight.raid.onGround&&flight.mode==='live';i++)step(.5);
 assert.equal(flight.raid.onGround,false);
 assert.equal(flight.mode,'live');
-boost.event('pointercancel',2);
+assert.ok(flight.raid.director&&flight.boost);
+flight.pause();flight.resume();
+assert.equal(flight.touchThrottle,1);
+brake.event('pointerdown',2);
+brake.event('pointerup',999);
+assert.ok(keys.has('KeyX'));
+brake.event('pointercancel',2);
 stick.event('pointerup',1);
 assert.equal(flight.touchStick,null);
-assert.ok(!keys.has('ShiftLeft')&&!boost.classList.contains('held'));
+assert.ok(!keys.has('KeyX')&&!brake.classList.contains('held'));
 
 flight.briefing();flight.setProfile('classic');flight.start('night');
 const bank=flight.bank;
@@ -57,10 +64,27 @@ gun.event('pointerup',4);
 assert.ok(!keys.has('KeyE')&&flight.touchStick.x>.3);
 stick.releasePointerCapture(3);
 assert.equal(flight.touchStick,null);
-stick.event('pointerdown',5,55,15);boost.event('pointerdown',6);
+stick.event('pointerdown',5,55,15);brake.event('pointerdown',6);
 clearStick();clearButtons();clearStick();clearButtons();
 assert.equal(flight.touchStick,null);
-assert.ok(!keys.size&&!stick.captured.size&&!boost.captured.size);
+assert.ok(!keys.size&&!stick.captured.size&&!brake.captured.size);
+
+for(const mode of ['night','desert','intercept']){
+  const simulate=setting=>{
+    const p=new Flight(()=>{},()=>.41);
+    p.setProfile('classic');p.selectInterceptStart('air');p.start(mode);
+    p.touchThrottle=setting;
+    for(let i=0;i<180;i++)p.step(1/60,keys,view);
+    assert.equal(p.mode,'live');
+    return p;
+  };
+  const idle=simulate(.12),full=simulate(.96);
+  assert.ok(full.boost&&!idle.boost&&full.speed>idle.speed+2,mode+' responds to the throttle');
+  assert.equal(full.touchThrottle,.96);
+  assert.ok(full.cutThrust());
+  assert.equal(full.touchThrottle,0);
+  assert.ok(!full.boost);
+}
 
 const desktop=new RenderBudget(),mobile=new RenderBudget(true);
 assert.equal(desktop.profile,GRAPHICS_LEVELS[0]);
@@ -79,4 +103,4 @@ for(const dimensions of [[390,760],[844,320],[1200,810]]){
   assert.ok(Math.abs(w/h-dimensions[0]/dimensions[1])<.008);
 }
 assert.deepEqual(canvasSize(1280,720),{w:909,h:511});
-console.log('Touch steering, concurrent boost/gun, runway departure, release and mobile render budget passed.');
+console.log('Touch steering with simultaneous guns, analog throttle, runway departure, pause and mobile render budget passed.');

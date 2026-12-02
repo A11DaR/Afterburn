@@ -1,5 +1,7 @@
 import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,direction} from './geometry.js?v=camera-4';
 
+export const TOUCH_BOOST_THRESHOLD=.85;
+
 // Invert the current view, including bank and external-camera parallax. A contact
 // supplies depth only. Neither its position nor its motion steers the aircraft.
 export function pointFromScreen(p,cam,v,x,y){

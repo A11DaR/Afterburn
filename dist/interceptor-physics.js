@@ -42,7 +42,8 @@ export function interceptorForces(p,dt,q,density){
   const wave=.00011*Math.max(0,p.speed-(630+310*(1-density))*a.speedScale)**2;
   const drag=profile+induced+wave+(p.braking?5+9*q:0);
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return -drag;}
-  if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
+  if(p.touchThrottle!=null&&!p.raid?.director)p.throttle=approach(p.throttle,p.braking?210:210+p.touchThrottle*546,.9,dt);
+  else if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
   else if(p.braking)p.throttle=Math.max(210,p.throttle-115*dt);
   else if(p.profile==='arcade'&&!p.raid?.director){
     const cruise=climbAirspeed(p,sortieAltitude(p));

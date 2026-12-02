@@ -1,8 +1,9 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent} from './opponents.js?v=ui-12';
+import {TOUCH_BOOST_THRESHOLD} from './pilot-assist.js?v=landscape-25';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=night-13';
-export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=night-13';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=landscape-25';
+export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=landscape-25';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Р-40',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,
@@ -83,17 +84,20 @@ export function beginIntercept(p){
     :'Runway clear. Hold Shift to accelerate, then press W to lift off.';
   r.touchCopy=airborne
     ?['Ты на 21 км. До границы пять минут. Кнопка «Набор» помогает подняться до 25 км.','Start at 21 km. Five minutes to the border. Climb assist can take you to 25 km.']
-    :['Полоса свободна. Удерживай «Форсаж», затем потяни джойстик вверх.','Runway clear. Hold Boost, then push the stick up.'];
+    :['Полоса свободна. Подними рычаг тяги. Набери скорость и потяни джойстик вверх.','Runway clear. Raise the throttle. Build speed, then push the stick up.'];
   r.transmission=1;
 }
 export function rollOnRunway(p,dt,keys){
   const r=p.raid,a=p.airframe,thrust=keys.has('ShiftLeft')||keys.has('ShiftRight');
-  p.boost=thrust&&p.enginePowered;p.braking=keys.has('KeyX');
+  const lever=p.enginePowered?(p.touchThrottle??0):0;
+  p.braking=keys.has('KeyX');p.boost=p.enginePowered&&(thrust||!p.braking&&lever>=TOUCH_BOOST_THRESHOLD);
+  const power=p.braking?0:lever;
+  const rollPower=p.boost?1:power**1.3;
   const rolling=p.speed>.01?.65:0;
-  p.thrust=approach(p.thrust,p.boost?a.rollAccel:0,p.boost?.72:1.3,dt);
+  p.thrust=approach(p.thrust,a.rollAccel*rollPower,rollPower>0?.72:1.3,dt);
   const accel=p.thrust-rolling-.000018*p.speed**2-(p.braking?12:0);
   p.speed=clamp(p.speed+accel*dt,0,a.rotate+125);
-  p.throttle=p.boost?680:0;p.flapAngle=approach(p.flapAngle,18,4,dt);
+  p.throttle=680*(p.boost?1:power);p.flapAngle=approach(p.flapAngle,18,4,dt);
   p.rear=keys.has('KeyC');p.z+=p.speed*dt/9;
   const pull=keys.has('KeyW')||(p.touchStick?.y??0)>.22||(p.pointerAim?.pitch??0)>.04;
   const rotating=pull&&p.speed>=a.rotate;

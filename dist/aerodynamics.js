@@ -1,6 +1,6 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
-import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=night-13';
+import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=landscape-25';
 
 // Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
@@ -41,19 +41,25 @@ function rollControls(p,dt,side,aileron,control){
 
 function engineThrust(p,dt){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
-  const frame=p.strikeFrame??p.duelFrame;
+  const frame=p.strikeFrame??p.duelFrame,lever=p.touchThrottle??null;
   if(p.strikeFrame){
-    const requested=p.boost?640:p.braking?220:clamp(404+(frame.cruise-p.speed)*2.5,270,555);
+    const cruise=lever===null?clamp(404+(frame.cruise-p.speed)*2.5,270,555):220+lever*420;
+    const requested=p.boost?640:p.braking?220:cruise;
     p.throttle=approach(p.throttle,requested,1.1*frame.spool,dt);
     const thrust=16.1*(p.throttle/400)**2*frame.enginePower;
     p.thrust=approach(p.thrust,thrust*(p.engineFire?.48:1),2.45*frame.spool,dt);
     return p.thrust*(1-.73*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
   }
-  p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
-  if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
-    const cruiseSpeed=p.duelFrame?.cruise??410;
-    const cruise=clamp(410+(cruiseSpeed-p.speed)*2.8,268,680);
-    p.throttle=approach(p.throttle,cruise,.86,dt);
+  if(lever!==null){
+    const requested=p.braking?210:210+lever*546;
+    p.throttle=approach(p.throttle,requested,p.boost?1.6:1.2,dt);
+  }else{
+    p.throttle=clamp(p.throttle+((p.boost?125:0)-(p.braking?195:0))*dt,210,756);
+    if(p.profile==='arcade'&&!p.boost&&!p.braking&&!p.stalled&&Math.abs(p.pathPitch)<.34){
+      const cruiseSpeed=p.duelFrame?.cruise??410;
+      const cruise=clamp(410+(cruiseSpeed-p.speed)*2.8,268,680);
+      p.throttle=approach(p.throttle,cruise,.86,dt);
+    }
   }
   const powered=17.65*(p.throttle/400)**2+(p.boost?90*clamp((801-p.speed)/125,0,1):0);
   p.thrust=approach(p.thrust,powered*(p.duelFrame?.enginePower??1)*(p.engineFire ? .48 : 1),(p.boost?4.8:3.1)*(p.duelFrame?.spool??1),dt);
