@@ -27,6 +27,19 @@ export function newOpponent(game,slot) {
   Object.assign(b,relativeTo(b,game));
   return b;
 }
+
+export function newPatrolContact(game,slot){
+  const b=newOpponent(game,slot),leader=slot===0;
+  const ahead=[500,427,449][slot],cross=[0,-103,111][slot];
+  const s=Math.sin(game.trackYaw),c=Math.cos(game.trackYaw);
+  const pilot=DUEL_OPPONENTS[leader?1:0];
+  const heading=angleDiff(game.trackYaw+Math.PI+[.44,.18,-.27][slot],0);
+  Object.assign(b,{x:game.x+ahead*s+cross*c,z:game.z+ahead*c-cross*s,alt:Math.max(38,game.alt+[20,2,32][slot]),
+    heading,goalHeading:heading,runner:false,pilot,model:pilot.id,
+    pitch:0,decoys:leader?1:0,attackWait:7+slot*1.25,enemyRockets:leader?2:1});
+  b.cruiseAlt=b.alt;
+  return Object.assign(b,relativeTo(b,game));
+}
 function changeState(b,state,timer,heading) {
   b.state=state;b.timer=timer;
   if (heading!==undefined)b.goalHeading=heading;

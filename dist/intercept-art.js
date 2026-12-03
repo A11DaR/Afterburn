@@ -6,7 +6,7 @@ import {missileFacets} from './missile-art.js?v=missiles-9';
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
 const BODY=0,WING=1,FLAP=2,ENGINE_FIRE=4,NOSE_GEAR=6,MAIN_GEAR=7,TAIL=8,CANOPY=9;
 const PYLON=10,STORE=20,BAY_LEFT=30,BAY_RIGHT=31,BAY_DARK=32;
-const AILERON=33,ELEVATOR=34;
+const AILERON=33,ELEVATOR=34,HOOK=35;
 const wingPart=part=>part===WING||part===FLAP||part===AILERON;
 const round=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const box=[[1,.48],[.78,1],[-.78,1],[-1,.48],[-1,-.63],[-.67,-1],[.67,-1],[1,-.63]];
@@ -99,6 +99,10 @@ designs.f35={skin:'82939f',shadow:'526070',light:'bac7cf',accent:'8ba5ca',nose:'
   motor:[0,.134,.35,-1.31],motorY:-.01,canopy:[.31,1.051,.125,.17],
   shoulder:[[.62,.120,.052,.212,.10,.304,.014],[.41,.150,.105,.236,.15,.345,.03],
     [.11,.194,.133,.247,.158,.326,.054],[-.55,.175,.093,.216,.104,.275,.04]]};
+for(const [id,nose,main] of [
+  ['f18',[-.063,.84],[-.085,-.21]],['f16',[-.059,.77],[-.094,-.12]],
+  ['f22',[-.060,.81],[-.10,-.26]],['a10',[-.065,.59],[-.083,-.18]],['su25',[-.064,.63],[-.091,-.17]]
+])designs[id].gear={nose,main};
 const bodyLength={f35:1.04,mig25:1.09,f15c:1.08,su27:1.22,su30:1.25,su35:1.22,escort:1.25,bomber:1.34,f18:1.19,f16:1.24,f22:1.23,a10:.87,su25:1.02};
 const burnerTone={mig25:'blue',f15c:'orange',f18:'orange',f16:'orange',f22:'blue',
   f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
@@ -508,6 +512,10 @@ function makeMesh(id){
       loft([boom(-.77,.102,.069),boom(-.98,.081,.070),boom(-1.30,.041,.052),boom(-1.39,.015,.022)],'7192a1');
     }
     if(design.gear)undercarriage();
+    if(id==='f18'){
+      strut([0,-.08,-.82],[0,-.36,-1.25],.018,HOOK);
+      strut([0,-.36,-1.25],[0,-.37,-1.36],.029,HOOK);
+    }
     // Latches run along the base of the glazing and stay below the pilot's sightline.
     for(const s of [-1,1]){
       const x=s*width*.92,z=lerp(rear,front,.43),rail=floor+.019;
@@ -631,7 +639,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const door=(opts.bay??0)*1.37,cd=Math.cos(door),sd=Math.sin(door);
   const obscuredMount=slot=>lost&&Math.sign(model.stations[slot].x)===lost&&Math.abs(model.stations[slot].x)>.3;
   const detaches=part=>lost&&wingPart(part*lost);
-  const hide=part=>(part===ENGINE_FIRE&&!opts.onFire)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
+  const hide=part=>(part===ENGINE_FIRE&&!opts.onFire)||(part===HOOK&&!opts.hook)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
     (part>=STORE&&part<BAY_LEFT&&(part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
     (part>=PYLON&&part<STORE&&(!opts.showMounts||obscuredMount(part-PYLON)))||(part===BAY_DARK&&door<.015)||
     (age>1.3&&detaches(part));

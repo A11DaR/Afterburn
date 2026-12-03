@@ -1,6 +1,7 @@
 import {clamp} from './geometry.js?v=camera-4';
 
 const SIZE=1024,MASK=SIZE-1;
+export const DESERT_STRIP={x:514,z:-214,length:187,width:24,alt:11};
 const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a),0,1);return u*u*(3-2*u);};
 const wrap=x=>((x+512)&MASK)-512;
 let landscape;
@@ -26,7 +27,10 @@ function land(){
     const shade=clamp(Math.round(9+dune*2+3*Math.sin(cross*36+along*4)*(1-flat)),0,15);
     const strata=(Math.floor(mesa*.47)+(shade>>1))&15;
     terrain[i]=road<2.7?48+Math.round(8+road):mesa>25?32+strata:mesa>12?16+clamp(shade-3,0,15):shade;
-    heights[i]=Math.round(7+roll+mesa*(1-flat));
+    const stripX=Math.abs(wrap(x-DESERT_STRIP.x));
+    const stripZ=wrap(z-DESERT_STRIP.z-DESERT_STRIP.length/2);
+    const apron=1-smooth(0,23,Math.max(stripX-20,Math.abs(stripZ)-DESERT_STRIP.length/2-8));
+    heights[i]=Math.round((7+roll+mesa*(1-flat))*(1-apron)+DESERT_STRIP.alt*apron);
   }
   return landscape={heights,terrain};
 }

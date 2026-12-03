@@ -276,15 +276,24 @@ export class Radio {
   }
   event(type,data) {
     if(type==='thunder'){this.thunder();return;}
-    if(['start','resume','pause','won','lost','briefing','lessonRetry'].includes(type)){
+    if(['start','resume','pause','won','lost','briefing','lessonRetry','approachRetry'].includes(type)){
       this.stopWarning();if(type!=='lost'||data!=='missile')this.stopChips();this.queue.reset();
     }
     if(type==='start'||type==='briefing'){this.music?.reset();this.engineAudible=true;}
-    if(type==='start'||type==='resume'||type==='lessonRetry')this.flight(true);
+    if(type==='start'||type==='resume'||type==='lessonRetry'||type==='approachRetry')this.flight(true);
     if(['pause','won','lost','briefing'].includes(type))this.flight(false);
     if(type==='engineCut')this.tone(220,.25,.10,0,'triangle',65);
     if(type==='fireOut'){this.tone(690,.12,.075,0,'triangle',410);this.tone(520,.11,.075,.13,'triangle',330);}
     if(type==='engineStart')this.tone(70,.76,.13,0,'triangle',245);
+    if(type==='catapult')this.tone(108,.71,.12,0,'sawtooth',387);
+    if(type==='returnToBase'||type==='patrolContact'){
+      this.tone(660,.085,.038,0,'triangle');this.tone(880,.14,.035,.11,'triangle');
+    }
+    if(type==='gearDown'||type==='gearUp')this.tone(type==='gearDown'?240:180,.21,.042,0,'triangle',type==='gearDown'?110:300);
+    if(type==='touchdown'||type==='wire'){
+      this.tone(126,.19,.09,0,'triangle',47);
+      if(type==='wire')this.tone(390,.27,.059,.08,'sawtooth',120);
+    }
     let name=CHIP_NAMES[type]??type;
     if(type==='kill'&&data?.weapon==='missile')name='enemyMissileImpact';
     if(type==='damage')name=data?.cause==='tracers'?'damage':'playerMissileImpact';

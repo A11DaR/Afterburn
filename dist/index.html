@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=smooth-flight-27">
+<link rel="stylesheet" href="style.css?v=carrier-28">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -55,7 +55,7 @@
         <fieldset id="sortie-options" class="sortie-options"><legend data-ru="Режим вылета">Mission</legend>
           <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Перехват">Intercept</b><small data-ru="Эшелон 25 км">Climb to 25 km</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Догфайт">Dogfight</b><small data-ru="Дуэли 1 × 1">One-on-one duels</small></span></span></label>
-          <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Патруль">Patrol</b><small data-ru="Три волны">Three waves</small></span></span></label>
+          <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Патруль">Patrol</b><small data-ru="С авианосца">Carrier sortie</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="desert"><span><canvas data-tile="desert" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Штурмовка">Ground Attack</b><small data-ru="Три сектора пустыни">Three desert sectors</small></span></span></label>
           <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Ночная разведка">Night Recon</b><small data-ru="Свободный полёт · весь парк">Free flight · Full fleet</small></span></span></label>
         </fieldset>
@@ -117,9 +117,25 @@
           <button type="button" id="school" class="secondary school" disabled data-ru="Лётная школа">Flight School</button>
           <button type="button" id="restart" class="secondary" hidden>Restart</button><button type="button" id="briefing" class="secondary" hidden data-ru="Выбор режима">Mission select</button></div>
       </div>
+      <div id="flight-corner" class="flight-corner" hidden>
+      <aside class="wind-panel" id="wind-panel" aria-label="Flight weather" data-ru-label="Условия полёта">
+        <div><span data-ru="ВЕТЕР">WIND</span><b id="wind-speed"></b><b id="wind-gust" hidden></b></div>
+        <div><span data-ru="ВИДИМОСТЬ">VISIBILITY</span><b id="wind-visibility"></b><b id="wind-cross" hidden></b></div>
+      </aside>
       <aside class="awacs-panel" id="awacs-panel" aria-label="AWACS channel" data-ru-label="Канал АВАКС" hidden>
         <div><b data-ru="АВАКС">AWACS</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
       </aside>
+      <aside class="recovery-panel" id="recovery-panel" aria-label="Return and landing" data-ru-label="Возвращение и посадка" hidden>
+        <b id="recovery-title" role="status"></b>
+        <span id="recovery-route"></span>
+        <span id="recovery-approach"></span>
+        <span id="recovery-hint"></span>
+        <div class="recovery-actions" id="recovery-actions" hidden>
+          <button type="button" data-code="KeyG" aria-keyshortcuts="G" aria-pressed="false"><kbd>G</kbd><span data-ru="Шасси">Gear</span></button>
+          <button type="button" data-code="KeyL" aria-keyshortcuts="L" aria-pressed="false"><kbd>L</kbd><span data-ru="Автозаход">Approach assist</span></button>
+        </div>
+      </aside>
+      <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <aside class="awacs-panel strike-panel" id="strike-panel" aria-label="Ground attack sector" data-ru-label="Наземный сектор" hidden>
         <div><b id="strike-sector"></b><span id="strike-remaining"></span></div>
         <p id="strike-message" role="status"></p>
@@ -128,6 +144,7 @@
           <span class="wing-status__item" data-wing><b></b><span></span></span>
         </small>
       </aside>
+      </div>
       <div class="combat-hud" id="combat-hud" role="group" aria-label="Aircraft status and stores" data-ru-label="Состояние и боезапас" hidden>
         <div class="combat-hud__flight"><b id="hud-speed" title="Airspeed" data-ru-title="Скорость">0 kt</b><span id="hud-load" title="G-load" data-ru-title="Перегрузка">1.0 g</span><span id="hud-hull" title="Airframe condition" data-ru-title="Состояние корпуса">100%</span></div>
         <div class="combat-hud__stores">
@@ -138,7 +155,6 @@
       </div>
       <div class="combat-alert" id="combat-alert" aria-hidden="true" hidden></div>
       <div id="warning-readout" class="sr-only" role="status" aria-live="polite"></div>
-      <div class="lesson-guide" id="lesson-guide" hidden role="status"><b id="lesson-name"></b><span id="lesson-action"></span></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
       <div id="touch-controls" class="touch-controls" role="group" aria-label="Touch flight controls" data-ru-label="Сенсорное управление полётом" hidden>
         <div class="touch-flight">
@@ -289,6 +305,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=smooth-flight-27"></script>
+<script type="module" src="main.js?v=carrier-28"></script>
 </body>
 </html>

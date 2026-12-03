@@ -1,0 +1,131 @@
+import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
+import {fillFace} from './intercept-scenery.js?v=carrier-28';
+import {deckHalfWidth} from './landing.js?v=carrier-28';
+
+export function oceanArt(base){
+  const n=base.heights.length,terrain=new Uint8Array(n),fog=base.fog.slice();
+  for(let z=0,i=0;z<1024;z++)for(let x=0;x<1024;x++,i++){
+    const wave=Math.sin((x+2*z)*Math.PI/32)+.7*Math.cos((3*x-z)*Math.PI/48);
+    terrain[i]=70+Math.round(wave*1.8);
+  }
+  for(let distance=0;distance<32;distance++)for(let i=0;i<16;i++){
+    const t=distance/31,level=(i-2)/13;
+    const r=Math.round((22+103*level)*(1-t)+146*t);
+    const g=Math.round((58+110*level)*(1-t)+157*t);
+    const b=Math.round((86+99*level)*(1-t)+172*t);
+    fog[distance*96+64+i]=(255<<24)|(b<<16)|(g<<8)|r;
+  }
+  return {...base,terrain,fog,heights:new Uint8Array(n),ripple:new Uint8Array(n)};
+}
+
+function makeCarrier(){
+  const deck=[],hull=[],island=[];
+  const add=(layer,colour,points)=>layer.push({colour,points});
+  const slab=(colour,x0,z0,x1,z1,y=.025)=>add(deck,colour,[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]]);
+  const outline=[[-1,0],[1,0],[1,8],[1,96],[1,116],[-1,116],[-1,96],[-1,8]];
+  const top=outline.map(([s,z])=>[s*deckHalfWidth(z),0,z]);
+  const hullLip=top.map(([x,y,z])=>[x*.66,y-2.3,z*.96+2]);
+  const waterline=hullLip.map(([x,y,z])=>[x*.78,y-3.35,z*.98+.8]);
+  for(let i=0;i<top.length;i++){
+    const j=(i+1)%top.length;
+    add(hull,i%2?'#424e56':'#62727a',[top[i],top[j],hullLip[j],hullLip[i]]);
+    add(hull,i%2?'#303e48':'#445661',[hullLip[i],hullLip[j],waterline[j],waterline[i]]);
+  }
+  add(deck,'#555d62',top);
+  for(let z=8;z<108;z+=8){
+    const width=deckHalfWidth(z+6)-.2;
+    slab(z%16===0?'#4e555b':'#5b6267',-width,z,width,z+7.9,.005);
+  }
+  for(const side of [-1,1]){
+    for(let z=6;z<100;z+=9){
+      const edge=side*(deckHalfWidth(z)-.7);
+      slab('#c5b697',edge-.15,z,edge+.15,z+2.9);
+    }
+    const edge=-6+side*7.3;
+    slab('#f0dfba',edge-.12,7,edge+.12,79);
+    for(let z=5;z<=73;z+=7.5)slab('#eff3cc',edge-.24,z,edge+.24,z+.42,.033);
+  }
+  for(let z=2.4;z<82;z+=6.8)slab('#ddd6b7',-6.17,z,-5.83,z+3.3);
+  for(const z of [23,30,37,44])slab('#362e30',-13,z,1,z+.20,.06);
+  for(const x of [3.9,5.9])slab('#aab1af',x,10,x+.12,86,.043);
+  for(let i=0;i<5;i++){
+    const x=3.2+i*.94;
+    slab('#efc585',x,79,x+.22,86,.045);
+  }
+  for(let z=7;z<10;z+=.58)slab('#f1e2b8',-12.7,z,-10.3,z+.28);
+  for(let z=84;z<100;z+=3.3){
+    slab('#ad9270',-7.1,z,-6.9,z+1.05);
+    slab('#ad9270',-1.8,z,-1.6,z+1.05);
+  }
+  const tower=(x,z,w,d,bottom,top,colours)=>{
+    const pts=[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]];
+    const at=(i,y)=>[pts[i][0],y,pts[i][1]];
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      add(island,colours[i%colours.length],[at(i,bottom),at(j,bottom),at(j,top),at(i,top)]);
+    }
+    add(island,colours.at(-1),pts.map(([x,z])=>[x,top,z]));
+  };
+  const steel=['#6f7e87','#909ca2','#667781','#596d78','#a7b0b4'];
+  const windows=['#a3c7cb','#68888f','#475a65','#62737b','#acb5b7'];
+  tower(12.7,59,7.0,19,0,5.5,steel);
+  tower(12.1,62,7.7,8,5.5,7.4,windows);
+  tower(12.5,62,7.1,7.6,7.4,7.8,steel);
+  tower(13.5,58,1.1,1.1,7.8,13.4,steel);
+  tower(13.5,58,5.2,.64,10.6,11.15,steel);
+  tower(13.5,58,.28,3.2,12.8,13.10,steel);
+  for(const z of [49,51.2,53.5,64,66.3,68.6]){
+    tower(9.17,z,.13,1.0,3.2,3.6,windows);
+  }
+  return {hull,deck,island};
+}
+const carrierMesh=makeCarrier();
+
+export function drawCarrier(c,v,cam,ship,time,opacity=1){
+  const {x,z,alt}=ship,distance=Math.hypot(x-cam.x,z+46-cam.z,alt-cam.alt);
+  if(distance>1900)return;
+  const {forward,right,up}=cameraAxes(cam);
+  const transform=([u,h,w])=>{
+    const dx=x+u-cam.x,dy=alt+h-cam.alt,dz=z+w-cam.z;
+    return {x:dx*right.x+dy*right.y+dz*right.z,y:dx*up.x+dy*up.y+dz*up.z,d:dx*forward.x+dy*forward.y+dz*forward.z};
+  };
+  const fade=clamp((1900-distance)/450,0,1);
+  c.save();c.globalAlpha*=fade*opacity;
+  for(let i=0;i<16;i++){
+    const drift=(time*2.62+i*6.9)%110,spread=4+drift*.12;
+    c.save();c.globalAlpha*=.55*(1-drift/122);
+    for(const side of [-1,1]){
+      const a=side*spread,b=side*(spread+2+drift*.015),y=-alt+.09,zz=-drift;
+      fillFace(c,v,[[a,y,zz],[b,y,zz+1.9],[b*.98,y,zz+5.3],[a*.97,y,zz+3.4]].map(transform),i%4?'#a3c4cb':'#dbddd3');
+    }
+    c.restore();
+  }
+  for(const group of [carrierMesh.hull,carrierMesh.deck,carrierMesh.island]){
+    const faces=group.map(({colour,points})=>{
+      const vertices=points.map(transform);
+      return {colour,vertices,depth:vertices.reduce((sum,p)=>sum+p.d,0)/vertices.length};
+    });
+    if(group!==carrierMesh.deck)faces.sort((a,b)=>b.depth-a.depth);
+    for(const {colour,vertices} of faces)fillFace(c,v,vertices,colour);
+  }
+  c.restore();
+}
+
+export function drawRecoveryCue(c,v,cam,nav){
+  const p=project(nav.marker,cam,v);
+  let dx=p.x-v.cx,dy=p.y-v.cy;
+  const onScreen=p.visible&&p.x>20&&p.x<v.w-20&&p.y>19&&p.y<v.h*.69;
+  if(!onScreen){
+    if(!p.visible){dx=Math.sin(p.delta)||Math.sign(p.delta);dy=0;}
+    const n=Math.max(Math.abs(dx)/(v.w*.44),Math.abs(dy)/(v.h*.22),.0001);
+    dx/=n;dy/=n;
+  }
+  const x=Math.round(v.cx+dx),y=Math.round(v.cy+dy);
+  c.save();c.translate(x+.5,y+.5);
+  c.lineWidth=3;c.strokeStyle='#163547';c.beginPath();
+  if(onScreen){c.moveTo(0,-8);c.lineTo(8,0);c.lineTo(0,8);c.lineTo(-8,0);}
+  else{
+    c.rotate(Math.atan2(dy,dx));c.moveTo(-6,-5);c.lineTo(5,0);c.lineTo(-6,5);
+  }
+  c.closePath();c.stroke();c.lineWidth=1;c.strokeStyle='#9feee6';c.stroke();c.restore();
+}

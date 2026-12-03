@@ -66,9 +66,11 @@ function engineThrust(p,dt,lever){
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
-export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=false){
+export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=false,landing=null){
   const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
-  const handling=(a??duel)?.handling??1, liftSlope=(a??duel)?.liftSlope??LIFT_SLOPE,stall=(a??duel)?.stall??18;
+  const handling=(a??duel)?.handling??1, stall=(a??duel)?.stall??18;
+  const gear=p.gearPose??0;
+  const liftSlope=((a??duel)?.liftSlope??LIFT_SLOPE)*(1+.35*gear);
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
   const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
   const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
@@ -87,14 +89,14 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const liftPerDegree=q*liftSlope,safeAlpha=stall-1.6;
   const leveling=levelFlight&&p.enginePowered&&!p.stalled&&!aileron&&!p.roll&&!p.freeBank&&cb>.48&&
     pathCos>.78&&liftPerDegree*safeAlpha>trimG+.045;
-  if(leveling){
+  if(leveling||landing&&cb>.35&&pathCos>.59){
     // Arrest the climb or descent first, then capture the settled height.
     // Trying to return to the release point would reverse the maneuver.
     const verticalRate=p.speed*Math.sin(p.pathPitch)/9+(p.weather?.windY??0);
-    if(p.levelAltitude===null&&Math.abs(verticalRate)<.45)p.levelAltitude=p.alt;
-    const wantedRate=clamp(((p.levelAltitude??p.alt)-p.alt)*.28,-6,6);
-    const acceleration=(wantedRate-verticalRate)*1.25;
-    const correction=clamp(acceleration*9/(gravity*cb*pathCos),-.56,.62);
+    if(leveling&&p.levelAltitude===null&&Math.abs(verticalRate)<.45)p.levelAltitude=p.alt;
+    const wantedRate=landing?.desiredRate??clamp(((p.levelAltitude??p.alt)-p.alt)*.28,-6,6);
+    const acceleration=(wantedRate-verticalRate)*(landing?1.82:1.25);
+    const correction=clamp(acceleration*9/(gravity*cb*pathCos),landing?-.88:-.56,landing?1.15:.62);
     targetAlpha=clamp((trimG+correction)/liftPerDegree,-safeAlpha,safeAlpha);
     elevator=clamp((targetAlpha-trim)*Math.pow(Math.max(.22,q),gearing)/(handling*18.4),-1,1);
   }else p.levelAltitude=null;
@@ -122,7 +124,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   // Visual actuator loads. Control surfaces follow the pilot and return to trim smoothly.
   const lowFlap=clamp((345-p.speed)/115,0,1),liftFlap=clamp((p.aoa-8)/15,0,1)*.64;
   const turnFlap=clamp(Math.abs(side)*.31+Math.abs(Math.sin(bank))*.23,0,.54);
-  const flapTarget=34*Math.max(lowFlap,liftFlap,turnFlap,p.braking ? .90 : 0)*clamp((560-controlSpeed)/125,0,1);
+  const flapTarget=34*Math.max(lowFlap,liftFlap,turnFlap,p.braking ? .90 : 0,gear*.88)*clamp((560-controlSpeed)/125,0,1);
   p.flapAngle+=clamp(flapTarget-p.flapAngle,-34*dt,24*dt);
   const rollCommand=clamp(rollRate*.59+side*.22,-1,1);
   p.aileronAngle=approach(p.aileronAngle,29*rollCommand,12,dt);
@@ -144,6 +146,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
     acceleration=engineThrust(p,dt,lever)-drag;
   }
+  acceleration-=gear*(a?2:5.5)*Math.min(2.5,q);
   const axial=Math.max(0,p.speed+acceleration*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.
   // Integrating momentum lets a vertical climb run out of speed and fall back.
@@ -167,8 +170,10 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const attitude=anglesFor(nose,bodyRight,p.yaw);
   p.pitch=attitude.pitch;p.yaw=attitude.yaw;p.bank=attitude.bank;
   const indicated=a?p.speed*Math.sqrt(density):p.speed;
-  p.lowSpeed=indicated<(a?a.rotate*(p.lowSpeed?1.02:.93):
-    p.strikeFrame?p.strikeFrame.rotate*(p.lowSpeed?1.08:.95):p.lowSpeed?292:265);
+  const cleanLimit=a?a.rotate*(p.lowSpeed?1.02:.93):
+    p.strikeFrame?p.strikeFrame.rotate*(p.lowSpeed?1.08:.95):p.lowSpeed?292:265;
+  const configuredStall=((a??duel)?.liftSpeed??400)/Math.sqrt(liftSlope*(stall-1.6));
+  p.lowSpeed=indicated<(gear>.65?configuredStall*(p.lowSpeed?1.23:1.12):cleanLimit);
   p.overspeed=a?p.speed>(p.overspeed?.97:1)*a.speedScale*(790+370*(1-density)):
     p.strikeFrame?p.speed>p.strikeFrame.maxKnots*(p.overspeed?.97:1.02):p.speed>(p.overspeed?653:688);
 }

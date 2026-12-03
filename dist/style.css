@@ -804,6 +804,45 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .touch-mode .threat-action{padding-left:5px}
 .touch-mode .viewport:has(.threat:not([hidden])) .lesson-guide{bottom:calc(var(--touch-edge) + 57px)}
 
+.flight-corner{
+  position:absolute;top:3.3%;left:2.1%;z-index:3;width:max-content;max-width:min(36%,312px);
+  display:grid;gap:5px;justify-items:start;pointer-events:none;
+}
+.flight-corner[hidden],.recovery-panel[hidden],.recovery-actions[hidden]{display:none}
+.flight-corner .awacs-panel,.flight-corner .lesson-guide{
+  position:static;width:100%;max-width:100%;box-sizing:border-box;
+}
+.wind-panel,.recovery-panel{
+  background:#152b33ee;border-left:3px solid #8ccdc3;border-radius:0 3px 3px 0;
+  color:#dceae2;padding:5px 8px;text-shadow:0 1px #132326;
+  font:600 clamp(.66rem,.91vw,.81rem)/1.25 var(--mono);
+}
+.wind-panel{display:grid;gap:2px}
+.wind-panel>div{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.wind-panel span{color:#a0c5c0}
+.wind-panel b{font-weight:700;color:#e5ecdf}
+.wind-panel #wind-gust,.wind-panel #wind-cross{color:#f6cf97}
+.recovery-panel{display:grid;gap:4px;min-width:min(210px,100%);max-width:100%;box-sizing:border-box}
+.recovery-panel>b{letter-spacing:.045em;color:#aceadd}
+.recovery-panel>span{min-height:0;font-family:var(--sans)}
+.recovery-panel>span:empty{display:none}
+#recovery-hint{color:#f6d29f}
+.recovery-panel[data-phase="final"]{border-left-color:#f1d196}
+.recovery-actions{display:flex;gap:4px;flex-wrap:wrap}
+.recovery-actions button{
+  pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:4px;
+  min-height:25px;max-width:100%;padding:2px 6px;color:#ddf3e9;border:1px solid #678d8d;
+  background:#1c353f;border-radius:3px;font:inherit;font-weight:650;cursor:pointer;
+}
+.recovery-actions button[aria-pressed=true]{color:#ecffd5;background:#355542;border-color:#a4c799}
+.recovery-actions button:focus-visible{outline:2px solid #dcf4de;outline-offset:1px}
+.recovery-actions kbd{color:#bce6dc}
+.touch-mode .flight-corner{top:6px;left:7px;max-width:min(47%,270px);gap:3px}
+.touch-mode .wind-panel,.touch-mode .recovery-panel{padding:4px 6px;font-size:.67rem;line-height:1.15}
+.touch-mode .recovery-panel{gap:3px}
+.touch-mode .recovery-actions button{min-height:36px}
+.touch-mode .recovery-actions kbd{display:none}
+
 @media(max-width:515px){
   .touch-mode .orbit-controls{
     bottom:calc(var(--touch-edge) + var(--weapon-size) + 5px);

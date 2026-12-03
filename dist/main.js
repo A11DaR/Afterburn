@@ -1,25 +1,26 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=smooth-flight-27';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=carrier-28';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
-import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=smooth-flight-27';
+import {drawAircraftCard} from './intercept-art.js?v=carrier-28';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=carrier-28';
 import {loadArt} from './scenery.js?v=smooth-flight-27';
-import {Display} from './display.js?v=smooth-flight-27';
-import {Radio} from './audio.js?v=forecast-23';
+import {Display} from './display.js?v=carrier-28';
+import {Radio} from './audio.js?v=carrier-28';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=smooth-flight-27';
+import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=smooth-flight-27';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=carrier-28';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
 import {bindHangar} from './hangar.js?v=smooth-flight-27';
 import {RECON_AIRFRAMES} from './recon.js?v=smooth-flight-27';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
+import {weatherVisibility} from './weather-art.js?v=forecast-23';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -66,7 +67,7 @@ function resetSupport(){
   supportCash=100;supportReady=0;supportRun=null;game.supportJet=null;
 }
 function paintSupport(){
-  const live=game.mode==='live'&&!game.lesson&&!game.ground&&!game.night;
+  const live=game.mode==='live'&&!game.lesson&&!game.ground&&!game.night&&!game.onCarrier&&!game.recovery;
   supportBinding.hidden=!live;supportBinding.style.display=live?'':'none';
   const remaining=Math.max(0,Math.ceil(supportReady-game.time));
   supportButton.disabled=!live||!!supportRun||!!game.wingLoss||!game.bots.length||remaining>0||supportCash<SUPPORT_PRICE;
@@ -75,7 +76,7 @@ function paintSupport(){
   supportButton.setAttribute('aria-label',supportButton.title);
 }
 function callSupport(){
-  if(game.mode!=='live'||game.lesson||game.ground||game.night||game.wingLoss||supportRun||game.time<supportReady||supportCash<SUPPORT_PRICE)return;
+  if(game.mode!=='live'||game.lesson||game.ground||game.night||game.recovery||game.wingLoss||supportRun||game.time<supportReady||supportCash<SUPPORT_PRICE)return;
   const candidates=game.bots.filter(b=>!b.claimed&&(!game.raid||(b.role==='escort'&&b.defending)));
   if(!candidates.length){info(['F-35: нет свободной цели','F-35: no available target'],1.5);return;}
   const target=candidates.find(b=>b.id===game.lockId)??candidates.reduce((a,b)=>a.range<=b.range?a:b);
@@ -157,6 +158,7 @@ function paintInputMode(){
 }
 function throttleFraction(){
   if(!game.enginePowered)return 0;
+  if(game.onCarrier)return clamp((game.throttle-210)/540,0,1);
   if(game.raid?.onGround)return clamp(game.throttle/680,0,1);
   const [idle,range]=game.strikeFrame?[220,420]:[210,546];
   return clamp((game.throttle-idle)/range,0,1);
@@ -165,7 +167,7 @@ function initializeThrottle(){
   game.manualThrottle=touchMode.matches?throttleFraction():null;
 }
 function paintThrottle(){
-  const auto=Boolean(game.raid?.director)&&game.enginePowered;
+  const auto=Boolean(game.raid?.director||game.recovery?.assisted)&&game.enginePowered;
   const manual=!auto&&game.manualThrottle!==null;
   const setting=manual?game.manualThrottle:throttleFraction();
   const value=String(Math.round(100*setting));
@@ -176,12 +178,14 @@ function paintThrottle(){
   throttleSlider.disabled=!game.enginePowered||Boolean(game.wingLoss);
   powerLever.classList.toggle('high',high);
   setText(powerMode,mode);setText(powerValue,value+'%');
-  const spoken=auto?tr('Автоматический набор высоты','Automatic climb'):value+'%'+(high?' · '+band:'');
+  const spoken=auto?(game.recovery?tr('Автоматический заход','Approach assist'):tr('Автоматический набор высоты','Automatic climb')):
+    value+'%'+(high?' · '+band:'');
   if(throttleSlider.getAttribute('aria-valuetext')!==spoken)throttleSlider.setAttribute('aria-valuetext',spoken);
 }
 throttleSlider.addEventListener('input',()=>{
   if(needsLandscape()||game.mode!=='live'||!game.enginePowered||game.wingLoss)return;
-  game.manualThrottle=throttleSlider.valueAsNumber/100;
+  const power=throttleSlider.valueAsNumber/100;
+  game.cancelApproach();game.manualThrottle=power;
   if(game.raid?.director)game.toggleClimb();
   paintThrottle();
 });
@@ -453,6 +457,63 @@ function paintWing(wing){
   }
 }
 const lessonName=stage=>tr(LESSONS[stage],LESSONS_EN[stage]);
+const compass=yaw=>String(Math.round(headingDegrees(yaw))%360).padStart(3,'0')+'°';
+const knots=value=>Math.round(value)+tr(' уз',' kt');
+function paintLanding(live,mobile){
+  const weather=game.weather,landing=game.recovery,nav=landing?.nav,carrier=game.carrier;
+  el('flight-corner').hidden=!live;
+  if(!live)return;
+  const wind=Math.hypot(weather.windX,weather.windZ)*9;
+  setText(el('wind-speed'),wind<.5?tr('ШТИЛЬ','CALM'):compass(Math.atan2(-weather.windX,-weather.windZ))+' · '+knots(wind));
+  const gust=el('wind-gust'),cross=el('wind-cross');
+  gust.hidden=weather.gust<.10;
+  if(!gust.hidden)setText(gust,tr('ПОРЫВ ','GUST ')+knots(wind));
+  setText(el('wind-visibility'),Math.round(100*weatherVisibility(weather,650))+'%');
+  cross.hidden=!nav;
+  if(nav)setText(cross,tr('БОК. ','XW ')+knots(Math.abs(nav.windCross)*9)+(Math.abs(nav.windCross)>.1?(nav.windCross>0?' →':' ←'):''));
+  const panel=el('recovery-panel'),actions=el('recovery-actions');
+  panel.hidden=!carrier&&!landing;actions.hidden=!landing||game.rollingOut||Boolean(game.wingLoss);
+  if(panel.hidden)return;
+  const title=el('recovery-title'),route=el('recovery-route'),approach=el('recovery-approach'),hint=el('recovery-hint');
+  panel.dataset.phase=landing?.phase??carrier.state;
+  if(!landing){
+    const onDeck=game.onCarrier;
+    setText(title,onDeck?tr('ПАЛУБНЫЙ СТАРТ','CARRIER LAUNCH'):tr('МОРСКОЙ ПАТРУЛЬ','SEA PATROL'));
+    setText(route,carrier.state==='catapult'?tr('Катапульта разгоняет самолёт','Catapult accelerating'):
+      carrier.state==='parked'?(mobile?tr('Подними тягу до максимума','Raise throttle to full'):tr('Удерживай Shift для запуска','Hold Shift to launch')):
+        carrier.state==='departed'?tr('Лети по курсу. Группа впереди.','Continue on course. Patrol contacts ahead.'):
+          tr('Су-30СМ × 1 · Су-27 × 2','Su-30SM × 1 · Su-27 × 2'));
+    setText(approach,'');setText(hint,'');return;
+  }
+  const deck=Boolean(nav.field.deck),final=landing.phase==='final';
+  const base=deck?tr('АВИАНОСЕЦ','CARRIER'):nav.field.forwardBase?tr('ПЕРЕДОВОЙ АЭРОДРОМ','FORWARD AIRFIELD'):tr('АЭРОДРОМ','AIRFIELD');
+  const gear=keyButtons.get('KeyG'),assist=keyButtons.get('KeyL');
+  gear.setAttribute('aria-pressed',String(game.gearDown));assist.setAttribute('aria-pressed',String(landing.assisted));
+  gear.disabled=assist.disabled=game.rollingOut||Boolean(game.wingLoss);
+  if(game.rollingOut){
+    setText(title,deck?tr('ТРОС ЗАЦЕПЛЕН','WIRE CAUGHT'):tr('ПРОБЕГ ПО ПОЛОСЕ','RUNWAY ROLLOUT'));
+    setText(route,knots(game.speed));setText(approach,'');
+    setText(hint,deck||landing.assisted?'':mobile?tr('Удерживай «Тормоз»','Hold Brake'):tr('Удерживай X для торможения','Hold X to brake'));
+    return;
+  }
+  setText(title,(final?tr('ПОСАДКА','FINAL'):tr('ВОЗВРАТ','RETURN'))+' · '+base);
+  const units=game.raid?METRES_PER_MAP_UNIT:METRES_PER_UNIT;
+  setText(route,final?tr('Полоса ','Course ')+compass(nav.field.heading)+' · '+knots(game.speed)+' / '+knots(landing.gearSpeed):
+    tr('На метку ','To marker ')+compass(nav.course)+' · '+decimal(nav.navRange*units/1000)+tr(' км',' km'));
+  const error=Math.round((nav.height-nav.glide)*units);
+  const glide=Math.abs(error)<11?tr('Глиссада в норме','On glidepath'):
+    error>0?tr('Выше глиссады ','Above path ')+error+tr(' м',' m'):tr('Ниже глиссады ','Below path ')+(-error)+tr(' м',' m');
+  const surface=game.wetness>.25?(deck?tr('Мокрая палуба','Wet deck'):tr('Мокрая ВПП','Wet runway')):
+    weather.kind==='sand'&&weather.intensity>.32?tr('Пыль на ВПП','Dust on runway'):'';
+  const entry=tr('Высота входа ','Approach entry ')+Math.round((nav.marker.alt-nav.field.alt)*units)+tr(' м',' m');
+  setText(approach,[final?glide:entry,surface].filter(Boolean).join(' · '));
+  const gearState=game.gearDown?(game.gearPose<.94?tr('Шасси выходят','Gear in transit'):deck?
+    tr('Шасси и гак выпущены','Gear and hook down'):tr('Шасси выпущены','Gear down')):
+    mobile?tr('Выпусти шасси','Lower gear'):tr('G — выпустить шасси','G to lower gear');
+  setText(hint,final?gearState:landing.assisted?tr('Помощник ведёт к базе','Assist is flying to base'):
+    mobile?tr('Следуй к метке или нажми «Автозаход»','Follow the marker or tap Approach assist'):
+      tr('Следуй к метке · L включает помощь','Follow the marker · L for assist'));
+}
 function refreshReadouts(){
   paintWarnings();
   paintSupport();
@@ -460,6 +521,8 @@ function refreshReadouts(){
   touchControls.hidden=!mobile||!live;
   powerLever.hidden=!live;
   const weather=game.weather;
+  const recovery=game.recovery;
+  paintLanding(live,mobile);
   const conditions=weather.intensity>.13?(weather.kind==='rain'&&weather.intensity>.64?'downpour':weather.kind):
     weather.cloudiness>.26?(weather.kind==='sand'?'dust':'cloud'):weather.gust>.38?'gust':null;
   weatherStatus.hidden=!live||!conditions;
@@ -469,18 +532,18 @@ function refreshReadouts(){
   }
   updateEnginePanel(live,lang);
   const raid=game.raid,lesson=game.lesson,ground=game.ground,awacs=el('awacs-panel'),strike=el('strike-panel');
-  awacs.hidden=!live||!raid;
-  strike.hidden=!live||!ground;
-  if(ground&&live){
+  awacs.hidden=!live||!raid||Boolean(recovery);
+  strike.hidden=!live||!ground||Boolean(recovery);
+  if(!strike.hidden){
     setText(el('strike-sector'),flightName(ground.name).toUpperCase());
     setText(el('strike-remaining'),ground.targets.length+' / '+game.mission.stages[game.wave]);
     setText(el('strike-message'),ground.delay>0?tr('Сектор зачищен.','Sector cleared.'):tr(...ground.radio));
     paintWing(ground.wing);
   }
-  el('climb-binding').hidden=!live||!raid;
+  el('climb-binding').hidden=awacs.hidden;
   const climbKey=keyButtons.get('KeyH');climbKey.disabled=Boolean(raid?.onGround);
   climbKey.setAttribute('aria-pressed',String(Boolean(raid?.director)));
-  if(raid&&live){
+  if(!awacs.hidden){
     setText(el('awacs-time'),tr('КАНАЛ','CHANNEL')+' 04 · '+clock(raid.sentAt));
     setText(el('awacs-message'),tr(...(mobile&&raid.touchCopy||[raid.message,raid.messageEn])));
     const fix=localContact(game,raid.bomber)?raid.bomber:raid.fix;
@@ -500,20 +563,22 @@ function refreshReadouts(){
     const runway=game.speed>=game.airframe.rotate?rotate:accelerate;
     setText(el('intercept-phase'),raid.onGround?runway:raid.qualified?tr('ЭШЕЛОН ЗАНЯТ','AT ALTITUDE')+' · '+flightName(game.missileName)+' × '+game.rockets:climbLabel+' · '+km+' / 25 '+tr('КМ','KM'));
   }
-  setText(ui.wave,pad((raid?.stage??lesson?.stage??game.wave)+1));setText(ui.kills,pad(game.kills));
-  setText(el('stages'),pad(raid||lesson?3:game.mission.stages.length));setText(el('goal'),pad(game.goal));
+  const phaseCount=raid||lesson?4:game.carrier?3:game.mission.stages.length+1;
+  const phase=recovery?phaseCount:game.carrier?(game.carrier.state==='contact'?2:1):(raid?.stage??lesson?.stage??game.wave)+1;
+  setText(ui.wave,pad(phase));setText(ui.kills,pad(game.kills));
+  setText(el('stages'),pad(phaseCount));setText(el('goal'),pad(game.goal));
   el('stage-count').hidden=game.night;
   el('kill-count').hidden=el('kill-divider').hidden=Boolean(lesson||raid||game.night);
   setText(el('kill-label'),ground?tr('ЦЕЛИ','TARGETS'):tr('СБИТО','KILLS'));
-  setText(el('stage-name'),lesson||raid?tr('ЭТАП','PHASE'):flightName(game.mission.stageName).toUpperCase());setText(el('mission-name'),lesson?tr('ЛЁТНАЯ ШКОЛА','FLIGHT SCHOOL'):flightName(game.mission.name).toUpperCase());
+  setText(el('stage-name'),tr('ЭТАП','PHASE'));setText(el('mission-name'),lesson?tr('ЛЁТНАЯ ШКОЛА','FLIGHT SCHOOL'):flightName(game.mission.name).toUpperCase());
   const pilot=game.bots[0]?.pilot;
-  const exit=el('exit-readout');exit.hidden=Boolean(lesson)||game.mode!=='live'||(!game.night&&!pilot&&!game.exit&&(game.missionId!=='patrol'||!game.bots.length));
+  const exit=el('exit-readout');exit.hidden=Boolean(lesson||recovery)||!live||(!game.night&&!pilot&&!game.exit);
   if(!exit.hidden){
     const remaining=game.exit?Math.ceil(100*game.exit.remaining/game.exit.leg):0;
     setText(exit,game.night?clock(game.time):raid?tr('ДО ГРАНИЦЫ','BORDER IN')+' '+clock(Math.ceil(game.exit.remaining/raid.bomber.speed)):pilot?flightName(pilot.name).toUpperCase():game.exit?tr('ДО РУБЕЖА','TO BOUNDARY')+' '+Math.min(100,remaining)+'%':tr('ЭСКОРТ','ESCORT')+' · '+game.bots.length);
     exit.classList.toggle('near',Boolean(game.exit)&&remaining<25);
   }
-  const guide=el('lesson-guide');guide.hidden=!lesson||game.mode!=='live';
+  const guide=el('lesson-guide');guide.hidden=!lesson||!live||Boolean(recovery);
   if(!guide.hidden){
     setText(el('lesson-name'),lessonName(lesson.stage));
     const steer=mobile?tr('Управляй джойстиком слева','Steer with the left joystick'):
@@ -563,7 +628,7 @@ function refreshReadouts(){
     if(mobile){
       setText(touchFields.rockets,rockets);setText(touchFields.rounds,rounds);setText(touchFields.flares,pad(game.flares));
       touchButtons.get('KeyR').classList.toggle('armed',!game.rear&&!game.wingLoss&&(game.night||game.rockets>0&&game.lock>=game.lockSeconds));
-      const climb=touchButtons.get('KeyH');climb.hidden=!raid;climb.disabled=Boolean(raid?.onGround||game.wingLoss);
+      const climb=touchButtons.get('KeyH');climb.hidden=!raid||Boolean(recovery);climb.disabled=Boolean(raid?.onGround||game.wingLoss);
       climb.setAttribute('aria-pressed',String(Boolean(raid?.director)));
       const support=touchButtons.get('KeyB');support.hidden=supportBinding.hidden;support.disabled=supportButton.disabled;
     }
@@ -575,9 +640,11 @@ function refreshReadouts(){
   const altitude=el('radar-alt');altitude.hidden=!live;
   if(live){
     const metres=Math.round(raid?sortieAltitude(game):Math.max(0,game.night?game.alt:game.clearance)*METRES_PER_UNIT);
-    const title=raid?tr('Высота над аэродромом','Height above airfield'):
+    const deck=game.carrier&&(game.onCarrier||game.rollingOut);
+    const title=deck?tr('Высота над палубой','Height above deck'):raid?tr('Высота над аэродромом','Height above airfield'):
       game.night?tr('Высота над уровнем моря','Height above sea level'):words.altTitle;
-    const caption=raid?tr('НАД БАЗОЙ','ABOVE BASE'):game.night?tr('НАД МОРЕМ','ABOVE SEA'):words.altLabel;
+    const caption=deck?tr('НАД ПАЛУБОЙ','ABOVE DECK'):raid?tr('НАД БАЗОЙ','ABOVE BASE'):
+      game.night||game.carrier?tr('НАД МОРЕМ','ABOVE SEA'):words.altLabel;
     altitude.lang=lang;altitude.setAttribute('aria-label',title);altitude.title=title;
     setText(el('alt-caption'),caption);setText(el('alt-value'),metres);setText(el('alt-unit'),words.metres);
     const climb=Math.round(raid?sortieClimbRate(game)+(raid.onGround?0:weather.windY*METRES_PER_MAP_UNIT):
@@ -627,6 +694,11 @@ const menus={
 const lossCopy={
   terrain:['Столкновение со склоном.','Hit a mountainside.'],
   water:['Столкновение с водой.','Hit the water.'],
+  deck:['Столкновение с палубой вне посадочной линии.','Hit the deck outside the landing lane.'],
+  gear:['Касание с убранным шасси.','Touched down with the gear up.'],
+  alignment:['При касании самолёт был с креном или поперёк курса.','Touchdown was banked or misaligned.'],
+  hardLanding:['Слишком резкое снижение или потеря скорости перед касанием.','Excessive sink or too little airspeed at touchdown.'],
+  overrun:['Самолёт выкатился за пределы посадочной полосы.','The aircraft ran off the landing surface.'],
   missile:['Попадание ракеты.','Hit by a missile.'],
   fire:['Пожар двигателя вывел самолёт из строя.','An engine fire disabled the aircraft.'],
   runway:['Самолёт выкатился за пределы полосы.','The aircraft ran off the runway.'],
@@ -665,7 +737,7 @@ function lossDetails(){
 const sortieLocations={
   intercept:['ЯНТАРНЫЙ ПРОЛИВ','AMBER STRAIT'],
   dogfight:['ВЫСОТЫ ПРОЛИВА','ABOVE THE STRAIT'],
-  patrol:['БЕРЕГОВОЙ МАРШРУТ','COASTAL ROUTE'],
+  patrol:['ОТКРЫТОЕ МОРЕ','OPEN WATERS'],
   desert:['СУХОЙ РУБЕЖ','DRY FRONTIER'],
   night:['НОЧНОЙ ПРОЛИВ','STRAIT AFTER DARK']
 };
@@ -692,13 +764,13 @@ function menuCopy(){
     setText(ui.kicker,tr(...sortieLocations[game.missionId]));
     title.innerHTML='AFTER<span>BURN</span>';
     const air=game.missionId==='intercept'&&game.interceptStart==='air';
-    setText(ui.brief,air?tr('Старт на 21 км. Набери 25 км и перехвати бомбардировщик по отметке АВАКС до границы.',
-      'Start at 21 km. Climb to 25 km and follow AWACS to intercept the bomber before the border.'):tr(mission.briefing,mission.briefingEn));
+    setText(ui.brief,air?tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
+      'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):tr(mission.briefing,mission.briefingEn));
     return;
   }
   if(game.lesson&&mode==='won'){
     setText(ui.kicker,tr('ЛЁТНАЯ ШКОЛА','FLIGHT SCHOOL'));setText(title,tr('Допуск к вылету','Cleared to fly'));
-    setText(ui.brief,tr('Ворота пройдены, цель сбита, учебная ракета ушла мимо.','Gates cleared, target down, and the training missile missed.')+
+    setText(ui.brief,tr('Ворота пройдены, цель сбита, уход от ракеты и посадка выполнены.','Gates cleared, target down, missile evaded, and landing complete.')+
       tr(' Время ',' Time ')+clock(game.time)+'.');
     setText(ui['launch-text'],tr('В бой','Fly mission')+' · '+flightName(mission.name));
     return;
@@ -708,7 +780,7 @@ function menuCopy(){
     (game.ground?tr('Наземные цели','Ground targets'):tr('Сбито','Kills'))+' '+game.kills+'/'+game.goal;
   const stats=tally+tr(' · Время ',' · Time ')+clock(game.time);
   if(mode==='paused'){
-    const stage=game.night?tr('Свободный полёт','Free flight'):game.lesson?tr('Лётная школа','Flight School')+' · '+lessonName(game.lesson.stage):
+    const stage=game.recovery?tr('Возвращение на базу','Return to base'):game.night?tr('Свободный полёт','Free flight'):game.lesson?tr('Лётная школа','Flight School')+' · '+lessonName(game.lesson.stage):
       flightName(mission.stageName)+' '+(game.wave+1)+'/'+mission.stages.length;
     setText(ui.brief,stage+' · '+stats);
     return;
@@ -717,13 +789,23 @@ function menuCopy(){
   if(mode==='lost'){
     if(game.deathCause==='escape')setText(title,tr('Перехват сорван','Intercept failed'));
     detail=lossDetails();
+    if(game.recovery){
+      setText(title,tr('Посадка сорвалась','Landing failed'));
+      setText(ui['launch-text'],tr('Повторить заход','Retry approach'));
+    }
   }else if(game.raid){
     setText(title,tr('Перехват выполнен','Intercept complete'));
-    detail=tr('Бомбардировщик сбит до границы.','Bomber down before the border.');
+    detail=tr('Бомбардировщик сбит до границы. Самолёт на базе.','Bomber down before the border. Aircraft back at base.');
   }else if(game.ground){
     setText(title,tr('Секторы зачищены','Sectors cleared'));
     const wing=game.ground.wing;
     detail=tr('Ведомые вернулись','Wingmen returned')+' '+wing.filter(w=>w.hp>0).length+'/'+wing.length+'.';
+  }else if(game.carrier){
+    setText(title,tr('На палубе','Back on deck'));
+    detail=tr('Три цели сбиты. Посадка на авианосец завершена.','Three contacts down. Carrier landing complete.');
+  }
+  if(mode==='won'&&game.recovery&&!game.carrier){
+    detail=[detail,game.recovery.grade==='smooth'?tr('Мягкая посадка.','Smooth landing.'):tr('Посадка выполнена.','Landing complete.')].filter(Boolean).join(' ');
   }
   const peak=tr('Пик ','Peak ')+decimal(game.peakG)+' g';
   const missiles=game.night?tr(' · Пусков ',' · Launches ')+game.launches:game.launches?tr(' · Ракет в цель ',' · Missile hits ')+game.missileHits+'/'+game.launches:'';
@@ -759,7 +841,7 @@ function screen(){
   cameraState();
   ui.menu.hidden=live;ui.pause.hidden=!live;ui.restart.hidden=game.mode!=='paused';
   ui.lamp.classList.toggle('live',live || game.mode==='won');
-  const status=live?(game.lesson?tr('Учебный вылет','Training flight'):tr('В бою','In flight')):
+  const status=live?(game.recovery?tr('Возврат на базу','Return to base'):game.lesson?tr('Учебный вылет','Training flight'):tr('В полёте','In flight')):
     game.lesson&&game.mode==='won'?tr('Школа пройдена','Training complete'):tr(...menus[game.mode].status);
   setText(ui.status,status.toUpperCase());
   if(!live){
@@ -774,19 +856,18 @@ function screen(){
 }
 function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
-  if(type==='start'||type==='lessonRetry')initializeThrottle();
-  if(type==='won'||type==='lost'){supportRun=null;game.supportJet=null;}
+  if(type==='start'||type==='lessonRetry'||type==='approachRetry')initializeThrottle();
+  if(type==='won'||type==='lost'||type==='returnToBase'){supportRun=null;game.supportJet=null;}
   if(type==='kill'&&!game.lesson&&data?.weapon!=='support')supportCash+=25;
   if(type==='start')radio.setMusicTrack(game.night?'night':game.ground?'strike':'flight');
   display?.event(type,data);radio.event(type==='gun'&&game.strikeFrame?game.modelId+'Gun':type,data);
-  if(['briefing','start','pause','resume','won','lost','lessonRetry'].includes(type)){
+  if(['briefing','start','pause','resume','won','lost','lessonRetry','returnToBase','approachRetry'].includes(type)){
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
       if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
         ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
-      else if(!game.raid&&!game.ground)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]:game.missionId==='patrol'
-        ?['Золотая метка — ведущий. Сбей его до рубежа.','The gold marker is the lead aircraft. Take it down before the boundary.']
+      else if(!game.raid&&!game.ground&&!game.carrier)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]
         :['Подведи кольцо к цели · '+LOCK_SECONDS+' с до пуска','Keep the target in the ring for '+LOCK_SECONDS+' s to lock'],3.2);
     }
     if(type==='lessonRetry')info(['Этап начат заново','Phase restarted'],1.5);
@@ -794,6 +875,11 @@ function onEvent(type,data) {
   }
   if(type==='awacs'&&radio.enabled){radio.tone(740,.055,.022,0,'triangle');radio.tone(988,.075,.016,.075,'triangle');}
   if(type==='info')info(data);
+  if(type==='patrolContact')info(['Контакты впереди · Су-30СМ и два Су-27','Contacts ahead · Su-30SM and two Su-27s'],3);
+  if(type==='returnToBase')info(game.carrier?['Задача выполнена. Возвращайся на авианосец.','Objective complete. Return to the carrier.']:
+    ['Задача выполнена. Возвращайся на аэродром.','Objective complete. Return to the airfield.'],3);
+  if(type==='goAround')info(data==='late'?['Касание слишком далеко. Второй круг.','Touchdown too far down. Go around.']:
+    ['Скорость высокая. Второй круг.','Touchdown too fast. Go around.'],3);
   if(type==='gate')info(['Первые ворота пройдены','First gate cleared'],1.4);
   if(type==='lessonStep')clearNotice();
   if(type==='wave'){
@@ -834,6 +920,7 @@ function startOrResume(){
   if(!display)return;
   radio.activate();
   if(game.mode==='paused')game.resume();
+  else if(game.mode==='lost'&&game.recovery)game.retryApproach();
   else if(game.mode!=='live')game.start();
   ui.world.focus({preventScroll:true});
 }
@@ -861,6 +948,8 @@ function press(code){
   if(code==='KeyW')game.tapRestart(performance.now()/1000);
   if(code==='KeyA'||code==='KeyD')game.lastSide=code==='KeyA'?-1:1;
   if(code==='KeyH')game.toggleClimb();
+  if(code==='KeyG')game.toggleGear();
+  if(code==='KeyL')game.toggleApproach();
   if(code==='KeyQ')game.startRoll();
   if(code==='KeyR')game.missile(display.v);
   else if(code==='KeyE')game.gun(display.v);

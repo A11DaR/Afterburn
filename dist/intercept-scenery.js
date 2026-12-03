@@ -59,7 +59,7 @@ function makeAirfield(length,width){
 }
 
 const near=.75;
-function fillFace(ctx,view,points,colour){
+export function fillFace(ctx,view,points,colour){
   const clipped=[];
   let a=points.at(-1);
   for(const b of points){

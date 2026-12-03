@@ -3,7 +3,8 @@ import {pointFromScreen} from './pilot-assist.js?v=smooth-flight-27';
 
 export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
-  const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&getDisplay()?.camera;
+  const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&!p.onCarrier&&
+    !p.rollingOut&&!p.recovery?.assisted&&getDisplay()?.camera;
   function aimAt(e){
     const display=getDisplay(),v=display.v,rect=world.getBoundingClientRect();
     const x=(e.clientX-rect.left)*v.w/rect.width,y=(e.clientY-rect.top)*v.h/rect.height;
