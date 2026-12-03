@@ -1,5 +1,5 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=air-guns-29';
+import {INTERCEPTORS} from './intercept.js?v=approach-30';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {missileStations} from './missile-stores.js?v=night-13';
 

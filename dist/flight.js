@@ -1,20 +1,20 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=air-guns-29';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=approach-30';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=carrier-28';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=air-guns-29';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=approach-30';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {MISSIONS} from './missions.js?v=carrier-28';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=air-guns-29';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=approach-30';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=air-guns-29';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
-import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=air-guns-29';
+import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=approach-30';
 import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
-import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=air-guns-29';
+import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -165,7 +165,7 @@ export class Flight {
   spawnWave(){
     const duel=this.missionId==='dogfight';
     clearEnemyGuns(this);
-    this.waveTime=0;this.between=0;this.fireWait=duel?3.9-this.wave*.55:6.8-this.wave*.65;
+    this.waveTime=0;this.between=0;this.fireWait=this.carrier?4.5:duel?3.9-this.wave*.55:6.8-this.wave*.65;
     this.rearPressure=0;this.sixWarning=false;this.resetLock();
     this.bots=Array.from({length:this.mission.stages[this.wave]},(_,i)=>this.carrier?newPatrolContact(this,i):newOpponent(this,i));
     const leader=this.bots.find(b=>b.runner);
@@ -235,9 +235,9 @@ export class Flight {
     const turn=leftRight(keys),manualPitch=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
     const aileron=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
     const keyboardBoost=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(this.recovery||turn||manualPitch||aileron)this.pointerAim=null;
     if(turn||manualPitch||aileron||keyboardBoost||keys.has('KeyX')||keys.has('KeyQ')||
       Math.hypot(this.touchStick?.x??0,this.touchStick?.y??0)>.16||this.pointerAim)cancelApproach(this);
-    if(turn||manualPitch||aileron)this.pointerAim=null;
     this.keySide=smoothKeyAxis(this.keySide,turn,dt);
     this.keyPull=smoothKeyAxis(this.keyPull,manualPitch,dt);
     let side=this.keySide,vertical=this.keyPull;
@@ -479,7 +479,7 @@ export class Flight {
       duration,ttl:duration,age:0,evade:0,evadeSide:Math.abs(lateral)>5?-Math.sign(lateral):this.lastSide,kind,
       free:false,training:Boolean(b.training),history:[],sampleIn:0};
     this.threats.push(t);if(b.enemyRockets!==undefined)b.enemyRockets--;
-    b.attackWait=(b.patrol?16:b.pilot?7.5+b.pilot.attackDelay:10)+this.random()*4;this.emit('warning',b);
+    b.attackWait=(b.patrol?12.5:b.pilot?7.5+b.pilot.attackDelay:10)+this.random()*4;this.emit('warning',b);
     if(this.flareCover>0)this.divert(t,'flare');
     return t;
   }
@@ -505,7 +505,7 @@ export class Flight {
     if(!this.ground&&this.fireWait<=0 && !this.threats.some(t=>!t.free)){
       let shooter=null,best=-Infinity;
       for(const b of this.bots){const score=attackScore(this,b);if(score>best){best=score;shooter=b;}}
-      if(shooter){this.fireWait=(shooter.patrol?14:6.6-this.wave*.65)+this.random()*2;this.launchThreat(shooter);}
+      if(shooter){this.fireWait=(shooter.patrol?11:6.6-this.wave*.65)+this.random()*2;this.launchThreat(shooter);}
     }
     const active=[];
     for(const t of this.threats){

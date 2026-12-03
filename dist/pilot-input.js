@@ -23,7 +23,7 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   world.addEventListener('pointerdown',e=>{
     lastDevice=e.pointerType;
     if(e.pointerType==='touch'&&touchMode())return;
-    if(!available())return;
+    if(!available()||(p.recovery&&e.pointerType!=='touch'))return;
     world.focus({preventScroll:true});
     if(e.pointerType==='touch'){
       const rect=world.getBoundingClientRect();
@@ -36,18 +36,19 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   });
   // Separate mouse-button transitions still fire when the other button is held.
   world.addEventListener('mousedown',e=>{
-    if(!available()||lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||(e.button!==0&&e.button!==2))return;
+    if(p.recovery||!available()||lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||
+      (e.button!==0&&e.button!==2))return;
     e.preventDefault();
     if(!p.pointerAim&&!getDisplay().orbiting)aimAt(e);
     if(e.button===0){p.mouseGun=true;p.gun(getDisplay().v);}
     if(e.button===2)p.missile(getDisplay().v);
   });
-  world.addEventListener('contextmenu',e=>{if(available())e.preventDefault();});
+  world.addEventListener('contextmenu',e=>{if(available()||(p.mode==='live'&&p.recovery))e.preventDefault();});
   world.addEventListener('pointermove',e=>{
     lastDevice=e.pointerType;
     if(!available())return;
     if(e.pointerType==='touch'){if(e.pointerId===touchId){e.preventDefault();slide(e);}return;}
-    if(touchId===null&&!getDisplay().orbiting)aimAt(e);
+    if(!p.recovery&&touchId===null&&!getDisplay().orbiting)aimAt(e);
   });
   world.addEventListener('pointerleave',e=>{
     if(e.pointerType!=='touch'){p.pointerAim=null;p.mouseGun=false;}

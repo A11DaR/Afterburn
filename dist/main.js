@@ -1,23 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=air-guns-29';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=approach-30';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {drawAircraftCard} from './intercept-art.js?v=carrier-28';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=air-guns-29';
-import {loadArt} from './scenery.js?v=air-guns-29';
-import {Display} from './display.js?v=air-guns-29';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=approach-30';
+import {loadArt} from './scenery.js?v=approach-30';
+import {Display} from './display.js?v=approach-30';
 import {Radio} from './audio.js?v=air-guns-29';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=air-guns-29';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=carrier-28';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=approach-30';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=air-guns-29';
-import {RECON_AIRFRAMES} from './recon.js?v=air-guns-29';
+import {bindHangar} from './hangar.js?v=approach-30';
+import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
 import {weatherVisibility} from './weather-art.js?v=forecast-23';
@@ -510,9 +510,9 @@ function paintLanding(live,mobile){
   const gearState=game.gearDown?(game.gearPose<.94?tr('Шасси выходят','Gear in transit'):deck?
     tr('Шасси и гак выпущены','Gear and hook down'):tr('Шасси выпущены','Gear down')):
     mobile?tr('Выпусти шасси','Lower gear'):tr('G — выпустить шасси','G to lower gear');
-  setText(hint,final?gearState:landing.assisted?tr('Помощник ведёт к базе','Assist is flying to base'):
+  setText(hint,final?gearState+(mobile||landing.assisted?'':' · WASD'):landing.assisted?tr('Помощник ведёт к базе','Assist is flying to base'):
     mobile?tr('Следуй к метке или нажми «Автозаход»','Follow the marker or tap Approach assist'):
-      tr('Следуй к метке · L включает помощь','Follow the marker · L for assist'));
+      tr('WASD · L для автозахода','WASD · L for approach assist'));
 }
 function refreshReadouts(){
   paintWarnings();

@@ -36,7 +36,7 @@ export function newPatrolContact(game,slot){
   const heading=angleDiff(game.trackYaw+Math.PI+[.44,.18,-.27][slot],0);
   Object.assign(b,{x:game.x+ahead*s+cross*c,z:game.z+ahead*c-cross*s,alt:Math.max(38,game.alt+[20,2,32][slot]),
     heading,goalHeading:heading,runner:false,pilot,model:pilot.id,patrol:true,timer:Infinity,
-    pitch:0,decoys:leader?1:0,attackWait:8+slot*1.6,enemyRockets:leader?2:1});
+    pitch:0,decoys:leader?1:0,attackWait:4.5+slot*1.45,enemyRockets:leader?2:1});
   b.cruiseAlt=b.alt;
   return Object.assign(b,relativeTo(b,game));
 }
@@ -71,7 +71,7 @@ function choosePatrolState(game,b,towardsPlayer){
     if(b.timer<=0)changeState(b,'pursue',Infinity);
     return;
   }
-  if(b.timer===Infinity&&b.range<295)b.timer=4.8+game.random()*1.6;
+  if(b.timer===Infinity&&b.range<315)b.timer=5.9+game.random()*1.6;
   const nearTail=b.range<215&&Math.cos(b.bearing-game.trackYaw)<-.56;
   const passed=b.range<175&&Math.abs(angleDiff(towardsPlayer,b.heading))>1.44;
   if(b.timer>0&&b.range>53&&!nearTail&&!passed)return;
@@ -107,7 +107,7 @@ export function flyOpponent(game,b,dt) {
     targetAlt=b.cruiseAlt;speed=39+game.wave*4;turn=.68;
   }else if(b.patrol&&(b.state==='approach'||b.state==='pursue')){
     desired=towardsPlayer;targetAlt=game.alt+(b.slot===0?0:b.side*4);
-    speed=clamp(game.speed/9+(b.range-140)*.085,42,73);turn=.56;
+    speed=clamp(game.speed/9+5+(b.range-140)*.085,45,76);turn=.56;
   }else if(b.state==='pursue'){
     const followX=game.x-Math.sin(game.yaw)*96, followZ=game.z-Math.cos(game.yaw)*96;
     desired=b.range>235 || b.slot%2===0 ? towardsPlayer : Math.atan2(followX-b.x,followZ-b.z);
@@ -176,7 +176,7 @@ export function attackScore(game,b) {
   const towards=angleDiff(b.bearing+Math.PI,0);
   const error=Math.abs(angleDiff(towards,b.heading));
   const behind=Math.cos(b.bearing-game.yaw);
-  if(b.patrol&&(b.state==='flank'||b.range>325||error>.62||behind<-.48))return -Infinity;
+  if(b.patrol&&(b.state==='flank'||b.range>355||error>.68||behind<-.48))return -Infinity;
   if(error>.97 || Math.abs(b.pitch+b.elev)>.72)return -Infinity;
   return 1.5-error-Math.abs(b.range-185)*.0015+(!b.patrol&&behind<0?.22:0);
 }

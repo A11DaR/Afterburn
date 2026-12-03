@@ -14,10 +14,10 @@ function gunScore(game,jet){
   if(jet.training||jet.role==='bomber'||jet.role==='escort'&&!jet.defending||jet.occluded||
     jet.state==='evade'||jet.state==='extend'||jet.patrol&&jet.state==='flank')return -Infinity;
   const aim=relativeTo(game,jet);
-  if(aim.range<27||aim.range>(jet.patrol?150:180))return -Infinity;
+  if(aim.range<27||aim.range>(jet.patrol?177:189))return -Infinity;
   if(jet.patrol&&Math.cos(jet.bearing-game.trackYaw)<-.56)return -Infinity;
   const horizontal=Math.abs(angleDiff(aim.bearing,jet.heading)),vertical=Math.abs(aim.elev-jet.pitch);
-  if(horizontal>(jet.patrol?.31:.42)||vertical>.29||game.terrainBetween(jet,game))return -Infinity;
+  if(horizontal>(jet.patrol?.39:.45)||vertical>.29||game.terrainBetween(jet,game))return -Infinity;
   return 1-horizontal-vertical-Math.abs(aim.range-99)*.0025;
 }
 
@@ -63,10 +63,10 @@ function beginBurst(game){
   }
   if(!shooter)return;
   const patrol=shooter.patrol;
-  game.airBurst={shooter,left:patrol?3:4,nextAt:game.time};
-  game.nextAirBurst=game.time+(patrol?4.8:1.9);
-  shooter.nextGunAt=game.time+(patrol?8.4:4.0)+game.random()*1.7;
-  if(patrol)game.fireWait=Math.max(game.fireWait,2.9);
+  game.airBurst={shooter,left:5,nextAt:game.time};
+  game.nextAirBurst=game.time+(patrol?3.5:1.7);
+  shooter.nextGunAt=game.time+(patrol?6.5:3.5)+game.random()*1.7;
+  if(patrol)game.fireWait=Math.max(game.fireWait,2.4);
 }
 
 export function advanceEnemyGuns(game,dt,before){
