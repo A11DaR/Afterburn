@@ -2,6 +2,13 @@ import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,di
 
 export const AFTERBURNER_THRESHOLD=.85;
 
+export function smoothKeyAxis(previous,target,dt){
+  // A short tap nudges the controls. A held key builds to full deflection.
+  const rate=target?8.7+8.5*Math.max(0,previous*target):16;
+  const value=approach(previous,target,rate,dt);
+  return Math.abs(value)<.002?0:value;
+}
+
 // Invert the current view, including bank and external-camera parallax. A contact
 // supplies depth only. Neither its position nor its motion steers the aircraft.
 export function pointFromScreen(p,cam,v,x,y){

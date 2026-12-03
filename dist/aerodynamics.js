@@ -66,7 +66,7 @@ function engineThrust(p,dt,lever){
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
-export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null){
+export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=false){
   const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
   const handling=(a??duel)?.handling??1, liftSlope=(a??duel)?.liftSlope??LIFT_SLOPE,stall=(a??duel)?.stall??18;
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
@@ -76,13 +76,28 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null){
   const {bank,rollPull,rollRate}=rollControls(p,dt,side,aileron,control);
   const {forward,right,up}=axesFor(p.trackYaw,p.pathPitch,bank);
   const cb=p.roll?Math.cos(p.roll.entryBank):Math.cos(bank);
-  const trimG=Math.cos(p.pathPitch)*(p.freeBank?cb:Math.sign(cb)/Math.max(.24,Math.abs(cb)));
+  const pathCos=Math.cos(p.pathPitch);
+  const trimG=pathCos*(p.freeBank?cb:Math.sign(cb)/Math.max(.24,Math.abs(cb)));
   const trimLimit=Math.abs(elevator)<.15&&p.speed<275?8:17;
   const trim=clamp(trimG/(liftSlope*Math.max(.05,q)),-trimLimit,trimLimit);
   // Elevator effectiveness rises with airspeed, while gearing softens a full-stick input.
   const gearing=q>1&&p.profile==='classic' ? .62 : .34;
   const input=elevator*handling*(elevator>=0?18.4:15.4)/Math.pow(Math.max(.22,q),gearing);
   let targetAlpha=clamp(trim+input+rollPull,-34,38);
+  const liftPerDegree=q*liftSlope,safeAlpha=stall-1.6;
+  const leveling=levelFlight&&p.enginePowered&&!p.stalled&&!aileron&&!p.roll&&!p.freeBank&&cb>.48&&
+    pathCos>.78&&liftPerDegree*safeAlpha>trimG+.045;
+  if(leveling){
+    // Arrest the climb or descent first, then capture the settled height.
+    // Trying to return to the release point would reverse the maneuver.
+    const verticalRate=p.speed*Math.sin(p.pathPitch)/9+(p.weather?.windY??0);
+    if(p.levelAltitude===null&&Math.abs(verticalRate)<.45)p.levelAltitude=p.alt;
+    const wantedRate=clamp(((p.levelAltitude??p.alt)-p.alt)*.28,-6,6);
+    const acceleration=(wantedRate-verticalRate)*1.25;
+    const correction=clamp(acceleration*9/(gravity*cb*pathCos),-.56,.62);
+    targetAlpha=clamp((trimG+correction)/liftPerDegree,-safeAlpha,safeAlpha);
+    elevator=clamp((targetAlpha-trim)*Math.pow(Math.max(.22,q),gearing)/(handling*18.4),-1,1);
+  }else p.levelAltitude=null;
   if(p.profile==='arcade'){
     if(p.pointerAim)targetAlpha=clamp(targetAlpha,-19,20);
     const requested=targetAlpha*q*liftSlope;
@@ -91,7 +106,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null){
       targetAlpha=Math.sign(requested)*(7.5+1.6*(1-Math.exp(-(magnitude-7.5)/1.6)))/(q*liftSlope);
     }
   }
-  p.aoa=approach(p.aoa,targetAlpha,(elevator?3.7:5.4)*handling,dt);
+  p.aoa=approach(p.aoa,targetAlpha,(leveling?3.1:elevator?3.7:5.4)*handling,dt);
   const angle=Math.abs(p.aoa);
   const split=clamp((angle-stall)/10,0,1);
   p.separation=approach(p.separation,split*split*(3-2*split),split>p.separation?2.6:3.7,dt);

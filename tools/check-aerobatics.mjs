@@ -46,6 +46,11 @@ function loop(profile,key,hz){
   assert.fail(profile+' '+key+' never completed the loop');
 }
 for(const profile of ['arcade','classic']){
+  const tap=aircraft(profile),neutral=aircraft(profile);
+  fly(tap,.12,new Set(['KeyW','KeyD']));
+  fly(neutral,.12,new Set());
+  assert.ok(tap.bank>0&&tap.bank<(profile==='arcade'?.08:.27));
+  assert.ok(tap.pitch>neutral.pitch&&tap.pitch-neutral.pitch<(profile==='arcade'?.04:.08));
   for(const key of ['KeyW','KeyS']){
     const fine=loop(profile,key,120),coarse=loop(profile,key,30);
     assert.ok(Math.abs(fine-coarse)<.35);

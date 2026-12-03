@@ -1,17 +1,17 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,markIncoming,attackScore} from './opponents.js?v=ui-12';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=desktop-throttle-26';
-import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=desktop-throttle-26';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=smooth-flight-27';
+import {INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=smooth-flight-27';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {MISSIONS} from './missions.js?v=mobile-24';
-import {arcadeAxes,AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=desktop-throttle-26';
+import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=ui-12';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=night-13';
 import {desertHeight} from './desert-map.js?v=desert-10';
-import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=desktop-throttle-26';
+import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=smooth-flight-27';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -56,6 +56,7 @@ export class Flight {
   }
   releasePilot(){
     this.pointerAim=null;this.touchStick=null;this.mouseGun=false;this.assistSide=0;this.assistPull=0;
+    this.keySide=0;this.keyPull=0;this.levelAltitude=null;
   }
   clear() {
     this.releasePilot();
@@ -212,14 +213,17 @@ export class Flight {
   }
   movePlayer(dt,keys){
     if(this.raid?.onGround){rollOnRunway(this,dt,keys);return;}
-    let side=leftRight(keys),vertical=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
+    const turn=leftRight(keys),manualPitch=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
     const aileron=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
-    if(side||vertical||aileron)this.pointerAim=null;
-    const manualPitch=vertical;
+    if(turn||manualPitch||aileron)this.pointerAim=null;
+    this.keySide=smoothKeyAxis(this.keySide,turn,dt);
+    this.keyPull=smoothKeyAxis(this.keyPull,manualPitch,dt);
+    let side=this.keySide,vertical=this.keyPull;
     if(this.profile==='arcade')({side,vertical}=arcadeAxes(this,dt,side,vertical));
-    else if(this.touchStick){
-      side ||= this.touchStick.x;
-      vertical ||= this.touchStick.y;
+    else{
+      if(this.airframe)vertical*=Math.abs(vertical);
+      side ||= this.touchStick?.x??0;
+      vertical ||= this.touchStick?.y??0;
     }
     if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
@@ -235,7 +239,9 @@ export class Flight {
     if(this.boost&&!wasBoosting)this.emit('boost');
     if(this.braking&&!wasBraking)this.emit('brake');
     if(keys.has('KeyQ')&&!aileron&&!this.roll)this.startRoll();
-    advanceAirframe(this,dt,side,vertical,aileron,lever!==null&&keyboardBoost?1:lever);
+    const levelFlight=(this.profile==='arcade'||Boolean(this.raid))&&!this.raid?.director&&!this.pointerAim&&
+      !manualPitch&&Math.abs(this.keyPull)<.10&&Math.abs(this.touchStick?.y??0)<.04;
+    advanceAirframe(this,dt,side,vertical,aileron,lever!==null&&keyboardBoost?1:lever,levelFlight);
     if(!this.flapsExtended&&this.flapAngle>=8){this.flapsExtended=true;this.emit('flapDown');}
     if(this.flapsExtended&&this.flapAngle<=3){this.flapsExtended=false;this.emit('flapUp');}
     if(Math.abs(this.gLoad)>WING_LIMIT && this.wingStress>=1){

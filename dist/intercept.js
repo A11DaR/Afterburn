@@ -1,8 +1,8 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent} from './opponents.js?v=ui-12';
-import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=desktop-throttle-26';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=desktop-throttle-26';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=desktop-throttle-26';
 export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=desktop-throttle-26';
 
 export const INTERCEPTORS={
@@ -61,8 +61,11 @@ export function beginIntercept(p){
     message:'',nextCall:15,altitudeBand:airborne?4:0,borderCall:0,escortCall:false,
     routeIndex:airborne?2:0,routeX:strip.x+24,contact:false,launchWindow:false};
   if(airborne){
+    const speed=climbAirspeed(p,AIR_START_HEIGHT)+60,pathPitch=.048;
+    const q=densityRatio(AIR_START_HEIGHT)*(speed/airframe.liftSpeed)**2;
+    const aoa=Math.cos(pathPitch)/(q*airframe.liftSlope);
     Object.assign(p,{z:strip.z+17000,alt:groundEye+AIR_START_HEIGHT/METRES_PER_MAP_UNIT,
-      pitch:.052,pathPitch:.048,throttle:625,thrust:7,speed:climbAirspeed(p,AIR_START_HEIGHT)+60});
+      pitch:pathPitch+(aoa-3.4)*Math.PI/180,pathPitch,aoa,throttle:625,thrust:7,speed});
     p.clearance=p.alt-p.heightAt(p.x,p.z);
   }
   const b=newOpponent(p,0);

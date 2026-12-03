@@ -121,6 +121,22 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   assert.equal(p.mode,'won');assert.ok(p.time<220);
   console.log(id,profile,'airborne start completed at',p.time.toFixed(1),'s');
 }
+for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
+  const p=new Flight(()=>{},()=>.32);p.heightAt=at;p.setProfile(profile);p.selectInterceptor(id);
+  p.selectInterceptStart('air');p.start('intercept');
+  const initialPitch=p.pitch,initialHeight=sortieAltitude(p);
+  fly(p,.16,new Set(['KeyW']));
+  assert.ok(p.pitch>initialPitch&&p.pitch-initialPitch<(profile==='arcade'?.055:.12));
+  assert.equal(p.raid.director,false);
+  fly(p,8);
+  assert.ok(p.levelAltitude!==null&&Math.abs(sortieClimbRate(p))<2);
+  const settledHeight=sortieAltitude(p);
+  assert.ok(Math.abs(settledHeight-initialHeight)<115);
+  fly(p,20);
+  assert.equal(p.mode,'live');
+  assert.ok(Math.abs(sortieAltitude(p)-settledHeight)<3);
+}
+console.log('Soft pitch taps and hands-off altitude hold at 21 km passed on both interceptors.');
 const measuring=game('mig25','arcade',()=>{});liftOff(measuring);
 let releaseAt=null;
 const track=measuring.raid.bomber;

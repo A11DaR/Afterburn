@@ -1,23 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=desktop-throttle-26';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=smooth-flight-27';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=desktop-throttle-26';
-import {loadArt} from './scenery.js?v=desktop-throttle-26';
-import {Display} from './display.js?v=desktop-throttle-26';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=smooth-flight-27';
+import {loadArt} from './scenery.js?v=smooth-flight-27';
+import {Display} from './display.js?v=smooth-flight-27';
 import {Radio} from './audio.js?v=forecast-23';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=desktop-throttle-26';
+import {WING_LIMIT} from './aerodynamics.js?v=smooth-flight-27';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=desktop-throttle-26';
-import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=desktop-throttle-26';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=smooth-flight-27';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=desktop-throttle-26';
-import {RECON_AIRFRAMES} from './recon.js?v=desktop-throttle-26';
+import {bindHangar} from './hangar.js?v=smooth-flight-27';
+import {RECON_AIRFRAMES} from './recon.js?v=smooth-flight-27';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
 
@@ -190,12 +190,11 @@ function profileState(){
   for(const input of profiles)input.checked=input.value===game.profile;
   ui.shell.classList.toggle('arcade',arcade);
   const hint=touchMode.matches?tr('Джойстик слева, рычаг тяги и оружие справа.','Left stick to steer. Throttle and weapons on the right.'):
-    arcade?tr('Мышь или WASD — курс. W / S — петля, ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. W / S to loop, ← / → to roll. Left / right click to fire.')
+    arcade?tr('Мышь или WASD — курс. Отпусти управление для выравнивания. ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. Release to level out. ← / → to roll. Left / right click to fire.')
     :tr('W / S — петля, A / D — вираж, ← / → — крен. Q — бочка.','W / S to loop, A / D to turn, ← / → to roll, Q for a barrel roll.');
   setText(el('profile-help'),hint);
   setText(el('home-hint'),touchMode.matches?tr('Управляй джойстиком','Fly with the joystick'):
     arcade?tr('Мышь или WASD для пилотирования','Fly with mouse or WASD'):tr('WASD для пилотирования','Fly with WASD'));
-  keyButtons.get('KeyQ').title=arcade?tr('Бочка по Q','Q for a barrel roll'):tr('Q или двойное нажатие A / D','Q or double-tap A / D');
 }
 for(const input of profiles)input.addEventListener('change',()=>{
   if(!input.checked||!game.setProfile(input.value))return;
@@ -416,7 +415,6 @@ for(const button of langButtons)button.addEventListener('click',()=>{
   clearLampTest();radio.setLanguage(button.dataset.lang);paintedMask=-1;screen();
   if(game.mode==='live')ui.world.focus({preventScroll:true});
 });
-let tapCode='', tapAt=-Infinity;
 const keycap=code=>keyButtons.get(code==='ShiftRight'?'ShiftLeft':code);
 function paintNotice(){
   setText(ui.notice,Array.isArray(noticeCopy)?tr(...noticeCopy):noticeCopy);
@@ -426,7 +424,7 @@ function info(copy,seconds=1.65){
 }
 function clearNotice(){noticeCopy='';noticeLife=0;ui.notice.classList.remove('visible');paintNotice();}
 function clearKeys(){
-  tapCode='';tapAt=-Infinity;keys.clear();touchKeyboard.clear();
+  keys.clear();touchKeyboard.clear();
   clearTouchButtons();clearFlightStick();clearPointControls();game.setRear(false);
   for(const b of keyButtons.values())b.classList.remove('held');
 }
@@ -494,7 +492,8 @@ function refreshReadouts(){
     setText(el('awacs-fix'),raid.onGround?'':fixLabel+' · '+kilometres+tr(' км · ',' km · ')+String(course).padStart(3,'0')+'°');
     el('awacs-fix').classList.toggle('ready',inRange);
     const height=sortieAltitude(game),km=decimal(height/1000);
-    const climbLabel=!raid.director?tr('РУЧНОЙ НАБОР','MANUAL CLIMB'):!game.enginePowered?tr('ПЛАНИРОВАНИЕ','GLIDE'):
+    const manualLabel=game.levelAltitude===null?tr('РУЧНОЕ УПРАВЛЕНИЕ','MANUAL FLIGHT'):tr('ДЕРЖУ ВЫСОТУ','ALTITUDE HOLD');
+    const climbLabel=!game.enginePowered?tr('ПЛАНИРОВАНИЕ','GLIDE'):!raid.director?manualLabel:
       height<6500?tr('ФОРСАЖ · НАБОР','AFTERBURNER CLIMB'):height<13500?tr('РАЗГОН В НАБОРЕ','ACCELERATING CLIMB'):tr('ВЫСОТНЫЙ НАБОР','HIGH-ALTITUDE CLIMB');
     const rotate=mobile?tr('ОТРЫВ · ДЖОЙСТИК ВВЕРХ','LIFTOFF · STICK UP'):tr('СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА','ROTATE · PRESS W');
     const accelerate=mobile?tr('ВПП · ПОДНИМИ РЫЧАГ ТЯГИ','RUNWAY · RAISE THROTTLE'):tr('ВПП · SHIFT ИЛИ РЫЧАГ','RUNWAY · SHIFT OR THROTTLE');
@@ -860,13 +859,7 @@ function press(code){
   if(code==='KeyO')game.cutThrust();
   if(code==='KeyP'&&!game.extinguishEngine()&&game.engineState==='fire')info([WARNING_UI.ru.cutFirst,WARNING_UI.en.cutFirst]);
   if(code==='KeyW')game.tapRestart(performance.now()/1000);
-  if(game.profile==='classic'&&(code==='KeyA'||code==='KeyD')){
-    const now=performance.now(),side=code==='KeyA'?-1:1;
-    game.lastSide=side;
-    if(tapCode===code&&now-tapAt<=360){
-      game.startRoll(side);tapAt=-Infinity;tapCode='';
-    }else{tapAt=now;tapCode=code;}
-  }
+  if(code==='KeyA'||code==='KeyD')game.lastSide=code==='KeyA'?-1:1;
   if(code==='KeyH')game.toggleClimb();
   if(code==='KeyQ')game.startRoll();
   if(code==='KeyR')game.missile(display.v);
