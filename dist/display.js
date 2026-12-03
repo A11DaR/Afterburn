@@ -2,7 +2,7 @@ import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitL
 import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=desktop-throttle-26';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=carrier-28';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=air-guns-29';
 import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=carrier-28';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
 import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=weather-22';
@@ -10,8 +10,8 @@ import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28'
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=forecast-23';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=carrier-28';
-import {Scenery} from './scenery.js?v=smooth-flight-27';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=air-guns-29';
+import {Scenery} from './scenery.js?v=air-guns-29';
 import {Coast} from './coast.js?v=forecast-23';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
@@ -54,6 +54,42 @@ function drawGunTrace(c,jet,model,progress,seed){
     dot(c,muzzle.x,muzzle.y,radius*.58,'#fff5c9');
   }
   c.restore();
+}
+function drawCockpitTrace(c,v,model,t,seed){
+  const nose={x:v.cx,y:v.h*.762,span:Math.min(v.w*.59,v.h*.95),viewAxes:[[1,0],[0,-1],[0,-.094]]};
+  const muzzle=mountedGunPoint(nose,model);
+  const spread=(seed-.5)*v.r*.23;
+  const aim={x:v.cx+spread,y:v.cy+spread*.38};
+  const point=instant=>{
+    const travel=1-(1-clamp(instant,0,1))**2.3;
+    return [muzzle.x+(aim.x-muzzle.x)*travel,muzzle.y+(aim.y-muzzle.y)*travel];
+  };
+  const from=point(t-.21),to=point(t+.04),heavy=model==='a10';
+  c.save();
+  c.globalAlpha*=1-.70*t;
+  path(c,[from,to],'#ffb35e',heavy?3:2);
+  path(c,[point(t-.08),to],'#fff0a1',1);
+  if(t<.33){
+    c.globalAlpha*=1-t/.33;
+    dot(c,muzzle.x,muzzle.y,heavy?5:3.5,'#ffac5a80');
+    dot(c,muzzle.x,muzzle.y,heavy?2.5:1.8,'#fff2c5');
+  }
+  c.restore();
+}
+function drawAirTracers(c,game,cam,v){
+  for(const shot of game.airTracers){
+    const head=project(shot,cam,v);
+    if(!head.visible||head.depth<2||head.x< -30||head.x>v.w+30||head.y< -30||head.y>v.h+30)continue;
+    const age=Math.min(.071,shot.age);
+    const tail=project({x:shot.x-shot.dx*age,z:shot.z-shot.dz*age,alt:shot.alt-shot.dy*age},cam,v);
+    if(!tail.visible||tail.depth<1.4||Math.hypot(head.x-tail.x,head.y-tail.y)>v.w*.48)continue;
+    if(game.terrainBetween(cam,shot))continue;
+    c.save();c.globalAlpha*=weatherVisibility(game.weather,head.range);
+    path(c,[[tail.x,tail.y],[head.x,head.y]],'#f28857',2);
+    path(c,[[tail.x+(head.x-tail.x)*.47,tail.y+(head.y-tail.y)*.47],[head.x,head.y]],'#ffdda6');
+    if(shot.age<.061)dot(c,tail.x,tail.y,clamp(v.f/Math.max(1,tail.range)*.39,1,4),'#fff1ad');
+    c.restore();
+  }
 }
 function label(c,text,x,y,col,size=8,align='center'){
   c.fillStyle=col;c.font='700 '+Math.max(10,integer(size))+'px '+PIXEL_FONT;
@@ -190,7 +226,7 @@ export class Display {
       return;
     }
     if(type==='damage'){
-      if(data.cause!=='tracers')this.fx.push({type:'playerMissileImpact',...data,age:0,ttl:data.fatal?1.9:1.42,seed:Math.random()*999});
+      if(data.cause!=='tracers'&&data.cause!=='airGun')this.fx.push({type:'playerMissileImpact',...data,age:0,ttl:data.fatal?1.9:1.42,seed:Math.random()*999});
       return;
     }
     if(type==='kill'&&data.weapon==='missile'){
@@ -285,7 +321,7 @@ export class Display {
     if(game.ground)this.drawGroundWing(game,cam,v);
     if(!menu&&game.supportJet)this.drawSupportJet(game.supportJet,cam,game,v);
     if(!menu){
-      this.drawProjectiles(game,cam,v,release);this.drawEffects(game,cam,v,chase);
+      this.drawProjectiles(game,cam,v,release);drawAirTracers(c,game,cam,v);this.drawEffects(game,cam,v,chase);
       if(!this.reduce&&!this.orbiting)this.airflow(game,v);
       drawWeatherParticles(c,cam,v,game.weather,!chase,profile.props,this.reduce);
     }
@@ -578,14 +614,9 @@ export class Display {
       if(fx.type==='gun'){
         if(chase)drawGunTrace(c,chase.jet,game.modelId,t,fx.seed);
         if(game.rear)continue;
-        const spread=fx.hit ? .13 : .31, j=(fx.seed-.5)*v.r*spread;
         const aim=chase?.sight?.gun;
         const ax=aim?.x??v.cx,ay=aim?.y??v.cy;
-        if(!chase)for(const s of game.ground?[0]:[-1,1]){
-          const x0=v.cx+s*v.w*.29,y0=v.h*.87,x1=ax+j+s*1.4,y1=ay+j*.32;
-          const point=a=>{const e=1-Math.pow(1-clamp(a,0,1),2.3);return [x0+(x1-x0)*e,y0+(y1-y0)*e];};
-          path(c,[point(t-.22),point(t+.03)],'#ffb35e',game.modelId==='a10'?3:2);path(c,[point(t-.08),point(t+.045)],'#fff0a1',1);
-        }
+        if(!chase)drawCockpitTrace(c,v,game.modelId,t,fx.seed);
         if(fx.hit&&t>.50&&(!chase||aim)){const r=2+t*4;path(c,[[ax-r,ay-r],[ax-2,ay-2]],'#ffd390');path(c,[[ax+r,ay+r],[ax+2,ay+2]],'#ffd390');}
       }
       if(fx.type==='kill'){

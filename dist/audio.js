@@ -1,5 +1,5 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
-import {createChipBank} from './chip.js?v=wing-11';
+import {createChipBank} from './chip.js?v=air-guns-29';
 import {FlightMusic} from './music.js?v=smooth-14';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
@@ -296,7 +296,7 @@ export class Radio {
     }
     let name=CHIP_NAMES[type]??type;
     if(type==='kill'&&data?.weapon==='missile')name='enemyMissileImpact';
-    if(type==='damage')name=data?.cause==='tracers'?'damage':'playerMissileImpact';
+    if(type==='damage')name=['tracers','airGun'].includes(data?.cause)?'damage':'playerMissileImpact';
     if(type==='hit')name='enemyArmorHit';
     if(type==='start'||type==='resume')name='menuConfirm';
     if(type==='lost'&&data==='missile')return;

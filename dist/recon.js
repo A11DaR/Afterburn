@@ -1,6 +1,6 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=smooth-flight-27';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
+import {INTERCEPTORS} from './intercept.js?v=air-guns-29';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {missileStations} from './missile-stores.js?v=night-13';
 
 const flanker={...DUEL_AIRFRAMES.f18,liftSpeed:395,liftSlope:.314,missileLife:5.2};

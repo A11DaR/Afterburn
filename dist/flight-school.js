@@ -1,5 +1,5 @@
 import {clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent} from './opponents.js?v=ui-12';
+import {newOpponent} from './opponents.js?v=air-guns-29';
 
 export const LESSONS_EN=['Fly through the gates','Lock the practice target','Evade the training missile'];
 export const LESSONS=['Пролети через ворота','Захвати учебную цель','Уйди от учебной ракеты'];

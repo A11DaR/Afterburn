@@ -35,8 +35,8 @@ export function newPatrolContact(game,slot){
   const pilot=DUEL_OPPONENTS[leader?1:0];
   const heading=angleDiff(game.trackYaw+Math.PI+[.44,.18,-.27][slot],0);
   Object.assign(b,{x:game.x+ahead*s+cross*c,z:game.z+ahead*c-cross*s,alt:Math.max(38,game.alt+[20,2,32][slot]),
-    heading,goalHeading:heading,runner:false,pilot,model:pilot.id,
-    pitch:0,decoys:leader?1:0,attackWait:7+slot*1.25,enemyRockets:leader?2:1});
+    heading,goalHeading:heading,runner:false,pilot,model:pilot.id,patrol:true,timer:Infinity,
+    pitch:0,decoys:leader?1:0,attackWait:8+slot*1.6,enemyRockets:leader?2:1});
   b.cruiseAlt=b.alt;
   return Object.assign(b,relativeTo(b,game));
 }
@@ -62,6 +62,23 @@ function chooseState(game,b) {
   }
   changeState(b,'pursue',4+game.random()*2);
 }
+function choosePatrolState(game,b,towardsPlayer){
+  if(b.state==='extend'){
+    if(b.timer<=0)changeState(b,'flank',7.1+game.random()*2.0);
+    return;
+  }
+  if(b.state==='flank'){
+    if(b.timer<=0)changeState(b,'pursue',Infinity);
+    return;
+  }
+  if(b.timer===Infinity&&b.range<295)b.timer=4.8+game.random()*1.6;
+  const nearTail=b.range<215&&Math.cos(b.bearing-game.trackYaw)<-.56;
+  const passed=b.range<175&&Math.abs(angleDiff(towardsPlayer,b.heading))>1.44;
+  if(b.timer>0&&b.range>53&&!nearTail&&!passed)return;
+  const side=Math.sin(towardsPlayer-b.heading);
+  if(Math.abs(side)>.16)b.side=-Math.sign(side);
+  changeState(b,'extend',4.8+game.random()*2.3,b.heading+b.side*.57);
+}
 export function flyOpponent(game,b,dt) {
   b.timer-=dt;b.attackWait-=dt;b.defenseWait=Math.max(0,b.defenseWait-dt);b.signal=Math.max(0,b.signal-dt);
   Object.assign(b,relativeTo(b,game));
@@ -80,25 +97,31 @@ export function flyOpponent(game,b,dt) {
     }
   }
   if (b.state!=='evade' || b.timer<=0){
-    if(b.runner&&game.exit)b.state='egress';else chooseState(game,b);
+    if(b.runner&&game.exit)b.state='egress';
+    else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
+    else chooseState(game,b);
   }
   let desired=b.goalHeading, targetAlt=b.cruiseAlt, speed=41+game.wave*2, turn=.67;
   if(b.state==='egress'&&game.exit){
     desired=Math.atan2(game.exit.x-b.x,game.exit.z-b.z)+.028*Math.sin(game.waveTime*.45);
     targetAlt=b.cruiseAlt;speed=39+game.wave*4;turn=.68;
+  }else if(b.patrol&&(b.state==='approach'||b.state==='pursue')){
+    desired=towardsPlayer;targetAlt=game.alt+(b.slot===0?0:b.side*4);
+    speed=clamp(game.speed/9+(b.range-140)*.085,42,73);turn=.56;
   }else if(b.state==='pursue'){
     const followX=game.x-Math.sin(game.yaw)*96, followZ=game.z-Math.cos(game.yaw)*96;
     desired=b.range>235 || b.slot%2===0 ? towardsPlayer : Math.atan2(followX-b.x,followZ-b.z);
     targetAlt=game.alt+12+7*Math.sin(game.time*.51+b.phase);
     speed=clamp(game.speed/9+(b.range-130)*.12,32,77);turn=.84;
   }else if(b.state==='flank'){
-    const cross=game.yaw+b.side*Math.PI*.5;
-    const tx=game.x+Math.sin(cross)*128+Math.sin(game.yaw)*48;
-    const tz=game.z+Math.cos(cross)*128+Math.cos(game.yaw)*48;
+    const course=b.patrol?game.trackYaw:game.yaw;
+    const cross=course+b.side*Math.PI*.5,lateral=b.patrol?235:128,fwd=b.patrol?150:48;
+    const tx=game.x+Math.sin(cross)*lateral+Math.sin(course)*fwd;
+    const tz=game.z+Math.cos(cross)*lateral+Math.cos(course)*fwd;
     desired=Math.atan2(tx-b.x,tz-b.z);
-    targetAlt=game.alt+28+12*Math.sin(game.time*.45+b.phase);speed=56;turn=.88;
+    targetAlt=game.alt+28+12*Math.sin(game.time*.45+b.phase);speed=56;turn=b.patrol?.60:.88;
   }else if(b.state==='extend'){
-    targetAlt=Math.max(game.alt+16,b.alt+3);speed=70;turn=.78;
+    targetAlt=Math.max(game.alt+16,b.alt+3);speed=b.patrol?57:70;turn=.78;
   }else if(b.state==='evade'){
     targetAlt=b.alt+20*b.side;speed=76;turn=2.05;
   }else{
@@ -118,10 +141,13 @@ export function flyOpponent(game,b,dt) {
   if(flight){
     const airspeed=clamp((b.speed-flight.stall)/22,.16,1.28);
     // Bank must build before the course changes. Loading the wing spends airspeed.
-    const demand=clamp(delta*2.15,-1.23,1.23);
-    b.bank+=clamp(demand-b.bank,-flight.bankRate*dt,flight.bankRate*dt);
+    const wide=b.patrol&&b.state!=='evade',maxBank=wide?.81:1.23;
+    const demand=clamp(delta*(wide?1.35:2.15),-maxBank,maxBank);
+    const bankStep=flight.bankRate*(wide?.68:1)*dt;
+    b.bank+=clamp(demand-b.bank,-bankStep,bankStep);
     const authority=airspeed*flight.lift;
-    b.lastTurn=clamp(Math.sin(b.bank)*turn*1.35*authority,-Math.abs(delta)/dt,Math.abs(delta)/dt);
+    const maxTurn=Math.min(Math.abs(delta)/dt,wide?.31:Infinity);
+    b.lastTurn=clamp(Math.sin(b.bank)*turn*1.35*authority,-maxTurn,maxTurn);
     const climbLimit=clamp(authority*.66,.14,.72);
     const targetPitch=clamp((targetAlt-b.alt)/72,-.56,climbLimit);
     b.pitch=approach(b.pitch,targetPitch,1.8*flight.lift,dt);
@@ -149,6 +175,8 @@ export function attackScore(game,b) {
   if(b.enemyRockets===0 || b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
   const towards=angleDiff(b.bearing+Math.PI,0);
   const error=Math.abs(angleDiff(towards,b.heading));
+  const behind=Math.cos(b.bearing-game.yaw);
+  if(b.patrol&&(b.state==='flank'||b.range>325||error>.62||behind<-.48))return -Infinity;
   if(error>.97 || Math.abs(b.pitch+b.elev)>.72)return -Infinity;
-  return 1.5-error-Math.abs(b.range-185)*.0015+(Math.cos(b.bearing-game.yaw)<0 ? .22:0);
+  return 1.5-error-Math.abs(b.range-185)*.0015+(!b.patrol&&behind<0?.22:0);
 }

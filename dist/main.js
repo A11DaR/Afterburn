@@ -1,23 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=carrier-28';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=air-guns-29';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {drawAircraftCard} from './intercept-art.js?v=carrier-28';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=carrier-28';
-import {loadArt} from './scenery.js?v=smooth-flight-27';
-import {Display} from './display.js?v=carrier-28';
-import {Radio} from './audio.js?v=carrier-28';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=air-guns-29';
+import {loadArt} from './scenery.js?v=air-guns-29';
+import {Display} from './display.js?v=air-guns-29';
+import {Radio} from './audio.js?v=air-guns-29';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=air-guns-29';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=carrier-28';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=smooth-flight-27';
-import {RECON_AIRFRAMES} from './recon.js?v=smooth-flight-27';
+import {bindHangar} from './hangar.js?v=air-guns-29';
+import {RECON_AIRFRAMES} from './recon.js?v=air-guns-29';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
 import {weatherVisibility} from './weather-art.js?v=forecast-23';
@@ -703,7 +703,8 @@ const lossCopy={
   fire:['Пожар двигателя вывел самолёт из строя.','An engine fire disabled the aircraft.'],
   runway:['Самолёт выкатился за пределы полосы.','The aircraft ran off the runway.'],
   shell:['Попадание танкового снаряда.','Hit by a tank shell.'],
-  tracers:['Наземный огонь вывел самолёт из строя.','Ground fire disabled the aircraft.']
+  tracers:['Наземный огонь вывел самолёт из строя.','Ground fire disabled the aircraft.'],
+  airGun:['Самолёт сбит пушечным огнём противника.','Enemy cannon fire disabled the aircraft.']
 };
 const lossTips={
   terrain:['При сближении со склоном подними нос клавишей W.','Press W to pull up when approaching the slope.'],
@@ -912,7 +913,7 @@ function onEvent(type,data) {
   if(type==='miss')info(['Промах · цель ушла','Missed · target evaded'],1.15);
   if(type==='botFlare')info(['Противник сбросил ловушки','Enemy dropped flares'],1.25);
   if(type==='warning')clearNotice();
-  if(!['gun','hit','boost','brake','trackBeat','denied'].includes(type))refreshReadouts();
+  if(!['gun','airGun','hit','boost','brake','trackBeat','denied'].includes(type))refreshReadouts();
 }
 function startOrResume(){
   if(hangar.open||needsLandscape())return;

@@ -1,4 +1,5 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
+import {sweptDistance} from './projectile-path.js?v=air-guns-29';
 import {missileStations} from './missile-stores.js?v=night-13';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
@@ -117,10 +118,7 @@ function moveGroundShots(p,dt,before,wingBefore){
     }
     s.x+=s.dx*dt;s.z+=s.dz*dt;s.alt+=s.dy*dt;
     s.age+=dt;s.ttl-=dt;
-    const x=old.x-start.x,z=old.z-start.z,y=old.alt-start.alt;
-    const dx=s.x-end.x-x,dz=s.z-end.z-z,dy=s.alt-end.alt-y;
-    const t=clamp(-(x*dx+z*dz+y*dy)/(dx*dx+dz*dz+dy*dy||1),0,1);
-    if(!s.diversion&&(!w||w.hp>0)&&Math.hypot(x+dx*t,z+dz*t,y+dy*t)<(guided?4.4:shell?3.4:1.95)){
+    if(!s.diversion&&(!w||w.hp>0)&&sweptDistance(old,s,start,end)<(guided?4.4:shell?3.4:1.95)){
       if(w)hitWing(p,w,guided?66:shell?53:11);
       else p.receiveHit(s,Math.round((shell?46:9)*p.strikeFrame.armor),shell?'shell':'tracers');
       if(p.mode!=='live')return;
