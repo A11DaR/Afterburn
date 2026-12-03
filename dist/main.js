@@ -1,23 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=landscape-25';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=landscape-25';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=desktop-throttle-26';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=night-13';
 import {drawAircraftCard} from './intercept-art.js?v=weather-22';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=landscape-25';
-import {loadArt} from './scenery.js?v=landscape-25';
-import {Display} from './display.js?v=landscape-25';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=desktop-throttle-26';
+import {loadArt} from './scenery.js?v=desktop-throttle-26';
+import {Display} from './display.js?v=desktop-throttle-26';
 import {Radio} from './audio.js?v=forecast-23';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=landscape-25';
+import {WING_LIMIT} from './aerodynamics.js?v=desktop-throttle-26';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=ui-12';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=landscape-25';
-import {TOUCH_BOOST_THRESHOLD} from './pilot-assist.js?v=landscape-25';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=desktop-throttle-26';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=desktop-throttle-26';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=landscape-25';
-import {RECON_AIRFRAMES} from './recon.js?v=landscape-25';
+import {bindHangar} from './hangar.js?v=desktop-throttle-26';
+import {RECON_AIRFRAMES} from './recon.js?v=desktop-throttle-26';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
 
@@ -139,8 +139,8 @@ try{game.setProfile(localStorage.getItem('afterburn-controls')??'arcade');}catch
 const touchControls=el('touch-controls');
 const touchButtons=new Map([...touchControls.querySelectorAll('[data-action]')].map(b=>[b.dataset.action,b]));
 const touchFields=Object.fromEntries(['rockets','rounds','flares'].map(id=>[id,el('touch-'+id)]));
-const touchThrottle=el('touch-throttle'),touchPower=el('touch-power');
-const powerMode=el('touch-power-mode'),powerValue=el('touch-power-value');
+const throttleSlider=el('throttle-slider'),powerLever=el('power-lever');
+const powerMode=el('power-mode'),powerValue=el('power-value');
 const touchHeld=new Set(),touchKeyboard=new Set();
 const clearPointControls=bindPointControls(ui.world,game,()=>display,el('touch-stick'),()=>touchMode.matches);
 const clearFlightStick=bindFlightStick(el('flight-stick'),game,()=>touchMode.matches&&!needsLandscape()&&game.mode==='live'&&!game.wingLoss);
@@ -155,31 +155,35 @@ function paintInputMode(){
   el('flight-help-touch').hidden=!mobile;
   ui.world.setAttribute('aria-describedby',mobile?'flight-help-touch':'flight-help');
 }
-function initializeThrottle(){
-  game.touchThrottle=null;
-  if(!touchMode.matches)return;
+function throttleFraction(){
+  if(!game.enginePowered)return 0;
+  if(game.raid?.onGround)return clamp(game.throttle/680,0,1);
   const [idle,range]=game.strikeFrame?[220,420]:[210,546];
-  game.touchThrottle=game.raid?.onGround||!game.enginePowered?0:clamp((game.throttle-idle)/range,0,1);
+  return clamp((game.throttle-idle)/range,0,1);
 }
-function paintTouchThrottle(){
+function initializeThrottle(){
+  game.manualThrottle=touchMode.matches?throttleFraction():null;
+}
+function paintThrottle(){
   const auto=Boolean(game.raid?.director)&&game.enginePowered;
-  const setting=auto?clamp((game.throttle-210)/546,0,1):(game.touchThrottle??0);
+  const manual=!auto&&game.manualThrottle!==null;
+  const setting=manual?game.manualThrottle:throttleFraction();
   const value=String(Math.round(100*setting));
-  const high=auto?game.boost:setting>=TOUCH_BOOST_THRESHOLD;
+  const high=game.boost||game.engineState==='running'&&manual&&!game.braking&&setting>=AFTERBURNER_THRESHOLD;
   const band=game.strikeFrame?tr('Макс','Max'):tr('Форсаж','Boost');
   const mode=auto?tr('Авто','Auto'):high?band:tr('Тяга','Power');
-  if(touchThrottle.value!==value)touchThrottle.value=value;
-  touchThrottle.disabled=!game.enginePowered||Boolean(game.wingLoss);
-  touchPower.classList.toggle('high',high);
+  if(throttleSlider.value!==value)throttleSlider.value=value;
+  throttleSlider.disabled=!game.enginePowered||Boolean(game.wingLoss);
+  powerLever.classList.toggle('high',high);
   setText(powerMode,mode);setText(powerValue,value+'%');
   const spoken=auto?tr('Автоматический набор высоты','Automatic climb'):value+'%'+(high?' · '+band:'');
-  if(touchThrottle.getAttribute('aria-valuetext')!==spoken)touchThrottle.setAttribute('aria-valuetext',spoken);
+  if(throttleSlider.getAttribute('aria-valuetext')!==spoken)throttleSlider.setAttribute('aria-valuetext',spoken);
 }
-touchThrottle.addEventListener('input',()=>{
-  if(needsLandscape()||!touchMode.matches||game.mode!=='live'||!game.enginePowered||game.wingLoss)return;
-  game.touchThrottle=touchThrottle.valueAsNumber/100;
+throttleSlider.addEventListener('input',()=>{
+  if(needsLandscape()||game.mode!=='live'||!game.enginePowered||game.wingLoss)return;
+  game.manualThrottle=throttleSlider.valueAsNumber/100;
   if(game.raid?.director)game.toggleClimb();
-  paintTouchThrottle();
+  paintThrottle();
 });
 function profileState(){
   const arcade=game.profile==='arcade';
@@ -201,7 +205,7 @@ for(const input of profiles)input.addEventListener('change',()=>{
 });
 touchMode.addEventListener('change',()=>{
   clearKeys();paintInputMode();profileState();
-  if(game.mode==='live'||game.mode==='paused')initializeThrottle();
+  if(touchMode.matches&&game.manualThrottle===null&&(game.mode==='live'||game.mode==='paused'))initializeThrottle();
   syncOrientation();
   display?.setMobile(touchMode.matches);hangarScene.mobile=touchMode.matches;
   screen();
@@ -456,6 +460,7 @@ function refreshReadouts(){
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live',mobile=touchMode.matches;
   touchControls.hidden=!mobile||!live;
+  powerLever.hidden=!live;
   const weather=game.weather;
   const conditions=weather.intensity>.13?(weather.kind==='rain'&&weather.intensity>.64?'downpour':weather.kind):
     weather.cloudiness>.26?(weather.kind==='sand'?'dust':'cloud'):weather.gust>.38?'gust':null;
@@ -492,7 +497,7 @@ function refreshReadouts(){
     const climbLabel=!raid.director?tr('РУЧНОЙ НАБОР','MANUAL CLIMB'):!game.enginePowered?tr('ПЛАНИРОВАНИЕ','GLIDE'):
       height<6500?tr('ФОРСАЖ · НАБОР','AFTERBURNER CLIMB'):height<13500?tr('РАЗГОН В НАБОРЕ','ACCELERATING CLIMB'):tr('ВЫСОТНЫЙ НАБОР','HIGH-ALTITUDE CLIMB');
     const rotate=mobile?tr('ОТРЫВ · ДЖОЙСТИК ВВЕРХ','LIFTOFF · STICK UP'):tr('СКОРОСТЬ НАБРАНА · W ДЛЯ ОТРЫВА','ROTATE · PRESS W');
-    const accelerate=mobile?tr('ВПП · ПОДНИМИ РЫЧАГ ТЯГИ','RUNWAY · RAISE THROTTLE'):tr('ВПП · УДЕРЖИВАЙ SHIFT','RUNWAY · HOLD SHIFT');
+    const accelerate=mobile?tr('ВПП · ПОДНИМИ РЫЧАГ ТЯГИ','RUNWAY · RAISE THROTTLE'):tr('ВПП · SHIFT ИЛИ РЫЧАГ','RUNWAY · SHIFT OR THROTTLE');
     const runway=game.speed>=game.airframe.rotate?rotate:accelerate;
     setText(el('intercept-phase'),raid.onGround?runway:raid.qualified?tr('ЭШЕЛОН ЗАНЯТ','AT ALTITUDE')+' · '+flightName(game.missileName)+' × '+game.rockets:climbLabel+' · '+km+' / 25 '+tr('КМ','KM'));
   }
@@ -545,6 +550,7 @@ function refreshReadouts(){
   setText(ui.speed,Math.round(game.speed));
   combatHud.hidden=!live;
   if(live){
+    paintThrottle();
     setText(combatFields.speed,Math.round(game.speed)+' '+(lang==='ru'?'уз':'kt'));
     setText(combatFields.load,decimal(game.gLoad)+' g');
     setText(combatFields.hull,game.hull+'%');
@@ -557,7 +563,6 @@ function refreshReadouts(){
     combatFields.flares.classList.toggle('hot',!game.flares);
     if(mobile){
       setText(touchFields.rockets,rockets);setText(touchFields.rounds,rounds);setText(touchFields.flares,pad(game.flares));
-      paintTouchThrottle();
       touchButtons.get('KeyR').classList.toggle('armed',!game.rear&&!game.wingLoss&&(game.night||game.rockets>0&&game.lock>=game.lockSeconds));
       const climb=touchButtons.get('KeyH');climb.hidden=!raid;climb.disabled=Boolean(raid?.onGround||game.wingLoss);
       climb.setAttribute('aria-pressed',String(Boolean(raid?.director)));
@@ -876,7 +881,7 @@ function release(code){
 window.addEventListener('keydown',event=>{
   if(hangar.open||needsLandscape())return;
   if(event.ctrlKey||event.altKey||event.metaKey||event.target===reconAircraft)return;
-  if(event.target===touchThrottle&&event.code.startsWith('Arrow'))return;
+  if(touchMode.matches&&event.target===throttleSlider&&event.code.startsWith('Arrow'))return;
   if(game.mode!=='live'&&event.code.startsWith('Arrow'))return;
   if(event.code==='KeyV'){
     event.preventDefault();if(!event.repeat)switchCamera();return;

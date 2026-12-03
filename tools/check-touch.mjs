@@ -35,16 +35,16 @@ stick.event('pointerdown',1);
 assert.equal(Math.abs(flight.touchStick.y),0);
 stick.event('pointermove',1,50,2);
 assert.equal(flight.touchStick.y,1);
-flight.touchThrottle=.42;
+flight.manualThrottle=.42;
 step(4);
 assert.ok(flight.speed>4&&!flight.boost);
-flight.touchThrottle=1;
+flight.manualThrottle=1;
 for(let i=0;i<110&&flight.raid.onGround&&flight.mode==='live';i++)step(.5);
 assert.equal(flight.raid.onGround,false);
 assert.equal(flight.mode,'live');
 assert.ok(flight.raid.director&&flight.boost);
 flight.pause();flight.resume();
-assert.equal(flight.touchThrottle,1);
+assert.equal(flight.manualThrottle,1);
 brake.event('pointerdown',2);
 brake.event('pointerup',999);
 assert.ok(keys.has('KeyX'));
@@ -73,17 +73,32 @@ for(const mode of ['night','desert','intercept']){
   const simulate=setting=>{
     const p=new Flight(()=>{},()=>.41);
     p.setProfile('classic');p.selectInterceptStart('air');p.start(mode);
-    p.touchThrottle=setting;
+    p.manualThrottle=setting;
     for(let i=0;i<180;i++)p.step(1/60,keys,view);
     assert.equal(p.mode,'live');
     return p;
   };
   const idle=simulate(.12),full=simulate(.96);
   assert.ok(full.boost&&!idle.boost&&full.speed>idle.speed+2,mode+' responds to the throttle');
-  assert.equal(full.touchThrottle,.96);
+  assert.equal(full.manualThrottle,.96);
   assert.ok(full.cutThrust());
-  assert.equal(full.touchThrottle,0);
+  assert.equal(full.manualThrottle,0);
   assert.ok(!full.boost);
+
+  const cruise=simulate(.42),nominal=cruise.throttle;
+  const boostKeys=new Set(['ShiftLeft']),brakeKeys=new Set(['KeyX']);
+  for(let i=0;i<90;i++)cruise.step(1/60,boostKeys,view);
+  const boosted=cruise.throttle;
+  assert.ok(cruise.boost&&boosted>nominal+40,mode+' allows keyboard boost above the lever setting');
+  for(let i=0;i<90;i++)cruise.step(1/60,keys,view);
+  assert.ok(!cruise.boost&&cruise.throttle<boosted-30);
+  const released=cruise.throttle;
+  for(let i=0;i<90;i++)cruise.step(1/60,brakeKeys,view);
+  const braked=cruise.throttle;
+  assert.ok(cruise.braking&&braked<released-35);
+  for(let i=0;i<90;i++)cruise.step(1/60,keys,view);
+  assert.ok(!cruise.braking&&cruise.throttle>braked+35);
+  assert.equal(cruise.manualThrottle,.42);
 }
 
 const desktop=new RenderBudget(),mobile=new RenderBudget(true);
@@ -103,4 +118,4 @@ for(const dimensions of [[390,760],[844,320],[1200,810]]){
   assert.ok(Math.abs(w/h-dimensions[0]/dimensions[1])<.008);
 }
 assert.deepEqual(canvasSize(1280,720),{w:909,h:511});
-console.log('Touch steering with simultaneous guns, analog throttle, runway departure, pause and mobile render budget passed.');
+console.log('Touch steering, throttle, keyboard overrides, runway departure, pause and mobile render budget passed.');

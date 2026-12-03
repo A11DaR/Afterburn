@@ -1,6 +1,6 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
-import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=landscape-25';
+import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=desktop-throttle-26';
 
 // Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
@@ -39,9 +39,9 @@ function rollControls(p,dt,side,aileron,control){
   return {bank:p.baseBank+delta,rollPull,rollRate:dt>0?delta/dt:0};
 }
 
-function engineThrust(p,dt){
+function engineThrust(p,dt,lever){
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return 0;}
-  const frame=p.strikeFrame??p.duelFrame,lever=p.touchThrottle??null;
+  const frame=p.strikeFrame??p.duelFrame;
   if(p.strikeFrame){
     const cruise=lever===null?clamp(404+(frame.cruise-p.speed)*2.5,270,555):220+lever*420;
     const requested=p.boost?640:p.braking?220:cruise;
@@ -66,7 +66,7 @@ function engineThrust(p,dt){
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
-export function advanceAirframe(p,dt,side,elevator,aileron=0){
+export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null){
   const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
   const handling=(a??duel)?.handling??1, liftSlope=(a??duel)?.liftSlope??LIFT_SLOPE,stall=(a??duel)?.stall??18;
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
@@ -120,14 +120,14 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0){
   const horizontal=Math.cos(p.pathPitch),sideX=Math.cos(p.trackYaw)*horizontal,sideZ=-Math.sin(p.trackYaw)*horizontal;
   let acceleration;
   if(a){
-    acceleration=interceptorForces(p,dt,q,density);
+    acceleration=interceptorForces(p,dt,q,density,lever);
   }else{
     const speedDrag=p.strikeFrame?Math.pow(Math.max(0,p.speed/p.strikeFrame.maxKnots-.83),2)*450:
       .0045*Math.max(0,p.speed-720)**2;
     const turnDrag=duel?duel.energyDrag*p.gLoad**2/Math.max(.18,q):0;
     const profileDrag=q*(16+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
     const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
-    acceleration=engineThrust(p,dt)-drag;
+    acceleration=engineThrust(p,dt,lever)-drag;
   }
   const axial=Math.max(0,p.speed+acceleration*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.

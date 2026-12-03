@@ -34,7 +34,7 @@ export function climbPath(p,altitudeError){
   const rate=clamp(altitudeError*.075,-35,(a.climbLow+(a.climbHigh-a.climbLow)*fraction)*reserve*accelerationBand);
   return Math.asin(clamp(rate/Math.max(1,p.speed*KNOT),-.22,a.climbAngle));
 }
-export function interceptorForces(p,dt,q,density){
+export function interceptorForces(p,dt,q,density,lever=null){
   const a=p.airframe,load=p.gLoad;
   // Profile drag rises with dynamic pressure. Induced drag rises with the square of lift.
   const profile=q*(a.profileDrag+18*p.separation+3*Math.abs(p.slip));
@@ -42,7 +42,7 @@ export function interceptorForces(p,dt,q,density){
   const wave=.00011*Math.max(0,p.speed-(630+310*(1-density))*a.speedScale)**2;
   const drag=profile+induced+wave+(p.braking?5+9*q:0);
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return -drag;}
-  if(p.touchThrottle!=null&&!p.raid?.director)p.throttle=approach(p.throttle,p.braking?210:210+p.touchThrottle*546,.9,dt);
+  if(lever!==null)p.throttle=approach(p.throttle,p.braking?210:210+lever*546,.9,dt);
   else if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
   else if(p.braking)p.throttle=Math.max(210,p.throttle-115*dt);
   else if(p.profile==='arcade'&&!p.raid?.director){

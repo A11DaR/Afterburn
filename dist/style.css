@@ -698,17 +698,17 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .touch-mode.in-flight .console{grid-template-rows:25px minmax(0,1fr)}
 .touch-mode.in-flight .rail{font-size:.7rem;gap:5px;padding-inline:6px}
 .touch-mode.in-flight .mission-state,.touch-mode.in-flight .mission-data{gap:5px}
+.viewport{--throttle-width:55px;--throttle-edge:clamp(12px,2.1vw,27px)}
 .touch-mode .viewport{
   --deck-strip-height:0px;--touch-edge:clamp(7px,2vw,23px);
   --stick-size:clamp(86px,min(25vw,24vh),124px);
-  --weapon-size:clamp(48px,14vh,62px);--throttle-width:55px;
+  --weapon-size:clamp(48px,14vh,62px);--throttle-edge:var(--touch-edge);
   --combat-width:calc(3 * var(--weapon-size) + var(--throttle-width) + 15px);
 }
 .touch-mode .touch-controls{display:block;position:absolute;inset:0;z-index:4;pointer-events:none;user-select:none;-webkit-user-select:none}
 .touch-flight,.touch-combat{position:absolute;bottom:var(--touch-edge);display:grid;gap:6px}
 .touch-flight{left:var(--touch-edge);justify-items:center}
-.touch-combat{right:var(--touch-edge);display:flex;align-items:end;gap:7px}
-.touch-combat-buttons{display:grid;justify-items:end;gap:6px}
+.touch-combat{right:calc(var(--touch-edge) + var(--throttle-width) + 7px);justify-items:end}
 .touch-actions{display:flex;gap:4px}
 .touch-controls button{
   position:relative;display:grid;place-content:center;justify-items:center;gap:1px;
@@ -730,36 +730,40 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
   font-size:.63rem;color:#c6d7cf;font-variant-numeric:tabular-nums}
 .touch-stores .armed{border-color:#e3e8a2;background:#394525f2;color:#f0f4c0}
 .touch-stores .armed b{color:#e9edac}
-.touch-power{
+.power-lever{
+  position:absolute;right:var(--throttle-edge);bottom:var(--throttle-edge);z-index:4;
   display:grid;justify-items:center;gap:3px;width:var(--throttle-width);padding:5px 3px;
   background:#172831e8;border:1px solid #86a29dba;border-radius:8px;
   color:#e4ede1;font:700 .72rem/1.1 var(--mono);font-variant-numeric:tabular-nums;
 }
-.touch-power.high{border-color:#e2ae79;color:#ffd8a5}
-.touch-power-slot{
+.power-lever.high{border-color:#e2ae79;color:#ffd8a5}
+.power-slot{
   --travel:clamp(89px,27vh,136px);--track:linear-gradient(90deg,#6e9290 0 85%,#da9a61 85% 100%);
   position:relative;width:100%;height:var(--travel);
 }
-#touch-throttle{
+#throttle-slider{
   appearance:none;-webkit-appearance:none;position:absolute;top:50%;left:50%;
   width:var(--travel);height:44px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);
   touch-action:none;pointer-events:auto;background:none;cursor:ns-resize;
   -webkit-tap-highlight-color:transparent;
 }
-#touch-throttle:focus-visible{outline:2px solid #ffcf9a;outline-offset:0;border-radius:4px}
-#touch-throttle:disabled{opacity:.45}
-#touch-throttle::-webkit-slider-runnable-track{height:6px;background:var(--track);border-radius:2px}
-#touch-throttle::-moz-range-track{height:6px;background:var(--track);border-radius:2px}
-#touch-throttle::-webkit-slider-thumb{
+#throttle-slider:focus-visible{outline:2px solid #ffcf9a;outline-offset:0;border-radius:4px}
+#throttle-slider:disabled{opacity:.45}
+#throttle-slider::-webkit-slider-runnable-track{height:6px;background:var(--track);border-radius:2px}
+#throttle-slider::-moz-range-track{height:6px;background:var(--track);border-radius:2px}
+#throttle-slider::-webkit-slider-thumb{
   appearance:none;-webkit-appearance:none;width:18px;height:33px;margin-top:-13.5px;
   border:2px solid #ded5bd;border-radius:4px;background:#426562;box-shadow:0 0 0 2px #13262c;
 }
-#touch-throttle::-moz-range-thumb{
+#throttle-slider::-moz-range-thumb{
   width:14px;height:29px;border:2px solid #ded5bd;border-radius:4px;background:#426562;
   box-shadow:0 0 0 2px #13262c;
 }
-.touch-power.high #touch-throttle::-webkit-slider-thumb{background:#885638}
-.touch-power.high #touch-throttle::-moz-range-thumb{background:#885638}
+.power-lever.high #throttle-slider::-webkit-slider-thumb{background:#885638}
+.power-lever.high #throttle-slider::-moz-range-thumb{background:#885638}
+@media(max-height:575px){
+  .shell:not(.touch-mode) .viewport .radar-alt{right:calc(var(--throttle-edge) + var(--throttle-width) + 8px)}
+}
 .flight-stick{
   position:relative;display:grid;place-items:center;width:var(--stick-size);aspect-ratio:1;touch-action:none;pointer-events:auto;
   border:2px solid #88b6b690;border-radius:50%;background:#1429319e;

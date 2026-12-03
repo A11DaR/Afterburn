@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=landscape-25">
+<link rel="stylesheet" href="style.css?v=desktop-throttle-26">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -45,7 +45,7 @@
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="MiG-25 cockpit view" aria-describedby="flight-help"></canvas>
       <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
-      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
+      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">AMBER STRAIT</span></div>
@@ -150,25 +150,23 @@
           <div class="flight-stick" id="flight-stick" role="img" aria-label="Steering joystick" data-ru-label="Джойстик управления самолётом"><i aria-hidden="true"></i></div>
         </div>
         <div class="touch-combat">
-          <div class="touch-combat-buttons">
-            <div class="touch-actions">
-              <button type="button" data-action="KeyB" aria-label="Call F-35 support" data-ru-label="Вызвать поддержку F-35" hidden>F-35</button>
-              <button type="button" data-action="KeyX" aria-label="Hold to brake" data-ru-label="Удерживай для торможения"><span data-ru="Тормоз">Brake</span></button>
-            </div>
-            <div class="touch-actions touch-stores">
-              <button type="button" data-action="KeyF" aria-label="Deploy flares" data-ru-label="Выпустить ловушки"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ловушки">Flares</span><b id="touch-flares"></b></button>
-              <button type="button" data-action="KeyR" aria-label="Launch missile" data-ru-label="Пуск ракеты"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ракета">Missile</span><b id="touch-rockets"></b></button>
-              <button type="button" data-action="KeyE" aria-label="Hold to fire the gun" data-ru-label="Удерживай для стрельбы из пушки"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Пушка">Gun</span><b id="touch-rounds"></b></button>
-            </div>
+          <div class="touch-actions">
+            <button type="button" data-action="KeyB" aria-label="Call F-35 support" data-ru-label="Вызвать поддержку F-35" hidden>F-35</button>
+            <button type="button" data-action="KeyX" aria-label="Hold to brake" data-ru-label="Удерживай для торможения"><span data-ru="Тормоз">Brake</span></button>
           </div>
-          <div class="touch-power" id="touch-power">
-            <span id="touch-power-mode" aria-hidden="true">Power</span>
-            <div class="touch-power-slot">
-              <input type="range" id="touch-throttle" min="0" max="100" value="0" aria-orientation="vertical" aria-label="Throttle lever" data-ru-label="Рычаг тяги">
-            </div>
-            <b id="touch-power-value" aria-hidden="true">0%</b>
+          <div class="touch-actions touch-stores">
+            <button type="button" data-action="KeyF" aria-label="Deploy flares" data-ru-label="Выпустить ловушки"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ловушки">Flares</span><b id="touch-flares"></b></button>
+            <button type="button" data-action="KeyR" aria-label="Launch missile" data-ru-label="Пуск ракеты"><canvas data-icon="missile" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Ракета">Missile</span><b id="touch-rockets"></b></button>
+            <button type="button" data-action="KeyE" aria-label="Hold to fire the gun" data-ru-label="Удерживай для стрельбы из пушки"><canvas data-icon="rounds" width="29" height="22" aria-hidden="true"></canvas><span data-ru="Пушка">Gun</span><b id="touch-rounds"></b></button>
           </div>
         </div>
+      </div>
+      <div class="power-lever" id="power-lever" hidden>
+        <span id="power-mode" aria-hidden="true">Power</span>
+        <div class="power-slot">
+          <input type="range" id="throttle-slider" min="0" max="100" value="0" aria-orientation="vertical" aria-label="Throttle lever" data-ru-label="Рычаг тяги">
+        </div>
+        <b id="power-value" aria-hidden="true">0%</b>
       </div>
       <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
@@ -291,6 +289,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=landscape-25"></script>
+<script type="module" src="main.js?v=desktop-throttle-26"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent} from './opponents.js?v=ui-12';
-import {TOUCH_BOOST_THRESHOLD} from './pilot-assist.js?v=landscape-25';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=desktop-throttle-26';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=landscape-25';
-export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=landscape-25';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath} from './interceptor-physics.js?v=desktop-throttle-26';
+export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=desktop-throttle-26';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Р-40',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,
@@ -78,10 +78,10 @@ export function beginIntercept(p){
   for(const enemy of p.bots)Object.assign(enemy,relativeTo(enemy,p));
   radarFix(p);r.message=airborne
     ?'Ты на 21 км. До границы пять минут. Набери 25 км. H переключает помощь.'
-    :'Полоса свободна. Shift — разгон, затем W для отрыва.';
+    :'Полоса свободна. Удерживай Shift или подними рычаг тяги, затем нажми W для отрыва.';
   r.messageEn=airborne
     ?'You are at 21 km. Five minutes to the border. Climb to 25 km. H toggles climb assist.'
-    :'Runway clear. Hold Shift to accelerate, then press W to lift off.';
+    :'Runway clear. Hold Shift or raise the throttle, then press W to lift off.';
   r.touchCopy=airborne
     ?['Ты на 21 км. До границы пять минут. Кнопка «Набор» помогает подняться до 25 км.','Start at 21 km. Five minutes to the border. Climb assist can take you to 25 km.']
     :['Полоса свободна. Подними рычаг тяги. Набери скорость и потяни джойстик вверх.','Runway clear. Raise the throttle. Build speed, then push the stick up.'];
@@ -89,8 +89,8 @@ export function beginIntercept(p){
 }
 export function rollOnRunway(p,dt,keys){
   const r=p.raid,a=p.airframe,thrust=keys.has('ShiftLeft')||keys.has('ShiftRight');
-  const lever=p.enginePowered?(p.touchThrottle??0):0;
-  p.braking=keys.has('KeyX');p.boost=p.enginePowered&&(thrust||!p.braking&&lever>=TOUCH_BOOST_THRESHOLD);
+  const lever=p.enginePowered?(p.manualThrottle??0):0;
+  p.braking=keys.has('KeyX');p.boost=p.enginePowered&&(thrust||!p.braking&&lever>=AFTERBURNER_THRESHOLD);
   const power=p.braking?0:lever;
   const rollPower=p.boost?1:power**1.3;
   const rolling=p.speed>.01?.65:0;
