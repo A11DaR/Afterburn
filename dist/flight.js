@@ -15,7 +15,7 @@ import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=approach-30';
 import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
-import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=bomber-31';
+import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=nuclear-32';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -375,7 +375,7 @@ export class Flight {
     else if(Math.floor(this.lock*2)>Math.floor(old*2))this.emit('trackBeat',Math.floor(this.lock*2));
   }
   missile(v){
-    if(this.mode!=='live' || this.wingLoss || this.rear || this.recovery)return false;
+    if(this.mode!=='live' || this.wingLoss || this.rear || this.recovery || this.bombBay?.loss)return false;
     if(this.raid?.onGround||this.onCarrier){this.emit('info',['Сначала выполни взлёт.','Take off first.']);return false;}
     if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info',['Сначала набери 25 км.','Climb to 25 km first.']);return false;}
     if(!this.rockets){this.emit('denied');this.emit('info',['Ракеты закончились · E — пулемёт','Missiles depleted · E for gun']);return false;}
@@ -409,7 +409,7 @@ export class Flight {
   }
   gun(v){
     if(this.mode!=='live'||this.wingLoss||this.rear||this.gunWait>0||this.reload>0||
-      !this.rounds||this.raid?.onGround||this.onCarrier||this.recovery)return;
+      !this.rounds||this.raid?.onGround||this.onCarrier||this.recovery||this.bombBay?.loss)return;
     this.gunWait=this.strikeFrame?.gunInterval??.087;
     if(!this.night)this.rounds--;
     this.roundsFired++;
@@ -564,6 +564,7 @@ export class Flight {
   step(dt,keys,v){
     if(this.mode!=='live')return;
     this.time+=dt;this.waveTime+=dt;
+    if(this.bombBay?.loss){advanceBombBay(this,dt);return;}
     if(this.wingLoss){this.fallWithoutWing(dt);return;}
     if(this.weather){
       const height=this.ground?this.clearance*METRES_PER_UNIT:this.raid?sortieAltitude(this):this.alt*METRES_PER_UNIT;

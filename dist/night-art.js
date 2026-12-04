@@ -1,5 +1,6 @@
 import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 import {makeNightSky} from './night-sky.js?v=weather-22';
+import {sweptBlastGround} from './range-bombs.js?v=nuclear-32';
 
 const random=(i,seed=0)=>{
   const value=Math.sin(i*127.1+seed*311.7)*43758.5453;
@@ -34,8 +35,10 @@ export function nightGroundLights(floorAt){
 export function drawNightGroundLights(c,cam,v,game,lights){
   const near=(n,origin)=>n+Math.round((origin-n)/1024)*1024;
   const {forward,right,up}=cameraAxes(cam),opacity=c.globalAlpha;
+  const zone=game.bombBay?.zone;
   for(const light of lights){
     const wx=near(light.x,cam.x),wz=near(light.z,cam.z),dx=wx-cam.x,dy=light.alt-cam.alt,dz=wz-cam.z;
+    if(sweptBlastGround(zone,wx,wz))continue;
     const distance2=dx*dx+dy*dy+dz*dz;
     if(distance2>640*640)continue;
     const depth=dx*forward.x+dy*forward.y+dz*forward.z;

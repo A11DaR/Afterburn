@@ -1,5 +1,7 @@
 import {clamp,cameraAxes} from './geometry.js?v=camera-4';
 import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
+import {sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=nuclear-32';
+import {drawMissileBurst} from './impact-art.js';
 
 const period=1024;
 const wrap=(x,size)=>x-Math.round(x/size)*size;
@@ -188,12 +190,14 @@ export class Coast {
     return false;
   }
 
-  surface(c,cam,v,clock,night=false,detail=1){
+  surface(c,cam,v,clock,night=false,detail=1,game=null){
     const draw=[],view=axes(cam);
+    const zone=game?.bombBay?.zone;
     const small=night?this.nightSmallArt:this.smallArt,coast=night?this.nightCoastArt:this.art.coast;
     const opacity=c.globalAlpha*(night?.74:1),rangeScale=detail*(night?.88:1);
     const add=(prop,x,z,range)=>{
       const dx=x-cam.x,dz=z-cam.z,sea=prop.kind===9,alt=prop.alt+(sea ? .24 : .1);
+      if(!sea&&prop.kind!==1&&sweptBlastGround(zone,x,z))return;
       const depth=depthAt(view,dx,alt-cam.alt,dz);
       if(depth<2.8||depth>range||dx*dx+dz*dz>range*range)return;
       const scale=v.f/depth;
@@ -215,9 +219,19 @@ export class Coast {
       }
     }
     for(let i=0;i<this.vessels.length;i++){
-      const boat=this.vessels[i],phase=clock*.016+i;
-      const x=cam.x+wrap(boat.x+Math.sin(phase)*15-cam.x,period),z=cam.z+wrap(boat.z+Math.sin(phase*.8)*47-cam.z,period);
-      if(this.scenery.heightAt(x,z)<.6)add({kind:1,size:17,course:boat.course,alt:.35},x,z,420*rangeScale);
+      const boat=this.vessels[i];
+      const at=time=>{
+        const phase=time*.016+i;
+        return {x:cam.x+wrap(boat.x+Math.sin(phase)*15-cam.x,period),z:cam.z+wrap(boat.z+Math.sin(phase*.8)*47-cam.z,period)};
+      };
+      let {x,z}=at(game?.time??clock),wreck=-1;
+      if(zone){
+        const origin=at(zone.startedAt);
+        if(this.scenery.heightAt(origin.x,origin.z)<.6)wreck=timeSinceBlastArrival(zone,origin.x,origin.z);
+        if(wreck>=8)continue;
+        if(wreck>=0)({x,z}=origin);
+      }
+      if(this.scenery.heightAt(x,z)<.6)add({kind:1,size:17,course:boat.course,alt:.35,wreck},x,z,420*rangeScale);
     }
     draw.sort((a,b)=>b.depth-a.depth);
     for(const item of draw){
@@ -227,15 +241,26 @@ export class Coast {
         this.crest(c,cam,v,view,item,clock,night?opacity*.50:opacity);
       }else{
         c.globalAlpha=opacity;
-        if(prop.kind===1)this.wake(c,cam,v,view,x,z,prop.course);
+        const sinking=prop.kind===1&&prop.wreck>=0;
+        if(prop.kind===1&&!sinking)this.wake(c,cam,v,view,x,z,prop.course);
         c.translate(Math.round(p.x),Math.round(p.y));c.rotate(-cam.bank);
         c.globalAlpha=opacity*(1-.38*smooth(80,range,dist))*(1-smooth(range*.85,range,dist));
         if(prop.kind>=5){
           c.drawImage(small,(prop.kind-5)*32,0,32,32,-size*.68,-size,size*1.36,size);
         }else{
           const w=size*.8;
+          c.save();
+          if(sinking){
+            const flooded=clamp(prop.wreck/8,0,1);
+            c.beginPath();c.rect(-size*2,-size*2,size*4,size*2+1);c.clip();
+            c.translate(0,size*flooded*.84);c.rotate(.16+flooded*1.01);
+          }
           if(prop.kind===1&&Math.cos(cam.yaw-prop.course)<0)c.scale(-1,1);
           c.drawImage(coast,prop.kind*64,0,64,80,-w/2,-size,w,size);
+          c.restore();
+          if(sinking&&prop.wreck<3.3){
+            drawMissileBurst(c,0,-size*.30,size*.79,prop.wreck/3.3,x+z,detail<.78);
+          }
           if(prop.kind===0){
             c.globalAlpha*=.25+.5*(.5+.5*Math.cos(clock*1.46))**6;
             c.fillStyle='#ffe5a8';c.fillRect(-w*.15,-size*.82,w*.30,Math.max(1,size*.014));

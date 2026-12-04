@@ -1,4 +1,4 @@
-import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=weather-22';
+import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=nuclear-32';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=night-13';
 import {missileFacets} from './missile-art.js?v=missiles-9';

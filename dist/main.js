@@ -2,21 +2,21 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
-import {drawAircraftCard} from './intercept-art.js?v=carrier-28';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=bomber-31';
+import {drawAircraftCard} from './intercept-art.js?v=nuclear-32';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=nuclear-32';
 import {loadArt} from './scenery.js?v=approach-30';
-import {Display} from './display.js?v=bomber-31';
-import {Radio} from './audio.js?v=bomber-31';
+import {Display} from './display.js?v=nuclear-32';
+import {Radio} from './audio.js?v=nuclear-32';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=approach-30';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=nuclear-32';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
-import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=bomber-31';
+import {HangarScene} from './hangar-scene.js?v=nuclear-32';
+import {bindHangar} from './hangar.js?v=nuclear-32';
 import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
@@ -436,7 +436,7 @@ function clearKeys(){
 }
 function updateEnginePanel(live,lang){
   const step=WARNING_UI[lang].engine[game.engineState];
-  enginePanel.hidden=!live||!step||Boolean(game.wingLoss);
+  enginePanel.hidden=!live||!step||Boolean(game.wingLoss||game.bombBay?.loss);
   if(enginePanel.hidden)return;
   enginePanel.lang=lang;enginePanel.dataset.state=game.engineState;
   setText(el('engine-status'),step.title);engineAction.hidden=!step.key;
@@ -463,7 +463,7 @@ const compass=yaw=>String(Math.round(headingDegrees(yaw))%360).padStart(3,'0')+'
 const knots=value=>Math.round(value)+tr(' уз',' kt');
 function paintBombBay(live){
   const bay=game.bombBay,panel=el('bomb-panel');
-  panel.hidden=!live||!bay;
+  panel.hidden=!live||!bay||Boolean(bay.loss);
   if(panel.hidden)return;
   for(const [code,kind] of [['KeyB','standard'],['KeyN','nuclear']]){
     const count=bay.stock[kind];
@@ -538,8 +538,9 @@ function refreshReadouts(){
   paintWarnings();
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live',mobile=touchMode.matches;
-  touchControls.hidden=!mobile||!live;
-  powerLever.hidden=!live;
+  const flying=live&&!game.bombBay?.loss;
+  touchControls.hidden=!mobile||!flying;
+  powerLever.hidden=!flying;
   const weather=game.weather;
   const recovery=game.recovery;
   paintLanding(live,mobile);
@@ -727,6 +728,7 @@ const lossCopy={
   tracers:['Наземный огонь вывел самолёт из строя.','Ground fire disabled the aircraft.'],
   airGun:['Самолёт сбит пушечным огнём противника.','Enemy cannon fire disabled the aircraft.'],
   bombBlast:['Самолёт разрушен ударной волной.','The blast wave destroyed the aircraft.'],
+  nuclearBlast:['Ударная волна ядерного взрыва уничтожила самолёт.','The nuclear blast wave destroyed the aircraft.'],
   radiation:['Пилот погиб от облучения.','The pilot succumbed to radiation exposure.']
 };
 const lossTips={
@@ -789,8 +791,8 @@ function menuCopy(){
     title.innerHTML='AFTER<span>BURN</span>';
     const air=game.missionId==='intercept'&&game.interceptStart==='air';
     const heavy=game.night&&game.nightAircraft==='bomber';
-    setText(ui.brief,heavy?tr('Свободный вылет с двумя бомбами по 500 кг и одним ядерным зарядом. Близкий взрыв может повредить самолёт.',
-      'Free flight with two 500 kg bombs and one nuclear charge. A nearby blast can damage the aircraft.'):air?
+    setText(ui.brief,heavy?tr('Две бомбы по 500 кг и один ядерный заряд. В радиусе 5 км ударная волна уничтожает объекты и самолёт ниже 3 км.',
+      'Two 500 kg bombs and one nuclear charge. Inside the 5 km blast zone, the shock wave destroys objects and aircraft below 3 km.'):air?
       tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
       'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):tr(mission.briefing,mission.briefingEn));
     return;
@@ -816,6 +818,7 @@ function menuCopy(){
   if(mode==='lost'){
     if(game.deathCause==='escape')setText(title,tr('Перехват сорван','Intercept failed'));
     if(game.deathCause==='radiation')setText(title,tr('Пилот погиб','Pilot lost'));
+    if(game.deathCause==='nuclearBlast')setText(title,tr('Бомбардировщик уничтожен','Bomber destroyed'));
     detail=lossDetails();
     if(game.recovery){
       setText(title,tr('Посадка сорвалась','Landing failed'));
@@ -869,7 +872,7 @@ function screen(){
   cameraState();
   ui.menu.hidden=live;ui.pause.hidden=!live;ui.restart.hidden=game.mode!=='paused';
   ui.lamp.classList.toggle('live',live || game.mode==='won');
-  const status=live?(game.recovery?tr('Возврат на базу','Return to base'):game.lesson?tr('Учебный вылет','Training flight'):tr('В полёте','In flight')):
+  const status=live?(game.bombBay?.loss?tr('Ударная волна','Shock wave'):game.recovery?tr('Возврат на базу','Return to base'):game.lesson?tr('Учебный вылет','Training flight'):tr('В полёте','In flight')):
     game.lesson&&game.mode==='won'?tr('Школа пройдена','Training complete'):tr(...menus[game.mode].status);
   setText(ui.status,status.toUpperCase());
   if(!live){
@@ -906,6 +909,10 @@ function onEvent(type,data) {
   if(type==='awacs'&&radio.enabled){radio.tone(740,.055,.022,0,'triangle');radio.tone(988,.075,.016,.075,'triangle');}
   if(type==='info')info(data);
   if(type==='bombRelease')info(data==='nuclear'?['Ядерный заряд сброшен','Nuclear charge released']:['Бомба 500 кг сброшена','500 kg bomb released'],1.6);
+  if(type==='nuclearLoss'){
+    clearKeys();screen();
+    info(['УДАРНАЯ ВОЛНА','SHOCK WAVE'],2.8);
+  }
   if(type==='radiationWarning')info(data===2?['Критическое облучение','Critical radiation exposure']:
     ['Обнаружена радиация','Radiation detected'],2.4);
   if(type==='patrolContact')info(['Контакты впереди · Су-30СМ и два Су-27','Contacts ahead · Su-30SM and two Su-27s'],3);
@@ -964,7 +971,7 @@ function pauseToggle(){
 function press(code){
   if(!display)return;
   if(code==='Escape'){pauseToggle();return;}
-  if(game.mode!=='live' || keys.has(code))return;
+  if(game.mode!=='live'||game.bombBay?.loss||keys.has(code))return;
   keys.add(code);keycap(code)?.classList.add('held');
   if(orbitKeys.has(code)){
     if(display.turnOrbit(orbitKeys.get(code))){game.pointerAim=null;paintOrbit();}
