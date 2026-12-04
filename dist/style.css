@@ -843,6 +843,27 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .touch-mode .recovery-actions button{min-height:36px}
 .touch-mode .recovery-actions kbd{display:none}
 
+.bomb-panel{border-left-color:#d7ae79;background:#222b30f2;min-width:0}
+.bomb-panel>b{color:#f6d9ae}
+.bomb-actions button{padding-inline:7px;white-space:nowrap}
+.bomb-actions button[data-bomb-key="KeyN"]{background:#493725;border-color:#967450;color:#f8dfb0}
+.bomb-actions b{margin-left:2px;color:#fff3d9}
+.bomb-actions button:disabled{opacity:.48}
+.bomb-actions button.held{filter:brightness(1.30)}
+.bomb-actions kbd{color:#f6dfb7}
+.exposure-readout{
+  display:grid;grid-template-columns:1fr auto;gap:3px;color:#ffd28a;margin-top:1px;
+}
+.exposure-readout[data-critical="true"]{color:#ffae9e}
+.exposure-readout progress{
+  grid-column:1/-1;width:100%;height:4px;appearance:none;border:0;background:#413d37;color:#edb970;
+}
+.exposure-readout progress::-webkit-progress-bar{background:#413d37}
+.exposure-readout progress::-webkit-progress-value{background:currentColor}
+.exposure-readout progress::-moz-progress-bar{background:currentColor}
+.exposure-readout[data-critical="true"] progress{color:#f38a73}
+.touch-mode .bomb-actions button{min-height:40px}
+
 @media(max-width:515px){
   .touch-mode .orbit-controls{
     bottom:calc(var(--touch-edge) + var(--weapon-size) + 5px);

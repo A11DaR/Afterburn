@@ -15,6 +15,7 @@ import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=approach-30';
 import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
+import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=bomber-31';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -71,7 +72,7 @@ export class Flight {
     this.releasePilot();
     this.weather?.reset();
     Object.assign(this,{
-      raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,recovery:null,
+      raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,recovery:null,bombBay:null,
       gearDown:false,gearPose:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
@@ -113,6 +114,7 @@ export class Flight {
   toggleApproach(){return toggleApproach(this);}
   cancelApproach(){cancelApproach(this);}
   retryApproach(){return retryApproach(this);}
+  dropBomb(kind){return dropRangeBomb(this,kind);}
   selectMission(id){
     if(this.mode!=='ready'||!Object.hasOwn(MISSIONS,id))return false;
     this.missionId=id;this.clear();return true;
@@ -130,7 +132,10 @@ export class Flight {
     this.mode='live';
     if(id==='intercept')beginIntercept(this);
     else if(id==='desert')beginGroundRaid(this);
-    else if(id==='night')beginRecon(this);
+    else if(id==='night'){
+      beginRecon(this);
+      if(this.modelId==='bomber')this.bombBay=makeBombBay();
+    }
     else if(id==='patrol')beginPatrol(this);
     else{
       if(id==='dogfight'){
@@ -601,7 +606,7 @@ export class Flight {
       return;
     }
     if(this.lesson){advanceLesson(this,dt);return;}
-    if(this.night)return;
+    if(this.night){advanceBombBay(this,dt);return;}
     if(!this.raid?.onGround)advanceEnemyGuns(this,dt,before);
     if(this.mode!=='live')return;
     if(this.raid){if(!this.raid.onGround)this.incoming(dt);return;}

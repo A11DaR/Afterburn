@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=carrier-28">
+<link rel="stylesheet" href="style.css?v=bomber-31">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -121,6 +121,21 @@
       <aside class="wind-panel" id="wind-panel" aria-label="Flight weather" data-ru-label="Условия полёта">
         <div><span data-ru="ВЕТЕР">WIND</span><b id="wind-speed"></b><b id="wind-gust" hidden></b></div>
         <div><span data-ru="ВИДИМОСТЬ">VISIBILITY</span><b id="wind-visibility"></b><b id="wind-cross" hidden></b></div>
+      </aside>
+      <aside class="recovery-panel bomb-panel" id="bomb-panel" aria-label="Bomber payload" data-ru-label="Боекомплект бомбардировщика" hidden>
+        <b data-ru="БОМБОВЫЙ ОТСЕК">BOMB BAY</b>
+        <div class="recovery-actions bomb-actions">
+          <button type="button" data-bomb-key="KeyB" aria-keyshortcuts="B" aria-label="Drop 500 kg bomb" data-ru-label="Сбросить бомбу 500 кг">
+            <kbd>B</kbd><span data-ru="500 кг">500 kg</span><b id="standard-stores">2</b>
+          </button>
+          <button type="button" data-bomb-key="KeyN" aria-keyshortcuts="N" aria-label="Drop nuclear charge" data-ru-label="Сбросить ядерный заряд">
+            <kbd>N</kbd><span data-ru="Ядерный заряд">Nuclear charge</span><b id="nuclear-stores">1</b>
+          </button>
+        </div>
+        <div class="exposure-readout" id="exposure-readout" hidden>
+          <span id="exposure-status"></span><b id="exposure-percent"></b>
+          <progress id="exposure-meter" max="100" value="0" aria-label="Radiation exposure" data-ru-label="Облучение"></progress>
+        </div>
       </aside>
       <aside class="awacs-panel" id="awacs-panel" aria-label="AWACS channel" data-ru-label="Канал АВАКС" hidden>
         <div><b data-ru="АВАКС">AWACS</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
@@ -305,6 +320,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=approach-30"></script>
+<script type="module" src="main.js?v=bomber-31"></script>
 </body>
 </html>

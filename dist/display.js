@@ -10,7 +10,7 @@ import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28'
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=forecast-23';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=approach-30';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=bomber-31';
 import {Scenery} from './scenery.js?v=approach-30';
 import {Coast} from './coast.js?v=forecast-23';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
@@ -23,6 +23,7 @@ import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=forecast-23';
 import {carrierAt} from './landing.js?v=carrier-28';
 import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=carrier-28';
+import {drawBombWorld,drawBombInterference} from './bomb-art.js?v=bomber-31';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
@@ -226,7 +227,7 @@ export class Display {
       return;
     }
     if(type==='damage'){
-      if(data.cause!=='tracers'&&data.cause!=='airGun')this.fx.push({type:'playerMissileImpact',...data,age:0,ttl:data.fatal?1.9:1.42,seed:Math.random()*999});
+      if(!['tracers','airGun','bombBlast'].includes(data.cause))this.fx.push({type:'playerMissileImpact',...data,age:0,ttl:data.fatal?1.9:1.42,seed:Math.random()*999});
       return;
     }
     if(type==='kill'&&data.weapon==='missile'){
@@ -276,6 +277,10 @@ export class Display {
       if(!menu&&!game.rear&&!this.orbiting&&!game.wingLoss)chase.sight=chaseSight(game,cam,v);
     }
     c.save();
+    if(game.bombBay?.shock&&!this.reduce&&game.mode==='live'){
+      const shake=game.bombBay.shock*6.2;
+      c.translate(Math.round(Math.sin(game.time*42)*shake),Math.round(Math.cos(game.time*37)*shake*.76));
+    }
     if(game.mode==='live' && !this.reduce && game.damageFlash>.35){
       const f=(game.damageFlash-.35)*3;
       c.translate(Math.round(Math.sin(game.time*64)*f),Math.round(Math.cos(game.time*54)*f));
@@ -311,6 +316,7 @@ export class Display {
       const {field}=recovery;
       drawRunway(c,v,cam,{...field,z:field.fieldZ});
     }else if(game.raid)drawRunway(c,v,cam,game.raid.strip);
+    if(!menu)drawBombWorld(c,v,cam,game,this.reduce);
     if(!menu)drawWeatherVeil(c,cam,v,game.weather,night,this.reduce);
     if(ground)drawGroundScene(c,cam,v,game,menu);
     if(menu&&ground){c.restore();return;}
@@ -379,6 +385,7 @@ export class Display {
     if(game.mode==='lost' && this.impact)this.drawImpact(v,chase?.jet);
     c.restore();
     if(game.mode==='live'||game.mode==='paused')drawLoadShade(c,v,game.visionShade);
+    drawBombInterference(c,v,game.bombBay,this.clock,this.reduce,game.deathCause==='radiation'?this.endAge*.58:0);
   }
   jetShadow(game,cam,v){
     const clearance=Math.max(0,game.clearance);

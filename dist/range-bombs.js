@@ -1,0 +1,100 @@
+import {clamp} from './geometry.js?v=camera-4';
+
+export const BOMB_STOCK={standard:2,nuclear:1};
+// Afterburn's map units and timers set the pacing of the range effects.
+const charges={
+  standard:{radius:65,wave:.72,damage:47,life:3.4},
+  nuclear:{radius:188,wave:1.10,damage:92,life:23}
+};
+const CRITICAL_DOSE=.50;
+
+export function makeBombBay(){
+  return {stock:{...BOMB_STOCK},drops:[],blasts:[],readyAt:0,
+    flash:0,shock:0,dose:0,inCloud:false,warning:0,tickAt:0};
+}
+
+export function dropRangeBomb(plane,kind){
+  const bay=plane.bombBay;
+  if(plane.mode!=='live'||!plane.night||!bay||plane.wingLoss||!Object.hasOwn(charges,kind))return false;
+  if(!bay.stock[kind]){
+    plane.emit('info',kind==='standard'?['Бомбы закончились','No bombs left']:['Ядерный заряд уже сброшен','Nuclear charge expended']);
+    return false;
+  }
+  if(plane.time<bay.readyAt)return false;
+  const start={x:plane.x,z:plane.z,alt:plane.alt-2.8};
+  const clearance=Math.max(0,start.alt-plane.heightAt(start.x,start.z));
+  const duration=1.03+clamp(clearance*.016,0,2.8);
+  const drift=plane.speed/9*duration*.51;
+  const end={x:start.x+Math.sin(plane.trackYaw)*drift,z:start.z+Math.cos(plane.trackYaw)*drift};
+  end.alt=plane.heightAt(end.x,end.z)+.35;
+  bay.drops.push({...start,start,end,duration,kind,age:0});
+  bay.stock[kind]--;bay.readyAt=plane.time+.46;
+  plane.emit('bombRelease',kind);
+  return true;
+}
+
+function detonate(plane,bay,bomb,floor){
+  const model=charges[bomb.kind];
+  const blast={x:bomb.x,z:bomb.z,alt:floor+.35,kind:bomb.kind,age:0,caught:false,seed:plane.random(),...model};
+  bay.blasts.push(blast);
+  const distance=Math.hypot(plane.x-blast.x,plane.z-blast.z,plane.alt-blast.alt);
+  const nuclear=bomb.kind==='nuclear';
+  const glow=(nuclear?.51:.23)*clamp(1-distance/(nuclear?1180:286),0,1);
+  bay.flash=Math.max(bay.flash,glow);
+  plane.emit('bombImpact',bomb.kind);
+}
+
+function moveDrops(plane,bay,dt){
+  for(let i=bay.drops.length-1;i>=0;i--){
+    const bomb=bay.drops[i],{start,end}=bomb;
+    bomb.age+=dt;
+    const u=clamp(bomb.age/bomb.duration,0,1);
+    bomb.x=start.x+(end.x-start.x)*u;
+    bomb.z=start.z+(end.z-start.z)*u;
+    bomb.alt=start.alt+(end.alt-start.alt)*u*u;
+    const floor=plane.heightAt(bomb.x,bomb.z);
+    if(u>=1||bomb.alt<=floor+.35){
+      bay.drops.splice(i,1);
+      detonate(plane,bay,bomb,floor);
+    }
+  }
+}
+
+function advanceBlasts(plane,bay,dt){
+  let exposure=0;
+  for(const blast of bay.blasts){
+    blast.age+=dt;
+    const distance=Math.hypot(plane.x-blast.x,plane.z-blast.z,plane.alt-blast.alt);
+    if(!blast.caught&&blast.age<=blast.wave+.13&&distance<blast.radius*clamp(blast.age/blast.wave,0,1)){
+      blast.caught=true;
+      const force=clamp(1-distance/blast.radius,0,1);
+      bay.shock=Math.max(bay.shock,.33+.49*force);
+      plane.receiveHit(blast,Math.max(1,Math.round(blast.damage*(.17+.83*force))),'bombBlast');
+      if(plane.mode!=='live')return;
+    }
+    if(blast.kind==='nuclear'){
+      const onset=clamp((blast.age-.72)/1.5,0,1),fade=clamp((blast.life-blast.age)/7,0,1);
+      exposure=Math.max(exposure,clamp(1-distance/365,0,1)*onset*fade);
+    }
+  }
+  bay.blasts=bay.blasts.filter(b=>b.age<b.life);
+  bay.inCloud=exposure>.025;
+  const critical=bay.dose>=CRITICAL_DOSE;
+  bay.dose=clamp(bay.dose+dt*(exposure*.39+(critical?.043:0)),0,1);
+  const warning=bay.dose>=CRITICAL_DOSE?2:bay.dose>=.07?1:0;
+  if(warning>bay.warning){bay.warning=warning;plane.emit('radiationWarning',warning);}
+  if(bay.dose>=1){plane.finish(false,'radiation');return;}
+  if((bay.inCloud||critical)&&plane.time>=bay.tickAt){
+    bay.tickAt=plane.time+.86-.58*Math.max(exposure,bay.dose);
+    plane.emit('radiationTick');
+  }
+}
+
+export function advanceBombBay(plane,dt){
+  const bay=plane.bombBay;
+  if(!bay)return;
+  bay.flash=Math.max(0,bay.flash-dt*1.32);
+  bay.shock=Math.max(0,bay.shock-dt*1.38);
+  moveDrops(plane,bay,dt);
+  advanceBlasts(plane,bay,dt);
+}

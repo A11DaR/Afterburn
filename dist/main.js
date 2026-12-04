@@ -3,10 +3,10 @@ import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-2
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {drawAircraftCard} from './intercept-art.js?v=carrier-28';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=approach-30';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=bomber-31';
 import {loadArt} from './scenery.js?v=approach-30';
-import {Display} from './display.js?v=approach-30';
-import {Radio} from './audio.js?v=air-guns-29';
+import {Display} from './display.js?v=bomber-31';
+import {Radio} from './audio.js?v=bomber-31';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
@@ -16,7 +16,7 @@ import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=approach-30';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
 import {HangarScene} from './hangar-scene.js?v=mobile-24';
-import {bindHangar} from './hangar.js?v=approach-30';
+import {bindHangar} from './hangar.js?v=bomber-31';
 import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
@@ -28,6 +28,7 @@ const radio=new Radio(),localizeStatic=staticCopy(document);
 const interfaceButtons=[...el('interface-language').querySelectorAll('button')];
 try{setInterfaceLanguage(localStorage.getItem('afterburn-interface'));}catch{}
 const keys=new Set(), keyButtons=new Map([...document.querySelectorAll('[data-code]')].map(b=>[b.dataset.code,b]));
+const bombButtons=new Map([...document.querySelectorAll('[data-bomb-key]')].map(b=>[b.dataset.bombKey,b]));
 const touchMode=window.matchMedia('(pointer: coarse)');
 const portrait=window.matchMedia('(orientation: portrait)'),rotateScreen=el('rotate-screen');
 const needsLandscape=()=>touchMode.matches&&portrait.matches;
@@ -419,7 +420,7 @@ for(const button of langButtons)button.addEventListener('click',()=>{
   clearLampTest();radio.setLanguage(button.dataset.lang);paintedMask=-1;screen();
   if(game.mode==='live')ui.world.focus({preventScroll:true});
 });
-const keycap=code=>keyButtons.get(code==='ShiftRight'?'ShiftLeft':code);
+const keycap=code=>(game.bombBay?bombButtons.get(code):null)??keyButtons.get(code==='ShiftRight'?'ShiftLeft':code);
 function paintNotice(){
   setText(ui.notice,Array.isArray(noticeCopy)?tr(...noticeCopy):noticeCopy);
 }
@@ -431,6 +432,7 @@ function clearKeys(){
   keys.clear();touchKeyboard.clear();
   clearTouchButtons();clearFlightStick();clearPointControls();game.setRear(false);
   for(const b of keyButtons.values())b.classList.remove('held');
+  for(const b of bombButtons.values())b.classList.remove('held');
 }
 function updateEnginePanel(live,lang){
   const step=WARNING_UI[lang].engine[game.engineState];
@@ -459,6 +461,24 @@ function paintWing(wing){
 const lessonName=stage=>tr(LESSONS[stage],LESSONS_EN[stage]);
 const compass=yaw=>String(Math.round(headingDegrees(yaw))%360).padStart(3,'0')+'°';
 const knots=value=>Math.round(value)+tr(' уз',' kt');
+function paintBombBay(live){
+  const bay=game.bombBay,panel=el('bomb-panel');
+  panel.hidden=!live||!bay;
+  if(panel.hidden)return;
+  for(const [code,kind] of [['KeyB','standard'],['KeyN','nuclear']]){
+    const count=bay.stock[kind];
+    setText(el(kind+'-stores'),count);
+    bombButtons.get(code).disabled=Boolean(game.wingLoss)||!count;
+  }
+  const exposure=el('exposure-readout'),percent=Math.round(100*bay.dose);
+  exposure.hidden=!bay.inCloud&&!percent;
+  if(exposure.hidden)return;
+  exposure.dataset.critical=String(bay.warning>=2);
+  setText(el('exposure-status'),bay.warning>=2?tr('КРИТИЧЕСКОЕ ОБЛУЧЕНИЕ','CRITICAL EXPOSURE'):
+    tr('ОБЛУЧЕНИЕ','RADIATION EXPOSURE'));
+  setText(el('exposure-percent'),percent+'%');
+  el('exposure-meter').value=percent;
+}
 function paintLanding(live,mobile){
   const weather=game.weather,landing=game.recovery,nav=landing?.nav,carrier=game.carrier;
   el('flight-corner').hidden=!live;
@@ -523,6 +543,7 @@ function refreshReadouts(){
   const weather=game.weather;
   const recovery=game.recovery;
   paintLanding(live,mobile);
+  paintBombBay(live);
   const conditions=weather.intensity>.13?(weather.kind==='rain'&&weather.intensity>.64?'downpour':weather.kind):
     weather.cloudiness>.26?(weather.kind==='sand'?'dust':'cloud'):weather.gust>.38?'gust':null;
   weatherStatus.hidden=!live||!conditions;
@@ -704,7 +725,9 @@ const lossCopy={
   runway:['Самолёт выкатился за пределы полосы.','The aircraft ran off the runway.'],
   shell:['Попадание танкового снаряда.','Hit by a tank shell.'],
   tracers:['Наземный огонь вывел самолёт из строя.','Ground fire disabled the aircraft.'],
-  airGun:['Самолёт сбит пушечным огнём противника.','Enemy cannon fire disabled the aircraft.']
+  airGun:['Самолёт сбит пушечным огнём противника.','Enemy cannon fire disabled the aircraft.'],
+  bombBlast:['Самолёт разрушен ударной волной.','The blast wave destroyed the aircraft.'],
+  radiation:['Пилот погиб от облучения.','The pilot succumbed to radiation exposure.']
 };
 const lossTips={
   terrain:['При сближении со склоном подними нос клавишей W.','Press W to pull up when approaching the slope.'],
@@ -765,7 +788,10 @@ function menuCopy(){
     setText(ui.kicker,tr(...sortieLocations[game.missionId]));
     title.innerHTML='AFTER<span>BURN</span>';
     const air=game.missionId==='intercept'&&game.interceptStart==='air';
-    setText(ui.brief,air?tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
+    const heavy=game.night&&game.nightAircraft==='bomber';
+    setText(ui.brief,heavy?tr('Свободный вылет с двумя бомбами по 500 кг и одним ядерным зарядом. Близкий взрыв может повредить самолёт.',
+      'Free flight with two 500 kg bombs and one nuclear charge. A nearby blast can damage the aircraft.'):air?
+      tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
       'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):tr(mission.briefing,mission.briefingEn));
     return;
   }
@@ -789,6 +815,7 @@ function menuCopy(){
   let detail='';
   if(mode==='lost'){
     if(game.deathCause==='escape')setText(title,tr('Перехват сорван','Intercept failed'));
+    if(game.deathCause==='radiation')setText(title,tr('Пилот погиб','Pilot lost'));
     detail=lossDetails();
     if(game.recovery){
       setText(title,tr('Посадка сорвалась','Landing failed'));
@@ -866,7 +893,9 @@ function onEvent(type,data) {
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
-      if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
+      if(game.bombBay)info(touchMode.matches?['Кнопки сброса в бомбовом отсеке слева','Bomb release controls are in the left panel']:
+        ['B — бомба 500 кг · N — ядерный заряд','B for 500 kg bomb · N for nuclear charge'],3.4);
+      else if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
         ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
       else if(!game.raid&&!game.ground&&!game.carrier)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]
         :['Подведи кольцо к цели · '+LOCK_SECONDS+' с до пуска','Keep the target in the ring for '+LOCK_SECONDS+' s to lock'],3.2);
@@ -876,6 +905,9 @@ function onEvent(type,data) {
   }
   if(type==='awacs'&&radio.enabled){radio.tone(740,.055,.022,0,'triangle');radio.tone(988,.075,.016,.075,'triangle');}
   if(type==='info')info(data);
+  if(type==='bombRelease')info(data==='nuclear'?['Ядерный заряд сброшен','Nuclear charge released']:['Бомба 500 кг сброшена','500 kg bomb released'],1.6);
+  if(type==='radiationWarning')info(data===2?['Критическое облучение','Critical radiation exposure']:
+    ['Обнаружена радиация','Radiation detected'],2.4);
   if(type==='patrolContact')info(['Контакты впереди · Су-30СМ и два Су-27','Contacts ahead · Su-30SM and two Su-27s'],3);
   if(type==='returnToBase')info(game.carrier?['Задача выполнена. Возвращайся на авианосец.','Objective complete. Return to the carrier.']:
     ['Задача выполнена. Возвращайся на аэродром.','Objective complete. Return to the airfield.'],3);
@@ -913,7 +945,7 @@ function onEvent(type,data) {
   if(type==='miss')info(['Промах · цель ушла','Missed · target evaded'],1.15);
   if(type==='botFlare')info(['Противник сбросил ловушки','Enemy dropped flares'],1.25);
   if(type==='warning')clearNotice();
-  if(!['gun','airGun','hit','boost','brake','trackBeat','denied'].includes(type))refreshReadouts();
+  if(!['gun','airGun','hit','boost','brake','trackBeat','denied','radiationTick'].includes(type))refreshReadouts();
 }
 function startOrResume(){
   if(hangar.open||needsLandscape())return;
@@ -955,7 +987,10 @@ function press(code){
   if(code==='KeyR')game.missile(display.v);
   else if(code==='KeyE')game.gun(display.v);
   else if(code==='KeyF')game.deployFlares();
-  else if(code==='KeyB')callSupport();
+  else if(code==='KeyB'){
+    if(game.bombBay)game.dropBomb('standard');
+    else callSupport();
+  }else if(code==='KeyN'&&game.bombBay)game.dropBomb('nuclear');
 }
 function release(code){
   keys.delete(code);if(code==='KeyC')game.setRear(false);
@@ -985,7 +1020,7 @@ window.addEventListener('keyup',e=>{
   touchKeyboard.delete(e.code);
   if(!touchHeld.has(e.code))release(e.code);
 });
-for(const [code,b] of keyButtons){
+for(const [code,b] of [...keyButtons,...bombButtons]){
   b.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);press(code);
   });
