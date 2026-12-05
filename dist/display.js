@@ -1,23 +1,23 @@
-import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=blast-cinematic-33';
+import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=free-bombs-34';
 import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=type-21';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=desktop-throttle-26';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=approach-30';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=blast-cinematic-33';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=free-bombs-34';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=blast-cinematic-33';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=free-bombs-34';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=forecast-23';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=blast-cinematic-33';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=free-bombs-34';
 import {Scenery} from './scenery.js?v=approach-30';
-import {Coast} from './coast.js?v=blast-cinematic-33';
+import {Coast} from './coast.js?v=free-bombs-34';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=orbit-16';
-import {drawSupportF35} from './support-f35.js?v=blast-cinematic-33';
+import {drawSupportF35} from './support-f35.js?v=free-bombs-34';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=type-21';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=forecast-23';
@@ -244,7 +244,7 @@ export class Display {
   }
   draw(game,dt) {
     const menu=game.mode==='ready',night=game.night&&!menu;
-    const zone=game.bombBay?.zone,wreck=game.bombBay?.loss;
+    const wreck=game.bombBay?.loss,zone=wreck?.blast??game.bombBay?.latestNuclear;
     this.weather=menu?null:game.weather;
     const ground=Boolean(game.ground)||(menu&&game.missionId==='desert');
     if(menu)this.demoTime+=dt;

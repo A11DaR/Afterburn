@@ -2,10 +2,10 @@ import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
-import {drawAircraftCard} from './intercept-art.js?v=blast-cinematic-33';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=blast-cinematic-33';
+import {drawAircraftCard} from './intercept-art.js?v=free-bombs-34';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=free-bombs-34';
 import {loadArt} from './scenery.js?v=approach-30';
-import {Display} from './display.js?v=blast-cinematic-33';
+import {Display} from './display.js?v=free-bombs-34';
 import {Radio} from './audio.js?v=blast-cinematic-33';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
@@ -15,8 +15,8 @@ import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=nuclear-32';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
-import {HangarScene} from './hangar-scene.js?v=blast-cinematic-33';
-import {bindHangar} from './hangar.js?v=blast-cinematic-33';
+import {HangarScene} from './hangar-scene.js?v=free-bombs-34';
+import {bindHangar} from './hangar.js?v=free-bombs-34';
 import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
 import {SortieWeather} from './weather.js?v=mobile-24';
@@ -465,11 +465,7 @@ function paintBombBay(live){
   const bay=game.bombBay,panel=el('bomb-panel');
   panel.hidden=!live||!bay||Boolean(bay.loss);
   if(panel.hidden)return;
-  for(const [code,kind] of [['KeyB','standard'],['KeyN','nuclear']]){
-    const count=bay.stock[kind];
-    setText(el(kind+'-stores'),count);
-    bombButtons.get(code).disabled=Boolean(game.wingLoss)||!count;
-  }
+  for(const button of bombButtons.values())button.disabled=Boolean(game.wingLoss);
   const exposure=el('exposure-readout'),percent=Math.round(100*bay.dose);
   exposure.hidden=!bay.inCloud&&!percent;
   if(exposure.hidden)return;
@@ -791,8 +787,8 @@ function menuCopy(){
     title.innerHTML='AFTER<span>BURN</span>';
     const air=game.missionId==='intercept'&&game.interceptStart==='air';
     const heavy=game.night&&game.nightAircraft==='bomber';
-    setText(ui.brief,heavy?tr('Две бомбы по 500 кг и один ядерный заряд. В радиусе 5 км ударная волна уничтожает объекты и самолёт ниже 3 км.',
-      'Two 500 kg bombs and one nuclear charge. Inside the 5 km blast zone, the shock wave destroys objects and aircraft below 3 km.'):air?
+    setText(ui.brief,heavy?tr('Бомбы по 500 кг и ядерные заряды без лимита. В радиусе 5 км ударная волна уничтожает объекты и самолёт ниже 3 км.',
+      'Unlimited 500 kg bombs and nuclear charges. Inside the 5 km blast zone, the shock wave destroys objects and aircraft below 3 km.'):air?
       tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
       'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):tr(mission.briefing,mission.briefingEn));
     return;

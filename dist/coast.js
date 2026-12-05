@@ -1,6 +1,6 @@
 import {clamp,cameraAxes} from './geometry.js?v=camera-4';
 import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
-import {sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=blast-cinematic-33';
+import {nearbyBlastZones,sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=free-bombs-34';
 import {drawMissileBurst} from './impact-art.js';
 
 const period=1024;
@@ -192,14 +192,14 @@ export class Coast {
 
   surface(c,cam,v,clock,night=false,detail=1,game=null){
     const draw=[],view=axes(cam);
-    const zone=game?.bombBay?.zone;
+    const zones=nearbyBlastZones(game?.bombBay,cam.x,cam.z);
     const small=night?this.nightSmallArt:this.smallArt,coast=night?this.nightCoastArt:this.art.coast;
     const opacity=c.globalAlpha*(night?.74:1),rangeScale=detail*(night?.88:1);
     const add=(prop,x,z,range)=>{
       const dx=x-cam.x,dz=z-cam.z,sea=prop.kind===9,alt=prop.alt+(sea ? .24 : .1);
-      if(!sea&&prop.kind!==1&&sweptBlastGround(zone,x,z))return;
       const depth=depthAt(view,dx,alt-cam.alt,dz);
       if(depth<2.8||depth>range||dx*dx+dz*dz>range*range)return;
+      if(!sea&&prop.kind!==1&&zones.some(zone=>sweptBlastGround(zone,x,z)))return;
       const scale=v.f/depth;
       const size=prop.size*scale;if(size<(sea?4:2))return;
       const p=projected(cam,v,view,x,z,alt,depth);
@@ -224,13 +224,15 @@ export class Coast {
         const phase=time*.016+i;
         return {x:cam.x+wrap(boat.x+Math.sin(phase)*15-cam.x,period),z:cam.z+wrap(boat.z+Math.sin(phase*.8)*47-cam.z,period)};
       };
-      let {x,z}=at(game?.time??clock),wreck=-1;
-      if(zone){
-        const origin=at(zone.startedAt);
-        if(this.scenery.heightAt(origin.x,origin.z)<.6)wreck=timeSinceBlastArrival(zone,origin.x,origin.z);
-        if(wreck>=8)continue;
-        if(wreck>=0)({x,z}=origin);
+      const now=game?.time??clock;
+      let {x,z}=at(now),wreck=-1;
+      for(const zone of zones){
+        const origin=at(zone.startedAt),elapsed=timeSinceBlastArrival(zone,origin.x,origin.z,now);
+        if(elapsed<=wreck||this.scenery.heightAt(origin.x,origin.z)>=.6)continue;
+        wreck=elapsed;({x,z}=origin);
+        if(wreck>=8)break;
       }
+      if(wreck>=8)continue;
       if(this.scenery.heightAt(x,z)<.6)add({kind:1,size:17,course:boat.course,alt:.35,wreck},x,z,420*rangeScale);
     }
     draw.sort((a,b)=>b.depth-a.depth);

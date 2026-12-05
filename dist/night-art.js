@@ -1,6 +1,6 @@
 import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 import {makeNightSky} from './night-sky.js?v=weather-22';
-import {sweptBlastGround} from './range-bombs.js?v=blast-cinematic-33';
+import {nearbyBlastZones,sweptBlastGround} from './range-bombs.js?v=free-bombs-34';
 
 const random=(i,seed=0)=>{
   const value=Math.sin(i*127.1+seed*311.7)*43758.5453;
@@ -35,17 +35,17 @@ export function nightGroundLights(floorAt){
 export function drawNightGroundLights(c,cam,v,game,lights){
   const near=(n,origin)=>n+Math.round((origin-n)/1024)*1024;
   const {forward,right,up}=cameraAxes(cam),opacity=c.globalAlpha;
-  const zone=game.bombBay?.zone;
+  const zones=nearbyBlastZones(game.bombBay,cam.x,cam.z);
   for(const light of lights){
     const wx=near(light.x,cam.x),wz=near(light.z,cam.z),dx=wx-cam.x,dy=light.alt-cam.alt,dz=wz-cam.z;
-    if(sweptBlastGround(zone,wx,wz))continue;
     const distance2=dx*dx+dy*dy+dz*dz;
     if(distance2>640*640)continue;
     const depth=dx*forward.x+dy*forward.y+dz*forward.z;
     if(depth<.05)continue;
     const scale=v.f/depth,x=v.cx+(dx*right.x+dy*right.y+dz*right.z)*scale;
     const y=v.cy-(dx*up.x+dy*up.y+dz*up.z)*scale;
-    if(x<0||x>v.w||y<0||y>v.h||game.terrainBetween(cam,{x:wx,z:wz,alt:light.alt}))continue;
+    if(x<0||x>v.w||y<0||y>v.h)continue;
+    if(zones.some(zone=>sweptBlastGround(zone,wx,wz))||game.terrainBetween(cam,{x:wx,z:wz,alt:light.alt}))continue;
     const distance=Math.sqrt(distance2),size=Math.ceil(clamp(270/distance,1,3));
     c.globalAlpha=opacity*clamp((660-distance)/395,.18,.91);
     c.fillStyle=light.colour;c.fillRect(Math.round(x),Math.round(y),size,1);

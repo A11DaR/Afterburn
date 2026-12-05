@@ -1,7 +1,6 @@
 import {clamp} from './geometry.js?v=camera-4';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 
-export const BOMB_STOCK={standard:2,nuclear:1};
 // These are encounter limits for the fictional range.
 const NUCLEAR_CEILING=3000/METRES_PER_UNIT;
 const charges={
@@ -9,29 +8,46 @@ const charges={
   nuclear:{radius:5000/METRES_PER_UNIT,wave:2.65,life:31}
 };
 const CRITICAL_DOSE=.50;
+const REGION_SIZE=1024;
+const NO_BLASTS=[];
+const regionOf=value=>Math.floor(value/REGION_SIZE);
+const regionKey=(x,z)=>x+','+z;
+
+export function nearbyBlastZones(bay,x,z){
+  return bay?.blastRegions.get(regionKey(regionOf(x),regionOf(z)))??NO_BLASTS;
+}
+
+function rememberNuclearBlast(bay,blast){
+  bay.latestNuclear=blast;
+  // The coast and lights render one nearby copy of the repeating night map.
+  const reach=blast.radius+REGION_SIZE/2;
+  for(let z=regionOf(blast.z-reach);z<=regionOf(blast.z+reach);z++){
+    for(let x=regionOf(blast.x-reach);x<=regionOf(blast.x+reach);x++){
+      const key=regionKey(x,z);
+      if(!bay.blastRegions.has(key))bay.blastRegions.set(key,[]);
+      bay.blastRegions.get(key).push(blast);
+    }
+  }
+}
 
 export function sweptBlastGround(zone,x,z){
   return Boolean(zone&&((zone.x-x)**2+(zone.z-z)**2)<=zone.front**2);
 }
 
-export function timeSinceBlastArrival(zone,x,z){
+export function timeSinceBlastArrival(zone,x,z,now){
   if(!sweptBlastGround(zone,x,z))return -1;
   const fraction=clamp(Math.hypot(x-zone.x,z-zone.z)/zone.radius,0,1);
-  return zone.age-zone.wave*(1-Math.sqrt(1-fraction));
+  return now-zone.startedAt-zone.wave*(1-Math.sqrt(1-fraction));
 }
 
 export function makeBombBay(){
-  return {stock:{...BOMB_STOCK},drops:[],blasts:[],readyAt:0,
-    zone:null,loss:null,flash:0,shock:0,dose:0,inCloud:false,warning:0,tickAt:0};
+  return {drops:[],blasts:[],readyAt:0,blastRegions:new Map(),
+    latestNuclear:null,loss:null,flash:0,shock:0,dose:0,inCloud:false,warning:0,tickAt:0};
 }
 
 export function dropRangeBomb(plane,kind){
   const bay=plane.bombBay;
   if(plane.mode!=='live'||!plane.night||!bay||bay.loss||plane.wingLoss||!Object.hasOwn(charges,kind))return false;
-  if(!bay.stock[kind]){
-    plane.emit('info',kind==='standard'?['Бомбы закончились','No bombs left']:['Ядерный заряд уже сброшен','Nuclear charge expended']);
-    return false;
-  }
   if(plane.time<bay.readyAt)return false;
   const start={x:plane.x,z:plane.z,alt:plane.alt-2.8};
   const clearance=Math.max(0,start.alt-plane.heightAt(start.x,start.z));
@@ -40,7 +56,7 @@ export function dropRangeBomb(plane,kind){
   const end={x:start.x+Math.sin(plane.trackYaw)*drift,z:start.z+Math.cos(plane.trackYaw)*drift};
   end.alt=plane.heightAt(end.x,end.z)+.35;
   bay.drops.push({...start,start,end,duration,kind,age:0});
-  bay.stock[kind]--;bay.readyAt=plane.time+.46;
+  bay.readyAt=plane.time+.46;
   plane.emit('bombRelease',kind);
   return true;
 }
@@ -50,7 +66,7 @@ function detonate(plane,bay,bomb,floor){
   const blast={x:bomb.x,z:bomb.z,alt:floor+.35,kind:bomb.kind,age:0,front:0,startedAt:plane.time,
     caught:false,seed:plane.random(),...model};
   bay.blasts.push(blast);
-  if(blast.kind==='nuclear')bay.zone=blast;
+  if(blast.kind==='nuclear')rememberNuclearBlast(bay,blast);
   else{
     const distance=Math.hypot(plane.x-blast.x,plane.z-blast.z,plane.alt-blast.alt);
     bay.flash=Math.max(bay.flash,.23*clamp(1-distance/286,0,1));
@@ -74,9 +90,9 @@ function moveDrops(plane,bay,dt){
   }
 }
 
-function beginNuclearLoss(plane,bay){
-  const bearing=Math.atan2(bay.zone.x-plane.x,bay.zone.z-plane.z);
-  bay.loss={age:0,life:6.1,heading:plane.yaw,viewYaw:bearing,speed:plane.speed/9,seed:bay.zone.seed};
+function beginNuclearLoss(plane,bay,blast){
+  const bearing=Math.atan2(blast.x-plane.x,blast.z-plane.z);
+  bay.loss={blast,age:0,life:6.1,heading:plane.yaw,viewYaw:bearing,speed:plane.speed/9,seed:blast.seed};
   bay.shock=1;bay.dose=0;bay.inCloud=false;
   Object.assign(plane,{hull:0,engineState:'off',thrust:0,throttle:0,boost:false,braking:false,roll:null,rear:false});
   plane.releasePilot();plane.resetLock();plane.emit('nuclearLoss');
@@ -103,7 +119,7 @@ function advanceBlasts(plane,bay,dt){
       const u=clamp(blast.age/blast.wave,0,1);
       blast.front=blast.radius*(1-(1-u)**2);
       if(!bay.loss&&plane.alt<NUCLEAR_CEILING&&blast.age<=blast.wave+.12&&sweptBlastGround(blast,plane.x,plane.z)){
-        beginNuclearLoss(plane,bay);
+        beginNuclearLoss(plane,bay,blast);
       }else{
         const across=Math.hypot(plane.x-blast.x,plane.z-blast.z)/blast.radius;
         const above=Math.max(0,plane.alt-NUCLEAR_CEILING*.87)/(NUCLEAR_CEILING*.44);
