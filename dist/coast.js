@@ -1,6 +1,6 @@
 import {clamp,cameraAxes} from './geometry.js?v=camera-4';
 import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
-import {sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=nuclear-32';
+import {sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=blast-cinematic-33';
 import {drawMissileBurst} from './impact-art.js';
 
 const period=1024;

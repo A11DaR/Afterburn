@@ -15,7 +15,7 @@ import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=approach-30';
 import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
-import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=nuclear-32';
+import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=blast-cinematic-33';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;

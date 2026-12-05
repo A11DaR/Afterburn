@@ -1,5 +1,5 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
-import {createChipBank} from './chip.js?v=nuclear-32';
+import {createChipBank} from './chip.js?v=blast-cinematic-33';
 import {FlightMusic} from './music.js?v=smooth-14';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 

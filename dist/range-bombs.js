@@ -76,7 +76,7 @@ function moveDrops(plane,bay,dt){
 
 function beginNuclearLoss(plane,bay){
   const bearing=Math.atan2(bay.zone.x-plane.x,bay.zone.z-plane.z);
-  bay.loss={age:0,heading:plane.yaw,viewYaw:bearing+.29,speed:plane.speed/9,seed:bay.zone.seed};
+  bay.loss={age:0,life:6.1,heading:plane.yaw,viewYaw:bearing,speed:plane.speed/9,seed:bay.zone.seed};
   bay.shock=1;bay.dose=0;bay.inCloud=false;
   Object.assign(plane,{hull:0,engineState:'off',thrust:0,throttle:0,boost:false,braking:false,roll:null,rear:false});
   plane.releasePilot();plane.resetLock();plane.emit('nuclearLoss');
@@ -92,7 +92,7 @@ function advanceNuclearLoss(plane,loss,dt){
   plane.clearance=plane.alt-floor;plane.speed=speed*9;
   plane.pitch=-Math.min(.55,loss.age*.33);
   plane.bank=Math.min(1.4,loss.age*1.60);
-  if(loss.age>=3.55)plane.finish(false,'nuclearBlast');
+  if(loss.age>=loss.life)plane.finish(false,'nuclearBlast');
 }
 
 function advanceBlasts(plane,bay,dt){

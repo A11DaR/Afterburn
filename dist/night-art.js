@@ -1,6 +1,6 @@
 import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 import {makeNightSky} from './night-sky.js?v=weather-22';
-import {sweptBlastGround} from './range-bombs.js?v=nuclear-32';
+import {sweptBlastGround} from './range-bombs.js?v=blast-cinematic-33';
 
 const random=(i,seed=0)=>{
   const value=Math.sin(i*127.1+seed*311.7)*43758.5453;
