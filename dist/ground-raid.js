@@ -1,6 +1,6 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
 import {sweptDistance} from './projectile-path.js?v=air-guns-29';
-import {missileStations} from './missile-stores.js?v=radar-tap-38';
+import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={
@@ -142,6 +142,8 @@ export function advanceGroundRaid(p,dt,before){
     const preferWing=wing.length&&(!playerOpen||(t.id+t.shots)%3!==0);
     const victim=preferWing?wing[(t.id+t.shots)%wing.length]:playerOpen?p:null;
     if(!victim)continue;
+    const heavy=t.kind!=='rifle'&&victim===p;
+    if(heavy&&p.time<(g.nextHeavyAt??0))continue;
     if(t.kind==='sam'&&victim===p){
       if(p.threats.some(x=>!x.free))continue;
       p.launchThreat(t,'sam');
@@ -149,6 +151,7 @@ export function advanceGroundRaid(p,dt,before){
       if(t.kind==='sam'&&g.shots.some(s=>s.kind==='wingMissile'&&!s.diversion&&s.target===victim))continue;
       groundShot(p,t,victim);
     }
+    if(heavy)g.nextHeavyAt=p.time+(t.kind==='sam'?2.55:1.18);
     t.shots++;
     if(t.kind==='rifle'){
       t.burst=(t.burst+1)%3;t.wait=t.burst?.11:units.rifle.interval;t.flash=.105;

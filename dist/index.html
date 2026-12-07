@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=landing-gear-36">
+<link rel="stylesheet" href="style.css?v=tomcat-39">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -72,6 +72,10 @@
           <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small data-ru="AIM-9M · Быстрый крен">AIM-9M · Quick roll</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small data-ru="AIM-120C · Дальний обзор">AIM-120C · Long-range radar</small></span></span></label>
         </fieldset>
+        <fieldset id="patrol-aircraft-options" class="aircraft-options" hidden><legend data-ru="Палубный истребитель">Carrier fighter</legend>
+          <label><input type="radio" name="patrol-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E Super Hornet</b><small data-ru="Быстрый вираж · простая посадка">Quick turns · forgiving landing</small></span></span></label>
+          <label><input type="radio" name="patrol-aircraft" value="f14"><span><canvas data-plane="f14" width="94" height="46" aria-hidden="true"></canvas><span><b>F-14A Tomcat</b><small data-ru="Крыло 20–68° · мощный разгон">20–68° wing sweep · strong acceleration</small></span></span></label>
+        </fieldset>
         <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend data-ru="Штурмовик">Attack aircraft</legend>
           <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small data-ru="6 × AGM-65 · 676 км/ч">6 × AGM-65 · 676 km/h</small></span></span></label>
           <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-25 Frogfoot">Su-25 Frogfoot</b><small data-ru="4 × Х-25МЛ · 1000 км/ч">4 × Kh-25ML · 1,000 km/h</small></span></span></label>
@@ -83,6 +87,7 @@
             <select id="recon-aircraft" aria-label="Free flight aircraft" data-ru-label="Самолёт свободного полёта">
               <optgroup label="Fighters" data-ru-group="Истребители">
                 <option value="f18">F/A-18E Super Hornet</option>
+                <option value="f14">F-14A Tomcat</option>
                 <option value="f16">F-16C Viper</option>
                 <option value="f22">F-22 Raptor</option>
                 <option value="f35">F-35I Adir</option>
@@ -246,6 +251,7 @@
       </div>
       <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
+      <output id="wing-sweep" class="wing-sweep" hidden></output>
       <div class="view-label" id="rear-label" role="status" hidden><i></i><span data-ru="ОБЗОР НАЗАД">REAR VIEW</span></div>
       <div class="orbit-controls" id="orbit-controls" role="group" aria-label="External camera angle" data-ru-label="Ракурс внешней камеры" hidden>
         <button type="button" data-code="Digit1" aria-keyshortcuts="1" aria-label="Rotate camera left by 45°" data-ru-label="Камера на 45° влево" title="Camera left (1)" data-ru-title="Камера влево (1)">1</button>
@@ -366,6 +372,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=radar-tap-38"></script>
+<script type="module" src="main.js?v=tomcat-39"></script>
 </body>
 </html>

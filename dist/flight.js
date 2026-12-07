@@ -1,21 +1,22 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=radar-tap-38';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=radar-tap-38';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass} from './opponents.js?v=tomcat-39';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-39';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=tomcat-39';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=free-flight-35';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-39';
+import {MISSIONS} from './missions.js?v=tomcat-39';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=radar-tap-38';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=tomcat-39';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
-import {missileStation} from './missile-stores.js?v=radar-tap-38';
-import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=radar-tap-38';
-import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=radar-tap-38';
+import {missileStation} from './missile-stores.js?v=tomcat-39';
+import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=tomcat-39';
+import {desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=tomcat-39';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=terrain-contact-37';
-import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=tomcat-39';
+import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
@@ -46,7 +47,8 @@ export class Flight {
       const deck=carrierAt(this);
       return onDeck(deck,x,z)?deck.alt:this.heightAt(x,z);
     };
-    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';
+    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';
+    this.patrolAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';
     this.reconSettings=reconSetup();this.controlTuning=controlTuning();
     this.profile='arcade';this.mode='ready';this.clear();
   }
@@ -54,7 +56,8 @@ export class Flight {
   get duelFrame(){return this.duelAirframe??null;}
   get night(){return this.missionId==='night'&&!this.lesson;}
   get nightLighting(){return this.night&&this.reconSettings.light==='night';}
-  get modelId(){return this.night?this.nightAircraft:this.ground?this.strikeAircraft:this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
+  get modelId(){return this.lesson?'f18':this.night?this.nightAircraft:this.carrier?this.patrolAircraft:
+    this.ground?this.strikeAircraft:this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.strikeFrame??this.airframe??this.duelFrame;}
   get missileName(){return missileStation(this.modelId,this.rockets)?.type.name??this.equipment?.store??'AIM-9X';}
   get canTapRadar(){
@@ -92,8 +95,8 @@ export class Flight {
     this.releasePilot();
     this.weather?.reset();
     Object.assign(this,{
-      raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,recovery:null,bombBay:null,
-      gearDown:false,gearPose:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
+      raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,patrolPass:null,recovery:null,bombBay:null,
+      gearDown:false,gearPose:0,wingSweep:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
@@ -120,6 +123,10 @@ export class Flight {
   selectDuelAircraft(id){
     if(this.mode!=='ready'||!Object.hasOwn(DUEL_AIRFRAMES,id))return false;
     this.duelAircraft=id;return true;
+  }
+  selectPatrolAircraft(id){
+    if(this.mode!=='ready'||!Object.hasOwn(PATROL_AIRFRAMES,id))return false;
+    this.patrolAircraft=id;return true;
   }
   selectStrikeAircraft(id){
     if(this.mode!=='ready'||!Object.hasOwn(STRIKE_AIRFRAMES,id))return false;
@@ -160,7 +167,13 @@ export class Flight {
       beginRecon(this);
       if(this.modelId==='bomber')this.bombBay=makeBombBay();
     }
-    else if(id==='patrol')beginPatrol(this);
+    else if(id==='patrol'){
+      const frame=PATROL_AIRFRAMES[this.patrolAircraft];
+      if(frame.swingWing){
+        this.duelAirframe=frame;this.rockets=frame.rockets;this.flares=frame.flares;this.rounds=frame.rounds;
+      }
+      beginPatrol(this);
+    }
     else{
       if(id==='dogfight'){
         this.duelAirframe=DUEL_AIRFRAMES[this.duelAircraft];
@@ -570,7 +583,7 @@ export class Flight {
   }
   incoming(dt){
     this.fireWait-=dt;
-    if(!this.ground&&this.fireWait<=0 && !this.threats.some(t=>!t.free)){
+    if(!this.ground&&this.fireWait<=0&&!this.airBurst&&!this.threats.some(t=>!t.free)){
       let shooter=null,best=-Infinity;
       for(const b of this.bots){const score=attackScore(this,b);if(score>best){best=score;shooter=b;}}
       if(shooter){this.fireWait=(shooter.patrol?11:6.6-this.wave*.65)+this.random()*2;this.launchThreat(shooter);}
@@ -649,6 +662,7 @@ export class Flight {
         this.carrier.state='contact';this.spawnWave();this.emit('patrolContact');
       }else return;
     }
+    if(this.carrier)rotatePatrolPass(this);
     if(this.lesson)moveDrone(this,dt);
     else if(this.raid){advanceIntercept(this,dt);if(this.mode!=='live')return;}
     else for(const b of this.bots)flyOpponent(this,b,dt);
@@ -660,7 +674,7 @@ export class Flight {
     this.checkTail(dt);
     this.gunWait=Math.max(0,this.gunWait-dt);this.flareWait=Math.max(0,this.flareWait-dt);
     this.flareCover=Math.max(0,this.flareCover-dt);this.damageFlash=Math.max(0,this.damageFlash-dt*1.5);
-    if(this.reload>0){this.reload=Math.max(0,this.reload-dt);if(!this.reload){this.rounds=this.strikeFrame?.rounds??240;this.emit('rearmed');}}
+    if(this.reload>0){this.reload=Math.max(0,this.reload-dt);if(!this.reload){this.rounds=this.equipment?.rounds??240;this.emit('rearmed');}}
     this.updateLock(dt,v);if(keys.has('KeyE')||this.mouseGun)this.gun(v);
     this.moveShots(dt);
     if(this.mode!=='live'||this.recovery)return;

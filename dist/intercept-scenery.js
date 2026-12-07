@@ -22,11 +22,17 @@ function makeAirfield(length,width){
     const z=i*spacing;
     if(i%2)slab(-half,z,half,z+spacing,'#575b60');
     slab(-half,z,half,z+Math.min(.2,spacing*.055),'#4a4e52');
+    const x=Math.sin(i*2.63)*half*.83;
+    slab(x,z+spacing*.28,x+width*.093,z+spacing*.37,i%3?'#616466':'#474d54');
   }
   for(const sign of [-1,1]){
     const side=sign*half;
     slab(side-width*.011,0,side+width*.011,length,'#d7cdb5');
     slab(sign*width*.108-width*.012,length*.06,sign*width*.108+width*.012,length*.36,'#494c50');
+    for(const start of [.075,.21,.65,.84]){
+      const x=sign*width*(.104+start*.085);
+      slab(x-width*.022,length*start,x+width*.014,length*(start+.070),'#41464e');
+    }
     for(const z of [length*.025,length*.93]){
       for(let j=0;j<4;j++){
         const x=sign*width*(.13+j*.078);

@@ -1,4 +1,4 @@
-import {drawInterceptContact} from './intercept-art.js?v=radar-tap-38';
+import {drawInterceptContact} from './intercept-art.js?v=tomcat-39';
 import {clamp} from './geometry.js?v=camera-4';
 
 const scenes={
@@ -6,8 +6,8 @@ const scenes={
     land:['#676171','#535369','#303449','#262d3c'],cloud:['#f3b893','#8d6a7c'],seed:41},
   dogfight:{sky:['#253452','#746986','#c3a1ac','#ffc2a0'],sun:[.81,.38,.062,'#ffcfaf'],horizon:.72,
     land:['#857a91','#696784','#485673','#384664'],cloud:['#f9d6c6','#605d86'],seed:56},
-  patrol:{sky:['#163343','#356e79','#8eb5aa','#ddb58f'],sun:[.78,.29,.035,'#fbe8b7'],horizon:.57,
-    land:['#6c8992','#456f77','#306071','#183b50'],cloud:['#cbd2ba','#608091'],seed:24},
+  patrol:{sky:['#172b49','#375d80','#d28672','#f1bc86'],sun:[.80,.42,.042,'#ffe2a2'],horizon:.58,
+    land:['#8c879e','#656b84','#435973','#263c56'],cloud:['#ffcfad','#776a8c'],seed:24},
   desert:{sky:['#3e343d','#a66357','#e5a06c','#ffc082'],sun:[.80,.35,.049,'#ffe0a1'],horizon:.61,
     land:['#a97161','#8e594c','#673f39','#432c32'],cloud:['#ffe1ac','#89555a'],seed:68},
   night:{sky:['#080f24','#172343','#4a4168','#715377'],sun:[.79,.33,.045,'#cfe1fd'],horizon:.62,
@@ -36,6 +36,10 @@ function makeSky(w,h,scene,mode){
   const horizon=h*scene.horizon,gradient=c.createLinearGradient(0,0,0,horizon);
   scene.sky.forEach((value,i)=>gradient.addColorStop(i/3,value));
   c.fillStyle=gradient;c.fillRect(0,0,w,h);
+  for(let y=0;y<horizon;y+=2){
+    const light=y/horizon,s=light*.038;
+    c.fillStyle='rgba(234,211,210,'+(s*(y%4?.45:1))+')';c.fillRect(0,y,w,1);
+  }
   const [u,v,ratio,colour]=scene.sun,x=w*u,y=h*v,r=h*ratio;
   const glow=c.createRadialGradient(x,y,r*.43,x,y,r*(mode==='night'?5.0:5.6));
   glow.addColorStop(0,colour+'66');glow.addColorStop(.34,colour+'32');glow.addColorStop(1,colour+'00');
@@ -105,6 +109,10 @@ function paintClouds(c,w,h,scene,time){
       const shift=(random(row+i*10,scene.seed)-.5)*w*.035;
       c.fillStyle=row<height*.45?scene.cloud[0]:scene.cloud[1];
       block(c,x+(1-round)*span*.51+shift,y+row,round*span,2);
+      if(row%4===0&&round>.5){
+        c.fillStyle=row<height*.53?'#fbf0c63d':'#342e6742';
+        block(c,x+span*.24+shift,y+row,span*.47*round,1);
+      }
     }
   }
   c.globalAlpha=1;
@@ -124,13 +132,27 @@ function paintSurface(c,w,h,mode,scene,time){
     }
   }else if(mode==='patrol'||mode==='night'){
     const bottom=h*(mode==='night'?.81:.73),water=c.createLinearGradient(0,bottom,0,h);
-    water.addColorStop(0,mode==='night'?'#22324c':'#4c828d');water.addColorStop(1,mode==='night'?'#101a32':'#193f54');
+    water.addColorStop(0,mode==='night'?'#22324c':'#667588');water.addColorStop(1,mode==='night'?'#101a32':'#152d47');
     c.fillStyle=water;c.fillRect(0,bottom,w,h-bottom);
     for(let i=0;i<160;i++){
       const d=random(i,42)**.91,y=bottom+(h-bottom)*d;
       const x=(random(i,21)*w+time*(1+d*4))%w;
       c.fillStyle=mode==='night'?(i%5?'#7793ac27':'#d8c8f863'):(i%4?'#c5e2d32d':'#ebb98966');
       block(c,x,y,1+d*random(i,38)*34,1);
+    }
+    const night=mode==='night';
+    for(let i=0;i<58;i++){
+      const z=(random(i,68)+time*(.035+.012*random(i,62)))%1;
+      const x=w*(scene.sun[0]+(random(i,31)-.5)*(.035+.27*z));
+      c.fillStyle=night?(i%3?'#9fbed632':'#b0b7d56b'):(i%3?'#fba58a66':'#ffe6af91');
+      block(c,x,bottom+(h-bottom)*z,2+z*(1+random(i,13)*15),1+Math.floor(z*1.8));
+    }
+    if(mode==='patrol'){
+      const x=w*.62,y=bottom+Math.round(h*.018),span=w*.122;
+      c.fillStyle='#1a273b';block(c,x,y,span,4);block(c,x+span*.076,y+4,span*.80,3);
+      c.fillStyle='#354358';block(c,x+span*.59,y-4,span*.17,4);
+      c.fillStyle='#ffcf9a80';block(c,x+span*.04,y,span*.84,1);
+      c.fillStyle='#adc0ba77';block(c,x+span*.07,y+9,span*.84,1);
     }
     if(mode==='night'){
       for(let i=0;i<43;i++){
@@ -157,7 +179,8 @@ function paintAircraft(c,w,h,scene,mode,id,time,reduced){
       mode==='dogfight'?-1.80+delta*.20:aspect+.08,-.11,wing,.22,{time,reduced,powered:true});
   }
   drawInterceptContact(c,x+Math.sin(time*.43)*w*.037,y+Math.sin(time*.32)*h*.028,scale,aspect,
-    .13*Math.sin(time*.45),id,attitude,{time,reduced,night,powered:true,boost:night||mode==='intercept',throttle:593,gear:mode==='intercept'?.64:0});
+    .13*Math.sin(time*.45),id,attitude,{time,reduced,night,powered:true,boost:night||mode==='intercept',throttle:593,
+      gear:mode==='intercept'?.64:0,wingSweep:reduced?.32:.50+.43*Math.sin(time*.53)});
 }
 
 export class HangarScene{

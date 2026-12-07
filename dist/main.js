@@ -1,23 +1,24 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=radar-tap-38';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=tomcat-39';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=radar-tap-38';
-import {drawAircraftCard} from './intercept-art.js?v=radar-tap-38';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=radar-tap-38';
-import {loadArt} from './scenery.js?v=radar-tap-38';
-import {Display} from './display.js?v=radar-tap-38';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-39';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
+import {drawAircraftCard} from './intercept-art.js?v=tomcat-39';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=tomcat-39';
+import {loadArt} from './scenery.js?v=tomcat-39';
+import {Display} from './display.js?v=tomcat-39';
 import {Radio} from './audio.js?v=radar-tap-38';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=radar-tap-38';
+import {WING_LIMIT} from './aerodynamics.js?v=tomcat-39';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=tomcat-39';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=radar-tap-38';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
-import {HangarScene} from './hangar-scene.js?v=radar-tap-38';
-import {bindHangar} from './hangar.js?v=radar-tap-38';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=radar-tap-38';
+import {HangarScene} from './hangar-scene.js?v=tomcat-39';
+import {bindHangar} from './hangar.js?v=tomcat-39';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=tomcat-39';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -49,14 +50,16 @@ try{
   game.selectInterceptor(localStorage.getItem('afterburn-interceptor'));
   game.selectInterceptStart(localStorage.getItem('afterburn-intercept-start'));
   game.selectDuelAircraft(localStorage.getItem('afterburn-duel-aircraft'));
+  game.selectPatrolAircraft(localStorage.getItem('afterburn-patrol-aircraft'));
   game.selectStrikeAircraft(localStorage.getItem('afterburn-strike-aircraft'));
   game.selectReconAircraft(localStorage.getItem('afterburn-recon-aircraft'));
 }catch{}
 try{game.setReconSettings(JSON.parse(localStorage.getItem('afterburn-free-flight')));}catch{}
 try{game.setControlTuning(JSON.parse(localStorage.getItem('afterburn-control-tuning')));}catch{}
-const selectedPlane=()=>game.night?RECON_AIRFRAMES[game.nightAircraft]:game.equipment??(game.mode!=='ready'?null:game.missionId==='intercept'
+const selectedPlane=()=>game.night?RECON_AIRFRAMES[game.nightAircraft]:game.carrier?PATROL_AIRFRAMES[game.patrolAircraft]:
+  game.equipment??(game.mode!=='ready'?null:game.missionId==='intercept'
   ?INTERCEPTORS[game.interceptAircraft]:game.missionId==='dogfight'?DUEL_AIRFRAMES[game.duelAircraft]:
-    game.missionId==='desert'?STRIKE_AIRFRAMES[game.strikeAircraft]:null);
+    game.missionId==='patrol'?PATROL_AIRFRAMES[game.patrolAircraft]:game.missionId==='desert'?STRIKE_AIRFRAMES[game.strikeAircraft]:null);
 // Optional fictional arcade easter egg; no real payments or external services.
 const SUPPORT_PRICE=100,SUPPORT_COOLDOWN=120,SUPPORT_ATTACK=5.4,SUPPORT_DURATION=7;
 let supportCash=100,supportReady=0,supportRun=null;
@@ -287,6 +290,7 @@ for(const input of sortieInputs)input.addEventListener('change',()=>{
 const aircraftChoices=[
   {mode:'intercept',box:el('aircraft-options'),storage:'afterburn-interceptor',field:'interceptAircraft',select:id=>game.selectInterceptor(id)},
   {mode:'dogfight',box:el('duel-aircraft-options'),storage:'afterburn-duel-aircraft',field:'duelAircraft',select:id=>game.selectDuelAircraft(id)},
+  {mode:'patrol',box:el('patrol-aircraft-options'),storage:'afterburn-patrol-aircraft',field:'patrolAircraft',select:id=>game.selectPatrolAircraft(id)},
   {mode:'desert',box:el('strike-aircraft-options'),storage:'afterburn-strike-aircraft',field:'strikeAircraft',select:id=>game.selectStrikeAircraft(id)}
 ];
 for(const {box,storage,select} of aircraftChoices){
@@ -346,7 +350,7 @@ reconAircraft.addEventListener('change',()=>{
   try{localStorage.setItem('afterburn-recon-aircraft',game.nightAircraft);}catch{}
   radio.activate();radio.event('menuSelect');screen();
 });
-const hangarAirframes={intercept:'interceptAircraft',dogfight:'duelAircraft',desert:'strikeAircraft',night:'nightAircraft'};
+const hangarAirframes={intercept:'interceptAircraft',dogfight:'duelAircraft',patrol:'patrolAircraft',desert:'strikeAircraft',night:'nightAircraft'};
 const hangar=bindHangar(el('aircraft-hangar'),el('hangar-open'),{
   canOpen:()=>game.mode==='ready',
   current:()=>game[hangarAirframes[game.missionId]]??'f18',
@@ -581,6 +585,9 @@ function refreshReadouts(){
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live',mobile=touchMode.matches;
   const flying=live&&!game.bombBay?.loss;
+  const sweep=el('wing-sweep');
+  sweep.hidden=!flying||!game.equipment?.swingWing;
+  if(!sweep.hidden)setText(sweep,tr('КРЫЛО ','SWEEP ')+sweepDegrees(game.wingSweep)+'°');
   touchControls.hidden=!mobile||!flying;
   powerLever.hidden=!flying;
   const weather=game.weather;
@@ -902,6 +909,7 @@ function menuCopy(){
 }
 function screen(){
   const live=game.mode==='live';
+  ui.shell.dataset.sortie=game.missionId;
   ui.shell.classList.toggle('at-home',game.mode==='ready');
   ui.shell.dataset.sortie=game.lesson?'school':game.missionId;
   ui.shell.classList.toggle('night-flight',game.nightLighting&&game.mode!=='ready');

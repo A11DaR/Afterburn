@@ -1,6 +1,7 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
 import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=desktop-throttle-26';
+import {advanceWingSweep} from './patrol-airframes.js?v=tomcat-39';
 
 // Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
@@ -68,9 +69,11 @@ function engineThrust(p,dt,lever){
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=0,landing=null){
   const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
-  const handling=(a??duel)?.handling??1, stall=(a??duel)?.stall??18;
+  if(duel?.swingWing)advanceWingSweep(p,dt);
+  const sweep=duel?.swingWing?p.wingSweep:0;
+  const handling=((a??duel)?.handling??1)*(1-.14*sweep), stall=((a??duel)?.stall??18)-sweep*2.1;
   const gear=p.gearPose??0;
-  const liftSlope=((a??duel)?.liftSlope??LIFT_SLOPE)*(1+.35*gear);
+  const liftSlope=((a??duel)?.liftSlope??LIFT_SLOPE)*(1+.35*gear)*(1-.22*sweep);
   const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
   const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
   const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
@@ -141,9 +144,9 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     acceleration=interceptorForces(p,dt,q,density,lever);
   }else{
     const speedDrag=p.strikeFrame?Math.pow(Math.max(0,p.speed/p.strikeFrame.maxKnots-.83),2)*450:
-      .0045*Math.max(0,p.speed-720)**2;
+      .0045*Math.max(0,p.speed-(duel?.dragRise??720))**2;
     const turnDrag=duel?duel.energyDrag*p.gLoad**2/Math.max(.18,q):0;
-    const profileDrag=q*(16+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
+    const profileDrag=q*(16-3.9*sweep+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
     const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
     acceleration=engineThrust(p,dt,lever)-drag;
   }
@@ -176,5 +179,6 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const configuredStall=((a??duel)?.liftSpeed??400)/Math.sqrt(liftSlope*(stall-1.6));
   p.lowSpeed=indicated<(gear>.65?configuredStall*(p.lowSpeed?1.23:1.12):cleanLimit);
   p.overspeed=a?p.speed>(p.overspeed?.97:1)*a.speedScale*(790+370*(1-density)):
-    p.strikeFrame?p.speed>p.strikeFrame.maxKnots*(p.overspeed?.97:1.02):p.speed>(p.overspeed?653:688);
+    p.strikeFrame?p.speed>p.strikeFrame.maxKnots*(p.overspeed?.97:1.02):
+      p.speed>(duel?.speedLimit??688)*(p.overspeed?.949:1);
 }

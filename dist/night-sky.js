@@ -82,7 +82,7 @@ export function makeNightSky(){
     const clear=clamp(elevation/.13,0,1),v=y/HEIGHT;
     for(let x=0,i=y*WIDTH;x<WIDTH;x++,i++){
       const dither=(random(i,613)-.5)*2.1,haze=air*moonward[x];
-      const r=7+dither+26*haze,g=15+dither+21*haze,b=32+dither+38*haze;
+      const r=6+dither+27*haze,g=13+dither+25*haze,b=29+dither+49*haze;
       low.pixels[i]=pack(r,g,b);
       let light=0,rose=0;
       const latitude=elevation-ridge[x];
@@ -90,11 +90,12 @@ export function makeNightSky(){
         const u=x/WIDTH,cloud=clouds(u,v),detail=dust(u,v),filament=grain(u,v);
         const drift=(cloud-.5)*.094,band=latitude-drift;
         const lanes=bell((band+(detail-.5)*.076+.012)/.021);
-        const body=bell(band/.14)*.29+bell(band/.073)*(.83-.67*lanes);
+        const wings=bell((band-.041)/.064)*.14+bell((band+.074)/.082)*.16;
+        const body=bell(band/.157)*.29+bell(band/.069)*(.91-.72*lanes)+wings;
         light=clear*core[x]*body*(.22+.50*cloud+.51*detail+.23*filament);
         rose=light*(.52+.48*detail);
       }
-      high.pixels[i]=pack(r*(1-.24*edge)+light*69+rose*36,g*(1-.23*edge)+light*90+rose*16,b*(1-.14*edge)+light*139);
+      high.pixels[i]=pack(r*(1-.24*edge)+light*81+rose*46,g*(1-.23*edge)+light*101+rose*16,b*(1-.14*edge)+light*149);
     }
   }
   for(let i=0;i<2800;i++){

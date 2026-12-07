@@ -11,7 +11,7 @@ import {AIRCRAFT_DOSSIERS} from '../dist/aircraft-dossiers.js';
 import {hangarLoadout,hangarModes} from '../dist/hangar.js';
 
 const view=viewFor(916,565),dt=1/60,fleet=Object.keys(RECON_AIRFRAMES);
-assert.equal(fleet.length,12);
+assert.equal(fleet.length,13);
 assert.deepEqual(Object.keys(AIRCRAFT_DOSSIERS).sort(),[...fleet].sort());
 for(const id of fleet){
   const events=[],p=new Flight((type,data)=>events.push([type,data]),()=>.5);
@@ -64,6 +64,8 @@ for(const id of fleet){
 assert.equal(hangarLoadout('mig25','intercept').missiles.get('Р-40'),4);
 assert.equal(hangarLoadout('f18','dogfight').missiles.get('AIM-9X'),2);
 assert.equal(hangarLoadout('f22','dogfight').missiles.get('AIM-120C'),2);
+assert.equal(hangarLoadout('f14','patrol').missiles.get('AIM-54A'),2);
+assert.equal(hangarLoadout('f14','patrol').rounds,300);
 assert.equal(hangarLoadout('su25','desert').missiles.get('Х-25МЛ'),4);
 assert.equal(hangarLoadout('bomber','intercept'),null);
 
@@ -97,4 +99,4 @@ for(let i=0;i<180;i++)budget.sample(1/60,4);
 assert.equal(budget.level,reduced);
 for(let i=0;i<1600;i++)budget.sample(1/60,4);
 assert.equal(budget.level,0);
-console.log('All 12 hangar dossiers, sortie loadouts, night airframes, sky, launches, impacts and music passed.');
+console.log('All 13 hangar dossiers, sortie loadouts, night airframes, sky, launches, impacts and music passed.');

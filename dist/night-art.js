@@ -1,5 +1,5 @@
 import {cameraAxes,clamp} from './geometry.js?v=camera-4';
-import {makeNightSky} from './night-sky.js?v=weather-22';
+import {makeNightSky} from './night-sky.js?v=tomcat-39';
 import {nearbyBlastZones,sweptBlastGround} from './range-bombs.js?v=free-bombs-34';
 
 const random=(i,seed=0)=>{

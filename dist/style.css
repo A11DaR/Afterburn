@@ -244,6 +244,17 @@ h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:
   color:#fff3dc;text-shadow:.047em .049em 0 #080f18;
 }
 .at-home h1 span{color:#ffb56e}
+.shell[data-sortie=dogfight] .viewport.preflight{--scene-accent:#a5b5ee}
+.shell[data-sortie=patrol] .viewport.preflight{--scene-accent:#f7ba91}
+.shell[data-sortie=desert] .viewport.preflight{--scene-accent:#ecb578}
+.shell[data-sortie=night] .viewport.preflight{--scene-accent:#b3dfdc}
+.shell.at-home .viewport.preflight .menu{border-top-color:var(--scene-accent,#d9bd9b)}
+.shell.at-home .viewport.preflight .kicker{color:var(--scene-accent,#ffca96)}
+.wing-sweep{position:absolute;z-index:2;top:14%;right:clamp(8px,3%,38px);pointer-events:none;
+  padding:4px 7px;background:#142630e8;color:#bde8e2;border:1px solid #6a8d94;
+  font:600 clamp(.75rem,.95vw,.92rem)/1.2 var(--mono);font-variant-numeric:tabular-nums}
+.touch-mode .wing-sweep{top:87px;right:7px;padding:3px 5px}
+.wing-sweep[hidden]{display:none}
 .at-home .menu #brief{
   min-height:3.9em;max-width:50ch;margin:8px 0 clamp(8px,1.3vh,14px);
   color:#e0ebed;font:500 clamp(1rem,1.22vw,1.125rem)/1.48 var(--sans);

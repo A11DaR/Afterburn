@@ -78,19 +78,23 @@ function smaller(source,size){
   return result;
 }
 
-export function surfacePaint(terrain,ripple){
+export function surfacePaint(terrain,ripple,heights){
   const {sea,stone,micro}=pigmentTile(),shore=shoreline(terrain);
   const fine=new Uint8Array(terrain.length);
   for(let z=0;z<MAP;z++)for(let x=0;x<MAP;x++){
     const i=(z<<10)+x,material=terrain[i],p=((z&255)<<8)+(x&255);
     if(material<64){
       const band=material&240;
-      fine[i]=band+clamp((material&15)+stone[p],0,15);continue;
+      const left=heights[(z<<10)+((x-1)&MASK)],back=heights[(((z-1)&MASK)<<10)+x];
+      const slope=clamp(Math.round((heights[i]-left)*.42+(heights[i]-back)*.23),-5,5);
+      const shade=stone[p]+slope+((x+z)&1);
+      fine[i]=band+clamp((material&15)+shade,0,15);continue;
     }
     const coast=shore[((z>>1)<<9)+(x>>1)];
     const next=terrain[(((z+2)&MASK)<<10)+x],previous=terrain[(((z-2)&MASK)<<10)+x];
     const level=material-64,n=next>=64?next-64:level,s=previous>=64?previous-64:level;
-    let value=Math.round(level*.50+(n+s)*.25)+sea[p];
+    const silver=sea[p]>=5&&ripple[i]>165?2:0;
+    let value=Math.round(level*.50+(n+s)*.25)+sea[p]+silver;
     if(coast<9){
       value+=Math.max(0,3-(coast>>1));
       if((coast<=1&&level>8)||(coast===3&&sea[p]>2&&ripple[i]>104))value=Math.max(value,13+(level>13));

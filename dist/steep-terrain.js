@@ -1,5 +1,5 @@
 import {angleDiff,cameraAxes,clamp,TAU} from './geometry.js?v=camera-4';
-import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
+import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
 
 const SIZE=1024,MASK=SIZE-1,CELL=16,CELLS=SIZE/CELL,FAR=1480;
 const skyTop=0xff50382d,skyBottom=0xff958ba4;
@@ -76,14 +76,17 @@ export function traceTerrain(scene,cam,dx,dy,dz,limit=FAR){
 export class SteepTerrain{
   constructor(scene){
     this.scene=scene;scene.bounds??=terrainBounds(scene.art.heights);
-    const panorama=scene.art.horizon,nightSky=scene.art.sky;
+    this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
+    this.useSky(scene.art);
+  }
+  useSky(art){
+    const panorama=art.horizon,nightSky=art.sky;
     this.sky=nightSky?.low??skyPixels(panorama);
     this.skyHigh=nightSky?.high;this.exposure=nightSky?.exposure;
     this.skyWidth=panorama.width;this.skyHeight=panorama.height;
     this.skyZero=nightSky?.zero??471;
-    this.skyTop=scene.art.night?0xff200f07:skyTop;
-    this.skyBottom=scene.art.night?0xff200f07:skyBottom;
-    this.canvas=document.createElement('canvas');this.ctx=this.canvas.getContext('2d',{alpha:false});
+    this.skyTop=art.skyTop??(art.night?0xff200f07:skyTop);
+    this.skyBottom=art.skyBottom??(art.night?0xff200f07:skyBottom);
     this.clock=-Infinity;
   }
   paint(cam,v,time,extended,w,h){

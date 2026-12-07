@@ -1,7 +1,7 @@
-import {levelAirfield} from './intercept.js?v=radar-tap-38';
-import {SteepTerrain} from './steep-terrain.js?v=orbit-16';
+import {levelAirfield} from './intercept.js?v=tomcat-39';
+import {SteepTerrain} from './steep-terrain.js?v=tomcat-39';
 import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
-import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
+import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
 import {GRAPHICS_LEVELS} from './render-budget.js?v=mobile-24';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
@@ -60,17 +60,21 @@ export async function loadArt() {
 
 export class Scenery {
   constructor(art,shared=null) {
-    this.art=art;
+    this.art=this.skyArt=art;
     this.land=document.createElement('canvas');
     this.ctx=this.land.getContext('2d',{willReadFrequently:true});
     this.world=document.createElement('canvas');
     this.wc=this.world.getContext('2d',{alpha:false});
-    this.paintMap=shared?.paintMap??surfacePaint(art.terrain,art.ripple);
+    this.paintMap=shared?.paintMap??surfacePaint(art.terrain,art.ripple,art.heights);
     this.bounds=shared?.bounds;
     this.weather=shared?.weather??weatherField();this.shadedFog=shadowPalette(art.fog);
     this.lastPaint=-Infinity;this.steep=new SteepTerrain(this);
     this.samples=[];
     for(let z=1.8;z<1480;z+=.80+z*.0158) this.samples.push({z,fog:Math.round((1-Math.exp(-z*.00155))*31)});
+  }
+  useSky(art){
+    if(this.skyArt===art)return;
+    this.skyArt=art;this.steep.useSky(art);this.lastPaint=-Infinity;
   }
   heightAt(x,z){
     const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz,h=this.art.heights;
@@ -98,14 +102,14 @@ export class Scenery {
   }
   paint(cam,v,clock) {
     const w=this.world.width,h=this.world.height,cx=v.cx+this.padX,cy=v.cy+this.padY;
-    const horizon=cy+v.f*Math.tan(cam.pitch),nightSky=this.art.sky,c=this.wc;
-    const exposure=nightSky?.exposure(cam.alt)??0;
-    const sky=exposure===1?nightSky.upper:this.art.horizon,panoScale=sky.width/TAU;
+    const horizon=cy+v.f*Math.tan(cam.pitch),nightSky=this.skyArt.sky,c=this.wc;
+    const exposure=nightSky?.exposure?.(cam.alt)??0;
+    const sky=exposure===1?nightSky.upper:this.skyArt.horizon,panoScale=sky.width/TAU;
     const scale=v.f/panoScale,imageWidth=sky.width*scale;
     let skyLeft=cx-(sky.width/8+cam.yaw*panoScale)*scale;
     skyLeft=((skyLeft%imageWidth)+imageWidth)%imageWidth-imageWidth;
     const skyTop=Math.round(horizon-(nightSky?.zero??471)*scale),skyHeight=Math.ceil(sky.height*scale);
-    const [zenith,low]=this.art.skyColours??['#2d3850','#a48b95'];
+    const [zenith,low]=this.skyArt.skyColours??['#2d3850','#a48b95'];
     c.fillStyle=zenith;c.fillRect(0,0,w,h);
     c.fillStyle=low;c.fillRect(0,Math.round(horizon),w,h);
     for(let x=skyLeft;x<w;x+=imageWidth) {
@@ -127,7 +131,7 @@ export class Scenery {
     const fog=this.shadedFog,shadow=this.weather.shadow;
     const left=-cx/v.f, sn=Math.sin(cam.yaw),cs=Math.cos(cam.yaw);
     const xStart=sn+left*cs, zStart=cs-left*sn;
-    const sunAngle=angleDiff((729-512)/panoScale,cam.yaw),sunVisible=!this.art.night&&Math.abs(sunAngle)<1.12;
+    const sunAngle=angleDiff(this.skyArt.sunAzimuth??(729-512)/panoScale,cam.yaw),sunVisible=!this.art.night&&Math.abs(sunAngle)<1.12;
     const sunX=cx+Math.tan(sunAngle)*v.f, rayWidth=v.f*.125;
     const driftX=clock*windX,driftZ=clock*windZ;
     const aerial=Math.floor(clamp((cam.alt-110)/200,0,3));

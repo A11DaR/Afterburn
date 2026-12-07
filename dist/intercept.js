@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent} from './opponents.js?v=radar-tap-38';
+import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=tomcat-39';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=desktop-throttle-26';
@@ -154,7 +154,9 @@ function moveBomber(p,b,dt){
     b.reactAt-=dt;
     if(b.reactAt<=0){
       b.reactAt=null;
-      if(b.claimed&&b.decoys>0){
+      if(b.claimed&&b.decoys>0&&!closingShot(p,b,146)){
+        b.reactAt=.11;
+      }else if(b.claimed&&b.decoys>0){
         b.decoys--;b.defenseWait=2.2;b.signal=1;p.shedPursuer(b,true);p.emit('botFlare',b);
         if(b.claimed)report(p,'Цель сбросила ловушки. AIM-120 держит захват.','Flares released. AIM-120 is still tracking.');
         else report(p,'Цель сбросила ловушки. Проверь захват.','The target dropped flares. Check your lock.');
@@ -167,7 +169,8 @@ function moveEscort(p,b,leader,dt){
   const opened=p.raid.routeIndex>=2;
   const station={x:leader.x+b.station*(opened?80:60),z:leader.z+(b.station>0?60:-100),
     alt:leader.alt+b.station*(opened?38:12)};
-  if(!b.defending && !p.raid.onGround && leader.range<690 && p.alt>p.raid.level-160){
+  const releaseDistance=b.station<0?710:610;
+  if(!b.defending && !p.raid.onGround && leader.range<releaseDistance && p.alt>p.raid.level-170){
     b.defending=true;b.state=b.station<0?'pursue':'flank';b.timer=2+b.slot*.35;
     b.attackWait=1.35+b.slot*.7;
   }else if(b.defending && leader.range>940 && !b.claimed){b.defending=false;b.state='escort';}

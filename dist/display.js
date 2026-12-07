@@ -1,28 +1,29 @@
-import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=free-bombs-34';
+import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=tomcat-39';
+import {daylight} from './daylight.js?v=tomcat-39';
 import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
-import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=free-flight-35';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=radar-tap-38';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=radar-tap-38';
-import {genericMissile,launchPhase} from './missile-stores.js?v=radar-tap-38';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=radar-tap-38';
-import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=free-flight-35';
+import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=tomcat-39';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=tomcat-39';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=tomcat-39';
+import {genericMissile,launchPhase} from './missile-stores.js?v=tomcat-39';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=tomcat-39';
+import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=tomcat-39';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=radar-tap-38';
-import {Scenery} from './scenery.js?v=radar-tap-38';
-import {Coast} from './coast.js?v=free-flight-35';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=tomcat-39';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=tomcat-39';
+import {Scenery} from './scenery.js?v=tomcat-39';
+import {Coast} from './coast.js?v=tomcat-39';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
+import {WING_LIMIT} from './aerodynamics.js?v=tomcat-39';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=free-flight-35';
-import {drawSupportF35} from './support-f35.js?v=free-bombs-34';
+import {drawSupportF35} from './support-f35.js?v=tomcat-39';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
-import {carrierAt} from './landing.js?v=terrain-contact-37';
-import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=terrain-contact-37';
+import {carrierAt} from './landing.js?v=tomcat-39';
+import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=tomcat-39';
 import {blastWreckView,drawBombWorld,drawBombInterference,drawNuclearLighting,drawBombWreck} from './bomb-art.js?v=blast-cinematic-33';
 
 const TAU=Math.PI*2;
@@ -356,14 +357,17 @@ export class Display {
       c.translate(Math.round(Math.sin(game.time*35)*1.1),Math.round(Math.sin(game.time*43)*1.5));
     }
     if(ground){
-      this.desert??=new Scenery(desertArt(this.art));
+      if(!this.desert){
+        this.desert=new Scenery(desertArt(this.art),{weather:this.scenery.weather});
+        this.desert.cloudLayer=(ctx,camera,view,time)=>this.coast.sky(ctx,camera,view,time,false,this.weather,'desert');
+      }
       this.desert.resize(v,profile);
       this.desert.draw(c,cam,v,this.clock);
       drawRunway(c,v,cam,DESERT_STRIP);
     }else if(game.carrier){
       if(!this.ocean){
         this.ocean=new Scenery(oceanArt(this.art),{weather:this.scenery.weather});
-        this.ocean.cloudLayer=this.scenery.cloudLayer;
+        this.ocean.cloudLayer=(ctx,camera,view,time)=>this.coast.sky(ctx,camera,view,time,false,this.weather,'patrol');
       }
       this.ocean.resize(v,profile);this.ocean.draw(c,cam,v,this.clock);
       const ship=carrierAt(game);
@@ -374,6 +378,7 @@ export class Display {
       this.coast.surface(c,cam,v,this.clock,true,profile.props,game.bombBay?game:null);
       drawNightGroundLights(c,cam,v,game,this.nightLights);
     }else{
+      this.scenery.useSky(daylight(game.raid?'intercept':game.night?'night':'dogfight'));
       this.scenery.resize(v,profile);
       this.scenery.draw(c,cam,v,this.clock,Boolean(game.raid||game.night));
       this.coast.surface(c,cam,v,this.clock,false,profile.props,game.bombBay?game:null);
@@ -410,7 +415,7 @@ export class Display {
         const touch=recovery?.touchdown;
         drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
           gearCompression:touch?.compression,gearFold:touch?.fold,hook:Boolean(game.carrier&&recovery&&game.gearPose>.40),
-          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
+          wingLoss:game.wingLoss,wingSweep:game.wingSweep,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
           aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle},game.modelId);
       }
       if(chase.sight && game.mode==='live'){
@@ -424,7 +429,7 @@ export class Display {
       drawCockpitFrame(c,v,layout,game.rear);
       if(game.lastHitSide&&game.hull<100)drawCanopyDamage(c,v,game.hull,game.rear?-game.lastHitSide:game.lastHitSide);
       if(game.rear && !menu){
-        drawCockpitAft(c,v,game.modelId,night,game.elevatorAngle);
+        drawCockpitAft(c,v,game.modelId,night,game.elevatorAngle,game.wingSweep);
         if(night)drawNightCockpitLight(c,v,v.h*.18);
       }else{
         const live=game.mode==='live',strip=live?this.deckStripHeight:0;

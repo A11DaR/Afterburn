@@ -6,6 +6,7 @@ const BELLY_HEIGHT=1.22;
 const standardGear={strength:1,stroke:.58};
 const reinforcedGear={
   f18:{strength:1.47,stroke:.83},
+  f14:{strength:1.52,stroke:.87},
   a10:{strength:1.63,stroke:.98},
   su25:{strength:1.54,stroke:.91}
 };
@@ -46,7 +47,7 @@ export function launchFromCarrier(p,dt,keys){
     return;
   }
   const t=clamp((p.time-deck.launchAt)/2.35,0,1);
-  p.speed=248*t;
+  p.speed=(p.equipment?.catapultSpeed??248)*t;
   p.z=position.z+12+66*t*t;
   p.pitch=.16*t*t*t;
   if(t<1)return;
@@ -80,7 +81,7 @@ function runwayField(p,strip,forwardBase){
 }
 
 function touchdownSpeed(p){
-  return clamp((p.equipment?.liftSpeed??385)*.55,158,217);
+  return p.equipment?.approachSpeed??clamp((p.equipment?.liftSpeed??385)*.55,158,217);
 }
 
 export function beginRecovery(p,coast,desert){
@@ -306,7 +307,7 @@ export function retryApproach(p){
   Object.assign(p,pos,{mode:'live',alt:Math.max(field.alt+72,p.heightAt(pos.x,pos.z)+36),speed:r.gearSpeed+28,
     yaw:field.heading,trackYaw:field.heading,pitch:0,pathPitch:-.05,bank:0,baseBank:0,yawRate:0,slip:0,aoa:4.4,
     wingLoss:null,wingStress:0,separation:0,highAoa:false,lowAltitude:false,groundWarning:false,bankWarning:false,
-    gLoad:1,visionShade:0,stalled:false,damageFlash:0,terrainScrape:null,roll:null,deathCause:'',hull:r.checkpointHull,
+    gLoad:1,visionShade:0,stalled:false,damageFlash:0,terrainScrape:null,wingSweep:0,roll:null,deathCause:'',hull:r.checkpointHull,
     engineState:'running',engineClock:0,throttle:315,boost:false,braking:false,gearDown:true,gearPose:1});
   Object.assign(r,{phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0,touchdown:null,wire:false});
   p.clearance=p.alt-p.heightAt(p.x,p.z);

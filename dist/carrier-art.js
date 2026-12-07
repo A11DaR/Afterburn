@@ -1,21 +1,28 @@
 import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
-import {fillFace} from './intercept-scenery.js?v=carrier-28';
-import {deckHalfWidth} from './landing.js?v=terrain-contact-37';
+import {fillFace} from './intercept-scenery.js?v=tomcat-39';
+import {deckHalfWidth} from './landing.js?v=tomcat-39';
+import {daylight} from './daylight.js?v=tomcat-39';
+import {random32} from './coastal-art.js?v=tomcat-39';
 
 export function oceanArt(base){
-  const n=base.heights.length,terrain=new Uint8Array(n),fog=base.fog.slice();
+  const n=base.heights.length,terrain=new Uint8Array(n),ripple=new Uint8Array(n),fog=base.fog.slice();
   for(let z=0,i=0;z<1024;z++)for(let x=0;x<1024;x++,i++){
-    const wave=Math.sin((x+2*z)*Math.PI/32)+.7*Math.cos((3*x-z)*Math.PI/48);
-    terrain[i]=70+Math.round(wave*1.8);
+    const swell=Math.sin((x+2*z)*Math.PI/32)+.70*Math.cos((3*x-z)*Math.PI/64);
+    const chop=Math.sin((x*3+z)*Math.PI/16)*Math.cos((x-z*3)*Math.PI/32);
+    const swellTip=Math.max(0,swell-.83);
+    terrain[i]=69+Math.round(swell*2+chop*1.25+swellTip*2.5);
+    ripple[i]=Math.round(124+swell*36+chop*32);
   }
   for(let distance=0;distance<32;distance++)for(let i=0;i<16;i++){
     const t=distance/31,level=(i-2)/13;
-    const r=Math.round((22+103*level)*(1-t)+146*t);
-    const g=Math.round((58+110*level)*(1-t)+157*t);
-    const b=Math.round((86+99*level)*(1-t)+172*t);
+    const r=Math.round((19+123*level)*(1-t)+135*t);
+    const g=Math.round((52+139*level)*(1-t)+159*t);
+    const b=Math.round((72+127*level)*(1-t)+172*t);
     fog[distance*96+64+i]=(255<<24)|(b<<16)|(g<<8)|r;
+    const glint=i/15,red=Math.round(81+161*glint),green=Math.round(107+100*glint),blue=Math.round(123+47*glint);
+    fog[distance*96+80+i]=(255<<24)|(blue<<16)|(green<<8)|red;
   }
-  return {...base,terrain,fog,heights:new Uint8Array(n),ripple:new Uint8Array(n)};
+  return {...base,...daylight('patrol'),terrain,fog,heights:new Uint8Array(n),ripple};
 }
 
 function makeCarrier(){
@@ -35,6 +42,18 @@ function makeCarrier(){
   for(let z=8;z<108;z+=8){
     const width=deckHalfWidth(z+6)-.2;
     slab(z%16===0?'#4e555b':'#5b6267',-width,z,width,z+7.9,.005);
+  }
+  const random=random32(6145);
+  for(let i=0;i<100;i++){
+    const z=4+random()*106,wide=deckHalfWidth(z)-1.2,x=(random()-.5)*2*wide;
+    const grey=i%3?'#4d555a':'#778082';
+    slab(grey,x,z,x+.18+random()*.13,z+.12+random()*.50,.009);
+  }
+  for(const side of [-1,1])for(const x of [-8.5,-3.8]){
+    for(const z of [17,23,32,43,54,63]){
+      const width=.12+random()*.08;
+      slab('#373f46',x+side*.77-width,z,x+side*.77+width,z+4+random()*6,.018);
+    }
   }
   for(const side of [-1,1]){
     for(let z=6;z<100;z+=9){
@@ -66,8 +85,8 @@ function makeCarrier(){
     }
     add(island,colours.at(-1),pts.map(([x,z])=>[x,top,z]));
   };
-  const steel=['#6f7e87','#909ca2','#667781','#596d78','#a7b0b4'];
-  const windows=['#a3c7cb','#68888f','#475a65','#62737b','#acb5b7'];
+  const steel=['#74808b','#a4adb0','#687b85','#546475','#aebbbd'];
+  const windows=['#b3d6d2','#7294a1','#495c70','#627b85','#b8c6c4'];
   tower(12.7,59,7.0,19,0,5.5,steel);
   tower(12.1,62,7.7,8,5.5,7.4,windows);
   tower(12.5,62,7.1,7.6,7.4,7.8,steel);

@@ -28,6 +28,28 @@ export const AIRCRAFT_DOSSIERS={
       ["https://www.blueangels.navy.mil/history/","ВМС США · История Blue Angels","U.S. Navy · Blue Angels history"]
     ]
   },
+  f14:{
+    title:'Grumman F-14A Tomcat',country:US,designer:'Grumman',
+    role:['Палубный истребитель с изменяемой стреловидностью','Variable-sweep carrier fighter'],
+    specs:{speed:mach(2.34),ceiling:15.2,range:2960,rangeType:ferry,
+      crew:2,length:18.82,wingspan:19.51,sweptSpan:11.58,height:4.88,mtow:33.07,
+      engines:'2 × Pratt & Whitney TF30',gun:'20 mm M61 Vulcan'},
+    history:[
+      ['Grumman разработала Tomcat на смену палубному F-4 Phantom II. Два двигателя разнесли по бокам широкого фюзеляжа, а пилота и оператора радара посадили друг за другом.',
+        'Grumman designed the Tomcat to succeed the carrier-based F-4 Phantom II. Its two engines flanked a broad fuselage, with the pilot and radar intercept officer seated in tandem.'],
+      ['Tomcat прослужил в американском флоте три десятилетия. Его длинный нос, два киля и подвижные крылья сделали силуэт узнаваемым даже издалека.',
+        'The Tomcat served with the U.S. Navy for three decades. Its long nose, twin fins and moving wings made its silhouette recognizable from a distance.']
+    ],
+    fact:['Стреловидность крыла в полёте менялась от 20° до 68°. Размах при этом уменьшался примерно с 19,5 до 11,6 метра.',
+      'The wings could sweep between 20° and 68° in flight, shrinking their span from roughly 19.5 to 11.6 metres.'],
+    play:['На малой скорости крыло расправляется. При разгоне оно уходит назад. Tomcat хорошо разгоняется, но теряет больше энергии в затяжном вираже.',
+      'The wings spread at low speed and sweep back as the jet accelerates. The Tomcat builds speed quickly and loses more energy through sustained turns.'],
+    sources:[
+      ['https://selfridgeairmuseum.org/wp-content/uploads/2019/11/F-14A-Tomcat.pdf','Музей Selfridge · F-14A','Selfridge Museum · F-14A'],
+      ['https://mapsairmuseum.org/wp-content/uploads/2024/02/F-14-Tomcat.pdf#page=14','Музей MAPS · Лётные данные','MAPS Air Museum · Performance'],
+      ['https://www.smithsonianmag.com/air-space-magazine/swing-wings-9189621/','Смитсоновский институт · Подвижное крыло','Smithsonian · Swing Wings']
+    ]
+  },
   f16:{
     title:'F-16C Fighting Falcon',country:US,designer:'General Dynamics / Lockheed Martin',role:['Лёгкий многоцелевой истребитель','Light multirole fighter'],
     specs:{speed:mach(2),ceiling:15.24,ceilingPrefix:'>',range:3220,rangePrefix:'>',rangeType:ferry,

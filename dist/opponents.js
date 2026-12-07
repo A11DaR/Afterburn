@@ -1,6 +1,6 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
-import {DUEL_OPPONENTS} from './duel-airframes.js?v=ui-12';
+import {DUEL_OPPONENTS} from './duel-airframes.js?v=tomcat-39';
 
 export function newOpponent(game,slot) {
   const duel=game.missionId==='dogfight';
@@ -17,7 +17,7 @@ export function newOpponent(game,slot) {
     cruiseAlt:alt, hp:100,claimed:false,occluded:false,sightIn:0, history:[],sampleIn:0,
     decoys:slot===0 && game.wave===0?0:1+(game.wave===2 && slot%2===1?1:0),
     reactAt:null, defenseWait:0, attackWait:2.5+game.random()*3.5,
-    lastTurn:0, signal:0};
+    lastTurn:0,signal:0,aimTime:0};
   b.runner=!duel&&slot===0;b.duelist=duel;
   if(duel){
     b.slot=game.wave;b.state='pursue';b.timer=2.4;b.speed=48+game.wave*4;
@@ -40,17 +40,28 @@ export function newPatrolContact(game,slot){
   b.cruiseAlt=b.alt;
   return Object.assign(b,relativeTo(b,game));
 }
+export function rotatePatrolPass(game){
+  const pass=game.patrolPass,bots=game.bots;
+  if(!bots.length||pass&&game.time<pass.until&&bots.some(b=>b.id===pass.id))return;
+  const next=bots.find(b=>b.slot>(pass?.slot??-1))??bots[0];
+  game.patrolPass={id:next.id,slot:next.slot,until:game.time+(pass?9.4:11.7)};
+  for(const b of bots)b.patrolLead=b===next;
+  next.attackWait=Math.max(next.attackWait,1);
+}
 function changeState(b,state,timer,heading) {
   b.state=state;b.timer=timer;
   if (heading!==undefined)b.goalHeading=heading;
 }
 export function markIncoming(game, b) {
   if (b.defenseWait>0) return;
-  b.reactAt=.28+game.random()*.24 + (b.slot===0 && game.wave===0 ? .24:0);
-  
+  b.reactAt=(b.pilot?.reaction??.44)+game.random()*.21;
+}
+export function closingShot(game,b,range){
+  return game.missiles.some(m=>m.target===b&&!m.free&&Math.hypot(m.x-b.x,m.alt-b.alt,m.z-b.z)<range);
 }
 function chooseState(game,b) {
-  if(b.range<(b.pilot?.extendAt??69) && b.state!=='extend'){
+  const overshoot=b.duelist&&b.range<160&&Math.abs(angleDiff(b.bearing+Math.PI,b.heading))>1.85;
+  if((b.range<(b.pilot?.extendAt??69)||overshoot)&&b.state!=='extend'){
     changeState(b,'extend',(b.pilot?.extendTime??2.2)+game.random(),b.heading+b.side*.35);return;
   }
   if(b.timer>0 && b.range<515)return;
@@ -63,12 +74,16 @@ function chooseState(game,b) {
   changeState(b,'pursue',4+game.random()*2);
 }
 function choosePatrolState(game,b,towardsPlayer){
+  if(b.patrolLead===false){
+    if(b.state!=='flank'&&(b.state!=='extend'||b.timer<=0))changeState(b,'flank',6.3);
+    return;
+  }
   if(b.state==='extend'){
     if(b.timer<=0)changeState(b,'flank',7.1+game.random()*2.0);
     return;
   }
   if(b.state==='flank'){
-    if(b.timer<=0)changeState(b,'pursue',Infinity);
+    if(b.timer<=0||b.range<330)changeState(b,'pursue',Infinity);
     return;
   }
   if(b.timer===Infinity&&b.range<315)b.timer=5.9+game.random()*1.6;
@@ -87,10 +102,12 @@ export function flyOpponent(game,b,dt) {
     b.reactAt-=dt;
     if (b.reactAt<=0) {
       b.reactAt=null;
-      if (b.claimed) {
+      if(b.claimed&&b.decoys>0&&!closingShot(game,b,b.patrol?110:129)){
+        b.reactAt=.10;
+      }else if(b.claimed){
         changeState(b,'evade',(b.pilot?.breakTime??1.85)+.55,b.heading+b.side*1.95);
         b.defenseWait=3;b.signal=1.15;
-        if(b.decoys>0) {
+        if(b.decoys>0){
           b.decoys--;game.shedPursuer(b,true);game.emit('botFlare',b);
         }
       }
@@ -109,13 +126,14 @@ export function flyOpponent(game,b,dt) {
     desired=towardsPlayer;targetAlt=game.alt+(b.slot===0?0:b.side*4);
     speed=clamp(game.speed/9+5+(b.range-140)*.085,45,76);turn=.56;
   }else if(b.state==='pursue'){
-    const followX=game.x-Math.sin(game.yaw)*96, followZ=game.z-Math.cos(game.yaw)*96;
-    desired=b.range>235 || b.slot%2===0 ? towardsPlayer : Math.atan2(followX-b.x,followZ-b.z);
+    const lead=b.duelist?clamp((b.range-62)*.18,0,49)*(.42+.28*b.slot):0;
+    const followX=game.x+Math.sin(game.trackYaw)*lead,followZ=game.z+Math.cos(game.trackYaw)*lead;
+    desired=b.range>275||!lead?towardsPlayer:Math.atan2(followX-b.x,followZ-b.z);
     targetAlt=game.alt+12+7*Math.sin(game.time*.51+b.phase);
     speed=clamp(game.speed/9+(b.range-130)*.12,32,77);turn=.84;
   }else if(b.state==='flank'){
     const course=b.patrol?game.trackYaw:game.yaw;
-    const cross=course+b.side*Math.PI*.5,lateral=b.patrol?235:128,fwd=b.patrol?150:48;
+    const cross=course+b.side*Math.PI*.5,lateral=b.patrol?235:128,fwd=b.patrol?146+b.slot*13:48;
     const tx=game.x+Math.sin(cross)*lateral+Math.sin(course)*fwd;
     const tz=game.z+Math.cos(cross)*lateral+Math.cos(course)*fwd;
     desired=Math.atan2(tx-b.x,tz-b.z);
@@ -169,10 +187,14 @@ export function flyOpponent(game,b,dt) {
   Object.assign(b,relativeTo(b,game));
   b.sightIn-=dt;
   if(b.sightIn<=0){b.occluded=game.terrainBetween(game,b);b.sightIn=.09;}
+  const facing=Math.abs(angleDiff(b.bearing+Math.PI,b.heading));
+  const ready=!b.occluded&&(b.state==='pursue'||b.state==='approach')&&b.range<440&&facing<.72&&Math.abs(b.pitch+b.elev)<.63;
+  b.aimTime=clamp((b.aimTime??0)+dt*(ready?1:-2.8),0,.95);
   recordTrail(b,dt,.105,21);
 }
 export function attackScore(game,b) {
   if(b.enemyRockets===0 || b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
+  if((b.aimTime??Infinity)<(b.pilot?.focus??.35)||b.patrolLead===false)return -Infinity;
   const towards=angleDiff(b.bearing+Math.PI,0);
   const error=Math.abs(angleDiff(towards,b.heading));
   const behind=Math.cos(b.bearing-game.yaw);

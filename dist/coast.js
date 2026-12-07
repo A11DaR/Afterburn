@@ -1,5 +1,5 @@
 import {clamp,cameraAxes} from './geometry.js?v=camera-4';
-import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js';
+import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
 import {nearbyBlastZones,sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=free-bombs-34';
 import {drawMissileBurst} from './impact-art.js';
 
@@ -122,8 +122,11 @@ export class Coast {
     this.nightSmallArt??=tintTexture(this.smallArt,[.28,.37,.52],[0,0,5]);
   }
 
-  sky(c,cam,v,clock,night=false,weather=null){
-    const image=night?this.nightCloudArt:this.cloudArt,opacity=c.globalAlpha*(night?.36:1);
+  sky(c,cam,v,clock,night=false,weather=null,theme='coast'){
+    const image=night?this.nightCloudArt:
+      theme==='patrol'?(this.warmClouds??=tintTexture(this.cloudArt,[1.02,.86,.74],[9,11,15],true)):
+        theme==='desert'?(this.desertClouds??=tintTexture(this.cloudArt,[1.04,.95,.79],[4,9,11],true)):this.cloudArt;
+    const opacity=c.globalAlpha*(night?.36:1);
     const view=axes(cam),draw=[],driftX=clock*windX,driftZ=clock*windZ;
     const front=approachingBank(cam,weather);
     const banks=front?[...this.scenery.weather.banks,front]:this.scenery.weather.banks;

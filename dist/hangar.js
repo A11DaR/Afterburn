@@ -1,12 +1,13 @@
-import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=free-flight-35';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=radar-tap-38';
-import {RECON_AIRFRAMES} from './recon.js?v=radar-tap-38';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=radar-tap-38';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=radar-tap-38';
-import {missileStations} from './missile-stores.js?v=radar-tap-38';
-import {Flight} from './flight.js?v=radar-tap-38';
-import {MISSIONS} from './missions.js?v=free-flight-35';
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=tomcat-39';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=tomcat-39';
+import {RECON_AIRFRAMES} from './recon.js?v=tomcat-39';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-39';
+import {INTERCEPTORS} from './intercept.js?v=tomcat-39';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
+import {missileStations} from './missile-stores.js?v=tomcat-39';
+import {Flight} from './flight.js?v=tomcat-39';
+import {MISSIONS} from './missions.js?v=tomcat-39';
 import {angleDiff} from './geometry.js?v=camera-4';
 import {tr,flightName,interfaceLanguage} from './interface.js?v=free-flight-35';
 
@@ -18,19 +19,18 @@ const number=value=>numbers[interfaceLanguage()].format(value);
 const km=value=>number(value)+tr(' км',' km');
 const metres=value=>number(value)+tr(' м',' m');
 const mass=value=>number(value)+tr(' т',' t');
-const factoryModes=[['intercept',INTERCEPTORS],['dogfight',DUEL_AIRFRAMES],['desert',STRIKE_AIRFRAMES]];
+const factoryModes=[['intercept',INTERCEPTORS],['dogfight',DUEL_AIRFRAMES],['desert',STRIKE_AIRFRAMES],['patrol',PATROL_AIRFRAMES]];
 
 export function hangarModes(id){
   if(!Object.hasOwn(AIRCRAFT_DOSSIERS,id))return [];
   const modes=factoryModes.filter(([,fleet])=>Object.hasOwn(fleet,id)).map(([mode])=>mode);
-  if(id==='f18')modes.push('patrol');
   return [...modes,'night'];
 }
 
 export function hangarLoadout(id,mode){
   if(!hangarModes(id).includes(mode))return null;
   const flight=new Flight(()=>{},()=>.5);
-  flight.selectInterceptor(id);flight.selectDuelAircraft(id);
+  flight.selectInterceptor(id);flight.selectDuelAircraft(id);flight.selectPatrolAircraft(id);
   flight.selectStrikeAircraft(id);flight.selectReconAircraft(id);flight.start(mode);
   const missiles=new Map();
   for(const {type} of missileStations[id].slice(0,flight.rockets)){
@@ -70,12 +70,12 @@ function showSpecs(panel,record){
     readings([
       [tr('Макс. скорость','Top speed'),(s.speed.prefix??'')+speed],
       [tr('Потолок','Ceiling'),(s.ceilingPrefix??'')+km(s.ceiling)],
-      [tr('Дальность','Range'),(s.rangePrefix??'')+km(s.range),copy(s.rangeType)]
+      [tr('Дальность','Range'),s.range!=null?(s.rangePrefix??'')+km(s.range):null,copy(s.rangeType)]
     ],'hangar-metrics'),
     readings([
       [tr('Экипаж','Crew'),number(s.crew)],
       [tr('Длина','Length'),metres(s.length)],
-      [tr('Размах крыла','Wingspan'),metres(s.wingspan)],
+      [tr('Размах крыла','Wingspan'),s.sweptSpan?metres(s.sweptSpan)+' – '+metres(s.wingspan):metres(s.wingspan)],
       [tr('Высота самолёта','Aircraft height'),metres(s.height)],
       [tr('Макс. взлётная масса','Max takeoff weight'),s.mtow!=null?mass(s.mtow):null],
       [tr('Взлётная масса','Takeoff weight'),s.loadedMass!=null?mass(s.loadedMass):null],

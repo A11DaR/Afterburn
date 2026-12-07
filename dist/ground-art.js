@@ -1,6 +1,6 @@
 import {tr,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {clamp,project} from './geometry.js?v=camera-4';
-import {desertHeight} from './desert-map.js?v=desert-10';
+import {desertHeight} from './desert-map.js?v=tomcat-39';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
 
 const unitPaint={tank:['#5b6251','#aa9d70','#7d7c59'],sam:['#525c50','#969c76','#686f55'],rock:['#865746','#c89364','#a16a4e']};
@@ -38,7 +38,14 @@ function block(faces,t,base,extents,colors){
 function drawBlocks(c,t,cam,v,game){
   const faces=[];
   if(t.kind==='tank'){
-    for(const s of [-1,1])block(faces,t,[s*2.05,.12,0],[.70,.85,3.12],['#323a34','#696a51','#424a3c']);
+    for(const s of [-1,1]){
+      block(faces,t,[s*2.05,.12,0],[.70,.85,3.12],['#323a34','#696a51','#424a3c']);
+      for(let n=0;n<5;n++){
+        const z=-2.4+n*1.18;
+        block(faces,t,[s*2.60,.23,z],[.14,.53,.42],['#495446','#837e62','#6b6f55']);
+      }
+      block(faces,t,[s*1.91,1.06,2.31],[.21,.27,.31],['#6a6d55','#d6bd80','#969879']);
+    }
     block(faces,t,[0,.52,0],[2.02,.88,2.86],unitPaint.tank);
     block(faces,t,[0,1.40,-.40],[1.28,1.07,1.34],['#6e7052','#b0a57d','#8d8d61']);
     const bearing=Math.atan2(game.x-t.x,game.z-t.z),turret={...t,heading:bearing};
@@ -50,6 +57,7 @@ function drawBlocks(c,t,cam,v,game){
     }
     block(faces,t,[0,.55,0],[1.75,.65,2.75],unitPaint.sam);
     block(faces,t,[0,1.20,1.50],[1.61,1.13,.88],unitPaint.sam);
+    block(faces,t,[0,1.94,2.4],[1.29,.30,.035],['#455c61','#b9c3ac','#739395']);
     for(const x of [-.62,.62]){
       const rail=[modelPoint(t,x-.32,1.65,-2.4),modelPoint(t,x+.32,1.65,-2.4),
         modelPoint(t,x+.32,3.02,.92),modelPoint(t,x-.32,3.02,.92)];

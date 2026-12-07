@@ -1,7 +1,8 @@
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=radar-tap-38';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=radar-tap-38';
-import {missileStations} from './missile-stores.js?v=radar-tap-38';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-39';
+import {INTERCEPTORS} from './intercept.js?v=tomcat-39';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
+import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {FREE_FLIGHT_WEATHER} from './weather.js?v=free-flight-35';
@@ -19,6 +20,7 @@ export function reconSetup(value){
 const flanker={...DUEL_AIRFRAMES.f18,liftSpeed:395,liftSlope:.314,missileLife:5.2};
 export const RECON_AIRFRAMES={
   ...DUEL_AIRFRAMES,
+  f14:PATROL_AIRFRAMES.f14,
   su27:{...flanker,name:'Су-27',call:'FLANKER',handling:.97,rollAuthority:.89,enginePower:1.10,cruise:412},
   su30:{...flanker,name:'Су-30СМ',call:'FLANKER-C',handling:1.10,rollAuthority:1.04,cruise:408},
   su35:{...flanker,name:'Су-35',call:'FLANKER-E',handling:1.18,rollAuthority:1.16,enginePower:1.16,cruise:444},

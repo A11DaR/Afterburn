@@ -7,6 +7,8 @@ const aim9x={name:'AIM-9X',length:.54,radius:.014,noseLength:.145,nose:'646f69',
   fins:[[.043,.25,.164,.097,.062],[.035,.815,.743,.697,.659]]};
 const aim9m={name:'AIM-9M',length:.57,radius:.015,noseLength:.15,nose:'626a66',skin:'d0d3c8',
   fins:[[.071,.255,.137,.062,.04],[.039,.818,.727,.69,.668]]};
+const aim7={...aim120,name:'AIM-7M',radarTap:false,skin:'dcd6c3'};
+const aim54={...aim120,name:'AIM-54A',radarTap:false,length:.76,radius:.029,noseLength:.205,skin:'dfddd2'};
 const r40={name:'Р-40',length:.86,radius:.030,noseLength:.26,nose:'d0c9ad',skin:'d9d9c8',
   fins:[[.089,.236,.132,.063,.034],[.115,.675,.451,.370,.34]]};
 const r27={name:'Р-27',length:.74,radius:.021,noseLength:.245,nose:'a5b0a8',skin:'d8d9d0',
@@ -23,6 +25,7 @@ const pair=(type,x,y,z)=>[-x,x].map(x=>({type,x,y,z}));
 
 export const missileStations={
   f18:[...pair(aim9x,1.025,.013,-.18),...pair(aim120,.60,-.083,.045),...pair(aim120,.40,-.085,.11)],
+  f14:[...pair(aim9m,.462,-.033,.28),...pair(aim7,.379,-.105,.25),...pair(aim54,.147,-.173,.43)],
   f16:[...pair(aim9m,.93,.014,-.28),...pair(aim9m,.59,-.069,-.067)],
   f15c:[...pair(aim120,.52,-.073,.047),...pair(aim120,.24,-.143,.35),...pair(aim120,.25,-.158,-.42)],
   mig25:[...pair(r40,.52,-.043,.10),...pair(r40,.80,-.057,-.17)],
