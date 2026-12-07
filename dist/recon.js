@@ -1,5 +1,5 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
-import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-wing-40';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {INTERCEPTORS} from './intercept.js?v=tomcat-39';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';

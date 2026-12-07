@@ -1,7 +1,7 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
 import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=desktop-throttle-26';
-import {advanceWingSweep} from './patrol-airframes.js?v=tomcat-wing-40';
+import {advanceWingSweep} from './patrol-airframes.js?v=tomcat-sweep-41';
 
 // Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
 const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;

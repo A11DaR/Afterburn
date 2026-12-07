@@ -9,11 +9,14 @@ export const PATROL_AIRFRAMES={
     approachSpeed:202,catapultSpeed:262,swingWing:true}
 };
 
-export const sweepDegrees=sweep=>Math.round(20+clamp(sweep??0,0,1)*48);
+const sweptWingStart=20,sweptWingTravel=48;
+export const TOMCAT_MAX_SWEEP=(45-sweptWingStart)/sweptWingTravel;
+export const sweepDegrees=sweep=>Math.round(sweptWingStart+clamp(sweep??0,0,TOMCAT_MAX_SWEEP)*sweptWingTravel);
 
 export function advanceWingSweep(plane,dt){
   const t=clamp((plane.speed-420)/310,0,1);
-  const target=plane.gearDown?0:t*t*(3-2*t);
+  const target=plane.gearDown?0:TOMCAT_MAX_SWEEP*t*t*(3-2*t);
   const next=approach(plane.wingSweep,target,2.3,dt);
-  plane.wingSweep+=clamp(next-plane.wingSweep,-dt*.27,dt*.24);
+  const step=dt*TOMCAT_MAX_SWEEP;
+  plane.wingSweep+=clamp(next-plane.wingSweep,-step*.27,step*.24);
 }

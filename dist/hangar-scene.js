@@ -1,5 +1,6 @@
-import {drawInterceptContact} from './intercept-art.js?v=tomcat-wing-40';
+import {drawInterceptContact} from './intercept-art.js?v=tomcat-39';
 import {clamp} from './geometry.js?v=camera-4';
+import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=tomcat-sweep-41';
 
 const scenes={
   intercept:{sky:['#19283d','#6f596a','#eda372','#edbf90'],sun:[.82,.40,.047,'#ffe0a7'],horizon:.59,
@@ -180,7 +181,7 @@ function paintAircraft(c,w,h,scene,mode,id,time,reduced){
   }
   drawInterceptContact(c,x+Math.sin(time*.43)*w*.037,y+Math.sin(time*.32)*h*.028,scale,aspect,
     .13*Math.sin(time*.45),id,attitude,{time,reduced,night,powered:true,boost:night||mode==='intercept',throttle:593,
-      gear:mode==='intercept'?.64:0,wingSweep:reduced?.32:.50+.43*Math.sin(time*.53)});
+      gear:mode==='intercept'?.64:0,wingSweep:TOMCAT_MAX_SWEEP*(reduced?.32:.50+.43*Math.sin(time*.53))});
 }
 
 export class HangarScene{
