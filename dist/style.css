@@ -856,6 +856,9 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .recovery-panel>span:empty{display:none}
 #recovery-hint{color:#f6d29f}
 .recovery-panel[data-phase="final"]{border-left-color:#f1d196}
+.recovery-panel[data-contact="damaged"]{border-left-color:#f1bd7e}
+.recovery-panel[data-contact="collapsed"]{border-left-color:#fc8d73}
+.recovery-panel[data-contact="collapsed"]>b{color:#ffbead}
 .recovery-actions{display:flex;gap:4px;flex-wrap:wrap}
 .recovery-actions button{
   pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:4px;

@@ -1,5 +1,5 @@
 import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
-import {createChipBank} from './chip.js?v=blast-cinematic-33';
+import {createChipBank} from './chip.js?v=landing-gear-36';
 import {FlightMusic} from './music.js?v=smooth-14';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
@@ -293,6 +293,8 @@ export class Radio {
     if(type==='touchdown'||type==='wire'){
       this.tone(126,.19,.09,0,'triangle',47);
       if(type==='wire')this.tone(390,.27,.059,.08,'sawtooth',120);
+      if(data?.collapsed)this.playChip('gearCollapse');
+      else if(data?.damage||data?.load>.85)this.playChip('landingStress');
     }
     let name=CHIP_NAMES[type]??type;
     if(type==='kill'&&data?.weapon==='missile')name='enemyMissileImpact';

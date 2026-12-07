@@ -2,6 +2,15 @@ import {angleDiff,approach,clamp} from './geometry.js?v=camera-4';
 import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 
 export const WHEEL_HEIGHT=2.5;
+const BELLY_HEIGHT=1.22;
+const standardGear={strength:1,stroke:.58};
+const reinforcedGear={
+  f18:{strength:1.47,stroke:.83},
+  a10:{strength:1.63,stroke:.98},
+  su25:{strength:1.54,stroke:.91}
+};
+
+export const landingContactHeight=p=>2+.5*p.gearPose;
 
 export function beginPatrol(p){
   p.carrier={x:512,z:94,alt:6,length:116,width:34,line:-6,velocity:2.2,deck:true,heading:0,state:'parked'};
@@ -77,7 +86,7 @@ function touchdownSpeed(p){
 export function beginRecovery(p,coast,desert){
   const field=p.carrier?null:p.ground?runwayField(p,desert,false):runwayField(p,p.raid?.strip??coast,Boolean(p.raid));
   p.recovery={field,phase:'inbound',join:false,assisted:false,gearSpeed:touchdownSpeed(p),
-    checkpointHull:p.hull,powerBias:0,catchUntil:0,rollSpeed:0};
+    checkpointHull:p.hull,powerBias:0,catchUntil:0,rollSpeed:0,touchdown:null,wire:false};
   if(p.raid){p.raid.director=false;p.raid.onGround=false;p.raid.fix=null;}
   p.bots=[];p.exit=null;p.threats=[];p.missiles=[];p.between=0;p.sixWarning=false;p.rearPressure=0;
   if(p.ground)p.ground.shots=[];
@@ -201,51 +210,91 @@ export function touchLandingSurface(p,x,z,velocity,deck){
   const field=r.field??deck;
   if(!field)return false;
   const {along,cross}=fieldOffset(field,x,z);
-  if(along<0||along>field.length||Math.abs(cross)>field.width*(field.deck?.24:.48))return false;
-  const relativeSpeed=(velocity.forward-field.velocity)*9;
-  const crossSpeed=velocity.cross;
+  if(field.deck?!onDeck(field,x,z):along<0||along>field.length||Math.abs(cross)>field.width*.5)return false;
+  const forwardSpeed=velocity.forward-field.velocity,relativeSpeed=Math.max(0,forwardSpeed*9);
+  const sink=Math.max(0,velocity.sink),crossSpeed=velocity.cross;
   const wet=Math.max(p.wetness,(p.weather?.kind==='sand'?.20:.65)*(p.weather?.intensity??0));
-  const maxSink=(field.deck?4.6:5.5)*(1-wet*.21);
-  const gear=p.gearDown&&p.gearPose>.93;
-  const aligned=Math.abs(angleDiff(p.yaw,field.heading))<(field.deck?.24:.30)
-    &&Math.abs(p.bank)<(field.deck?.19:.23)&&Math.abs(crossSpeed)<(field.deck?6:7)*(1-wet*.18);
-  const late=field.deck?along>71:along>field.length-88;
-  const fast=relativeSpeed>r.gearSpeed+(field.deck?34:60)-wet*13;
-  if(!gear||!aligned||velocity.sink>maxSink||relativeSpeed<r.gearSpeed*.61){
-    p.x=x;p.z=z;p.alt=field.alt+WHEEL_HEIGHT;p.clearance=WHEEL_HEIGHT;p.damageFlash=.95;p.hull=0;
-    p.finish(false,!gear?'gear':!aligned?'alignment':'hardLanding');
+  const {strength,stroke}=reinforcedGear[p.modelId]??standardGear;
+  const gear=p.gearDown&&p.gearPose>=.90,bank=Math.abs(p.bank);
+  const yawError=Math.abs(angleDiff(p.yaw,field.heading));
+  const load=Math.hypot(sink/((field.deck?5.4:6)*strength),bank/(.53*Math.sqrt(strength)),
+    yawError/.67,crossSpeed/((field.deck?9:10)*(1-wet*.24)),Math.max(0,-p.pitch-.095)/.32);
+  const misaligned=yawError>1.16||bank>.98||forwardSpeed< -2;
+  if(misaligned||p.pitch<-.68||load>=(gear?2.72:1.46)){
+    p.x=x;p.z=z;p.alt=field.alt+landingContactHeight(p);p.clearance=p.alt-field.alt;p.damageFlash=.95;p.hull=0;
+    p.finish(false,misaligned?'alignment':gear?'hardLanding':'gear');
     return true;
   }
-  if(late||fast){
+  const collapsed=!gear||load>=1.48;
+  const overWires=field.deck&&along<=78&&Math.abs(cross)<field.width*.33&&yawError<.51;
+  const wire=Boolean(overWires&&p.gearPose>.4);
+  const late=field.deck?along>78:along>field.length-88;
+  const wide=field.deck&&!overWires&&!late;
+  const fast=relativeSpeed>r.gearSpeed+(field.deck?34:60)-wet*13;
+  if(!collapsed&&(late||wide||fast)){
     r.phase='inbound';r.catchUntil=p.time+5;r.join=false;
     p.x=x;p.z=z;p.alt=field.alt+WHEEL_HEIGHT+.30;
     p.pathPitch=Math.max(.11,p.pathPitch);p.pitch=Math.max(.15,p.pitch);
-    p.emit('goAround',late?'late':'fast');
+    p.emit('goAround',late?'late':wide?'wide':'fast');
     return true;
   }
+  const damage=Math.round(!gear?24+17*load:collapsed?16+29*(load-1.48):Math.max(0,load-1.09)*28);
+  const compression=clamp(.26+load*.58,.28,1);
+  const side=Math.sign(p.bank)||Math.sign(crossSpeed)||1;
+  r.touchdown={load,age:0,stroke,compression,peakCompression:compression,collapsed,fold:0,side,
+    gearUp:p.gearPose<.15,startHeight:landingContactHeight(p),damage:Math.min(damage,p.hull)};
+  p.x=x;p.z=z;p.clearance=landingContactHeight(p)-stroke*compression*p.gearPose;p.alt=field.alt+p.clearance;
+  if(damage){
+    p.hull=Math.max(0,p.hull-damage);p.damageFlash=collapsed?.59:.31;
+    if(!p.hull){p.damageFlash=.95;p.finish(false,gear?'hardLanding':'gear');return true;}
+  }
   r.phase='rollout';r.rollAlong=along;r.rollCross=cross;r.rollSpeed=relativeSpeed;r.crossSpeed=crossSpeed;
-  r.grade=velocity.sink<=2.8&&Math.abs(cross)<(field.deck?4:6)?'smooth':'firm';
-  p.x=x;p.z=z;p.alt=field.alt+WHEEL_HEIGHT;p.clearance=WHEEL_HEIGHT;
-  p.pitch=0;p.pathPitch=0;p.bank=0;p.baseBank=0;p.yaw=p.trackYaw=field.heading;
-  p.emit(field.deck?'wire':'touchdown');
+  r.wire=wire;
+  r.grade=collapsed?'emergency':damage?'hard':load<.54&&Math.abs(cross)<(field.deck?4:6)?'smooth':'firm';
+  p.speed=r.rollSpeed;p.pathPitch=0;p.yawRate=0;p.roll=null;p.boost=false;p.stalled=false;
+  p.highG=p.highAoa=p.lowSpeed=p.overspeed=false;
+  p.groundWarning=p.lowAltitude=p.bankWarning=p.sinkWarning=false;p.terrainTurn=0;
+  p.emit(wire?'wire':'touchdown',r.touchdown);
   return true;
 }
 
 export function rollToStop(p,dt,keys){
-  const r=p.recovery,field=r.nav.field;
+  const r=p.recovery,field=r.nav.field,touch=r.touchdown;
   const wet=Math.max(p.wetness,(p.weather?.kind==='sand'?.43:.62)*(p.weather?.intensity??0));
-  p.braking=field.deck||r.assisted||keys.has('KeyX');
-  const drag=(field.deck?126:p.braking?36:7.6)*(1-wet*(field.deck?.20:.45));
+  p.braking=r.wire||touch.collapsed||r.assisted||keys.has('KeyX');
+  const drag=(r.wire?126:touch.collapsed?76:p.braking?39:17)*(1-wet*(r.wire?.20:.45));
   r.rollSpeed=Math.max(0,r.rollSpeed-drag*dt);
   r.rollAlong+=r.rollSpeed*dt/9;
-  r.crossSpeed=approach(r.crossSpeed,0,3.4*(1-wet*.58),dt);
+  const keysSteer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
+  const steer=r.assisted||r.wire?0:keysSteer||(p.touchStick?.x??0);
+  const lateral=steer*(touch.collapsed?1.55:4.25)*clamp(r.rollSpeed/100,0,1);
+  r.crossSpeed=approach(r.crossSpeed,lateral,(r.wire?6:3.4)*(1-wet*.58),dt);
+  if(r.wire||r.rollSpeed<30)r.crossSpeed=approach(r.crossSpeed,0,4.3,dt);
   r.rollCross+=r.crossSpeed*dt;
+  touch.age+=dt;
+  touch.compression=clamp(.23+(touch.peakCompression-.23)*Math.exp(-4*touch.age)*Math.cos(9*touch.age),0,1);
+  touch.fold=touch.collapsed?clamp(touch.age/.48,0,1):0;
+  const ride=touch.startHeight-touch.stroke*touch.compression*p.gearPose;
+  const height=ride+(BELLY_HEIGHT-ride)*(touch.fold*touch.fold*(3-2*touch.fold));
   const pos=fieldPoint(field,r.rollAlong,r.rollCross);
-  Object.assign(p,pos,{alt:field.alt+WHEEL_HEIGHT,speed:r.rollSpeed,thrust:0,boost:false,gLoad:1});
+  const travelYaw=field.heading+clamp(Math.atan2(r.crossSpeed,Math.max(6,r.rollSpeed/9)),-.37,.37);
+  p.yaw+=angleDiff(travelYaw,p.yaw)*(1-Math.exp(-4.6*dt));p.trackYaw=travelYaw;
+  p.pitch=approach(p.pitch,touch.collapsed?-.045:0,5.8,dt);
+  p.bank=approach(p.bank,touch.fold*touch.side*.095,5.7,dt);p.baseBank=p.bank;
+  const load=1+touch.load*1.38*Math.exp(-7.5*touch.age);
+  Object.assign(p,pos,{alt:field.alt+height,clearance:height,speed:r.rollSpeed,thrust:0,boost:false,gLoad:load});
+  p.peakG=Math.max(p.peakG,load);
+  p.visionShade=approach(p.visionShade,0,5.4,dt);
   p.throttle=approach(p.throttle,210,4,dt);
-  if(r.rollAlong>=field.length||Math.abs(r.rollCross)>(field.deck?10:field.width*.52)){
-    p.damageFlash=.95;p.hull=0;p.finish(false,'overrun');
-  }else if(r.rollSpeed<=0){
+  const offSurface=field.deck?!onDeck(field,pos.x,pos.z):r.rollAlong>=field.length||Math.abs(r.rollCross)>field.width*.57;
+  if(offSurface){
+    const floor=p.heightAt(pos.x,pos.z);
+    const shoulder=!field.deck&&r.rollSpeed<=r.gearSpeed*.49&&r.rollAlong<field.length+20&&
+      Math.abs(r.rollCross)<field.width*.83&&Math.abs(floor-field.alt)<2;
+    if(!shoulder){p.damageFlash=.95;p.hull=0;p.finish(false,'overrun');return;}
+    r.rollSpeed=Math.max(0,r.rollSpeed-46*dt);p.speed=r.rollSpeed;p.alt=floor+height;
+  }
+  if(r.rollSpeed<=0&&(!touch.collapsed||touch.fold>=1)){
     r.phase='complete';p.finish(true);
   }
 }
@@ -259,7 +308,7 @@ export function retryApproach(p){
     wingLoss:null,wingStress:0,separation:0,highAoa:false,lowAltitude:false,groundWarning:false,bankWarning:false,
     gLoad:1,visionShade:0,stalled:false,damageFlash:0,roll:null,deathCause:'',hull:r.checkpointHull,
     engineState:'running',engineClock:0,throttle:315,boost:false,braking:false,gearDown:true,gearPose:1});
-  Object.assign(r,{phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0});
+  Object.assign(r,{phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0,touchdown:null,wire:false});
   p.clearance=p.alt-p.heightAt(p.x,p.z);
   p.releasePilot();updateRecovery(p);p.emit('approachRetry');
   return true;

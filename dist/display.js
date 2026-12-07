@@ -3,14 +3,14 @@ import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=free-flight-35';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=free-flight-35';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=free-bombs-34';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=landing-gear-36';
 import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=free-bombs-34';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=landing-gear-36';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=free-flight-35';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=free-flight-35';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=landing-gear-36';
 import {Scenery} from './scenery.js?v=free-flight-35';
 import {Coast} from './coast.js?v=free-flight-35';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
@@ -21,12 +21,32 @@ import {drawSupportF35} from './support-f35.js?v=free-bombs-34';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
-import {carrierAt} from './landing.js?v=carrier-28';
-import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=free-flight-35';
+import {carrierAt} from './landing.js?v=landing-gear-36';
+import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=landing-gear-36';
 import {blastWreckView,drawBombWorld,drawBombInterference,drawNuclearLighting,drawBombWreck} from './bomb-art.js?v=blast-cinematic-33';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
+function drawTouchdownTrail(c,v,cam,plane,reduced){
+  const r=plane.recovery,touch=r?.touchdown;
+  if(!touch||r.phase!=='rollout'||plane.speed<12||(!touch.collapsed&&touch.age>.9))return;
+  const sn=Math.sin(plane.trackYaw),cs=Math.cos(plane.trackYaw),alt=r.nav.field.alt;
+  const sparks=touch.collapsed&&touch.fold>.15;
+  const steps=reduced?7:sparks?24:15,opacity=c.globalAlpha,travel=plane.speed/9*.66;
+  c.save();
+  for(let i=0;i<steps;i++){
+    const t=(touch.age*(sparks?3.4:1.8)+i*.382)%1;
+    const lane=(i%2?1:-1)*(sparks?.35:1.13)+Math.sin(i*3.46)*t*(sparks?2.6:1.2);
+    const back=.9+t*travel,point=project({x:plane.x-back*sn+lane*cs,z:plane.z-back*cs-lane*sn,
+      alt:alt+.14+t*(1-t)*(sparks?2.6:3.6)},cam,v);
+    if(!point.visible||point.depth<2||point.x< -14||point.x>v.w+14||point.y< -14||point.y>v.h+14)continue;
+    c.globalAlpha=opacity*(1-t)*(sparks?.91:.44*clamp(1-touch.age/.95,0,1));
+    const width=clamp(v.f*(sparks?.13:.28+.25*t)/point.depth,1,sparks?4:10);
+    c.fillStyle=sparks?(i%3===0?'#fff3c2':'#f9894c'):'#c2c4c2';
+    c.fillRect(integer(point.x-width/2),integer(point.y),integer(width*(sparks?2.1:1)),integer(width));
+  }
+  c.restore();
+}
 const shadowOutline=[[0,6],[.8,2.1],[4.9,-1.1],[4.8,-1.9],[1.45,-1.3],[1.3,-3.2],
   [2.45,-4.35],[1.1,-4.15],[.6,-4.8],[-.6,-4.8],[-1.1,-4.15],[-2.45,-4.35],
   [-1.3,-3.2],[-1.45,-1.3],[-4.8,-1.9],[-4.9,-1.1],[-.8,2.1]];
@@ -284,7 +304,7 @@ export class Display {
     this.camera=cam;
     if(chase){
       chase.jet.viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera);
-      if(!menu&&!game.rear&&!this.orbiting&&!game.wingLoss&&!wreck)chase.sight=chaseSight(game,cam,v);
+      if(!menu&&!game.rear&&!this.orbiting&&!game.wingLoss&&!wreck&&!game.rollingOut)chase.sight=chaseSight(game,cam,v);
     }
     c.save();
     if(game.bombBay&&!this.reduce&&game.mode==='live'){
@@ -356,12 +376,15 @@ export class Display {
       this.drawProjectiles(game,cam,v,release);drawAirTracers(c,game,cam,v);this.drawEffects(game,cam,v,chase);
       if(!this.reduce&&!this.orbiting&&!wreck)this.airflow(game,v);
       drawWeatherParticles(c,cam,v,game.weather,!chase,profile.props,this.reduce);
+      drawTouchdownTrail(c,v,cam,game,this.reduce);
     }
     if(chase){
       if((!wreck||wreck.age<.19)&&!(game.mode==='lost'&&(this.impact||game.deathCause==='missile'))){
         const gear=game.raid&&!recovery?(game.raid.onGround?1:clamp(1-(game.time-game.raid.airborneAt-.8)/3,0,1)):game.gearPose;
+        const touch=recovery?.touchdown;
         drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
-          hook:Boolean(game.carrier&&recovery&&game.gearPose>.40),wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
+          gearCompression:touch?.compression,gearFold:touch?.fold,hook:Boolean(game.carrier&&recovery&&game.gearPose>.40),
+          wingLoss:game.wingLoss,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
           aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle},game.modelId);
       }
       if(chase.sight && game.mode==='live'){

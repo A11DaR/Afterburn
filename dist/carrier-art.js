@@ -1,6 +1,6 @@
 import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
 import {fillFace} from './intercept-scenery.js?v=carrier-28';
-import {deckHalfWidth} from './landing.js?v=carrier-28';
+import {deckHalfWidth} from './landing.js?v=landing-gear-36';
 
 export function oceanArt(base){
   const n=base.heights.length,terrain=new Uint8Array(n),fog=base.fog.slice();

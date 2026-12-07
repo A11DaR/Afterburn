@@ -12,8 +12,8 @@ import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=air-guns-29';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
 import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=free-flight-35';
-import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
+import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=landing-gear-36';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
@@ -312,7 +312,7 @@ export class Flight {
       const h=oh+(this.alt-oh)*k,deck=carrierAt(this,this.time-dt*(1-k));
       const overDeck=onDeck(deck,x,z),surface=overDeck?deck.alt:this.heightAt(x,z);
       const field=this.recovery?.field??deck;
-      if(this.recovery&&field&&h<=field.alt+WHEEL_HEIGHT&&oh>=field.alt+WHEEL_HEIGHT-.02){
+      if(this.recovery&&field&&h<=field.alt+landingContactHeight(this)&&oh>=field.alt+1.5){
         const s=Math.sin(field.heading),c=Math.cos(field.heading);
         if(touchLandingSurface(this,x,z,{forward:vx*s+vz*c,cross:vx*c-vz*s,sink:descent},deck))return;
       }

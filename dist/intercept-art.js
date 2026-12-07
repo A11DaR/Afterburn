@@ -632,7 +632,9 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const flap=opts.flapAngle??0,aileron=opts.aileronAngle??0,flapBend=bendDegrees(flap);
   const bends={[-FLAP]:flapBend,[FLAP]:flapBend,[-AILERON]:bendDegrees(flap*.20+aileron),
     [AILERON]:bendDegrees(flap*.20-aileron),[ELEVATOR]:bendDegrees(opts.elevatorAngle??0)};
-  const gear=cap(opts.gear||0,0,1),retraction=(1-gear)*Math.PI*.50;
+  const gear=cap(opts.gear||0,0,1),fold=opts.gearFold??0;
+  const compression=.43*(opts.gearCompression??0)+.16*fold;
+  const retraction=cap((1-gear)*Math.PI*.50+fold*1.16,0,Math.PI*.50);
   const cg=Math.cos(retraction),sg=Math.sin(retraction);
   const flicker=!opts.onFire||opts.reduced?0:Math.sin(Math.floor((opts.time||0)*12)*2.1);
   const fireLength=.91+flicker*.087,tailZ=model.design.motor?.[3];
@@ -656,9 +658,9 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
       const side=part===BAY_LEFT?-1:1,d=.188-u*side;
       u=side*(.188-d*cd);h-=d*sd;
     }
-    if((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<1){
+    if((part===NOSE_GEAR||part===MAIN_GEAR)&&(gear<1||compression>0||fold>0)){
       const nose=part===NOSE_GEAR,[py,pz]=nose?model.design.gear.nose:model.design.gear.main;
-      const dh=h-py,dz=z-pz,sine=nose?sg:-sg;
+      const dh=(h-py)*(1-compression),dz=z-pz,sine=nose?sg:-sg;
       h=py+dh*cg-dz*sine;z=pz+dh*sine+dz*cg;
     }
     const bend=bends[part];
