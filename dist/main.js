@@ -3,10 +3,10 @@ import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-2
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {drawAircraftCard} from './intercept-art.js?v=landing-gear-36';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=landing-gear-36';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=terrain-contact-37';
 import {loadArt} from './scenery.js?v=free-flight-35';
-import {Display} from './display.js?v=landing-gear-36';
-import {Radio} from './audio.js?v=landing-gear-36';
+import {Display} from './display.js?v=terrain-contact-37';
+import {Radio} from './audio.js?v=terrain-contact-37';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
@@ -16,7 +16,7 @@ import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=free-flight-35';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
 import {HangarScene} from './hangar-scene.js?v=landing-gear-36';
-import {bindHangar} from './hangar.js?v=landing-gear-36';
+import {bindHangar} from './hangar.js?v=terrain-contact-37';
 import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=free-flight-35';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
@@ -963,6 +963,8 @@ function onEvent(type,data) {
   }
   if(type==='awacs'&&radio.enabled){radio.tone(740,.055,.022,0,'triangle');radio.tone(988,.075,.016,.075,'triangle');}
   if(type==='info')info(data);
+  if(type==='terrainScrape')info(['Касание склона · корпус '+Math.round(data)+'%',
+    'Terrain scrape · hull '+Math.round(data)+'%'],1.8);
   if(type==='bombRelease')info(data==='nuclear'?['Ядерный заряд сброшен','Nuclear charge released']:['Бомба 500 кг сброшена','500 kg bomb released'],1.6);
   if(type==='nuclearLoss'){
     clearKeys();screen();

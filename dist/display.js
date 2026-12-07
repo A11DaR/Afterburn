@@ -10,7 +10,7 @@ import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28'
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=free-flight-35';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=landing-gear-36';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=terrain-contact-37';
 import {Scenery} from './scenery.js?v=free-flight-35';
 import {Coast} from './coast.js?v=free-flight-35';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
@@ -21,12 +21,35 @@ import {drawSupportF35} from './support-f35.js?v=free-bombs-34';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
-import {carrierAt} from './landing.js?v=landing-gear-36';
-import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=landing-gear-36';
+import {carrierAt} from './landing.js?v=terrain-contact-37';
+import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=terrain-contact-37';
 import {blastWreckView,drawBombWorld,drawBombInterference,drawNuclearLighting,drawBombWreck} from './bomb-art.js?v=blast-cinematic-33';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
+function drawTerrainScrape(c,v,cam,plane,reduced){
+  const contact=plane.terrainScrape;
+  if(!contact||plane.mode==='lost')return;
+  const age=plane.time-contact.at;
+  if(age>.72)return;
+  const sn=Math.sin(contact.heading),cs=Math.cos(contact.heading);
+  const count=reduced?9:21,opacity=c.globalAlpha,life=1-age/.72;
+  c.save();
+  for(let i=0;i<count;i++){
+    const seed=(i*.618)%1,back=seed*(3+19*age);
+    const lane=Math.sin(i*3.61)*(.65+age*3.7);
+    const x=contact.x-back*sn+lane*cs,z=contact.z-back*cs-lane*sn;
+    const spark=i%4===0&&age<.32;
+    const alt=plane.heightAt(x,z)+.28+seed*(.65+age*(spark?5:3.2));
+    const p=project({x,z,alt},cam,v);
+    if(!p.visible||p.depth<2||p.x< -10||p.x>v.w+10||p.y< -10||p.y>v.h+10)continue;
+    const size=clamp(v.f*(spark?.066:.10+age*.48)/p.depth,1,spark?3:9);
+    c.globalAlpha=opacity*life*(spark?.91:.44-seed*.19);
+    c.fillStyle=spark?(i%8===0?'#fff0b3':'#ff9b4f'):plane.ground?'#dcb783':'#bca993';
+    c.fillRect(integer(p.x-size/2),integer(p.y),integer(size*(spark?2:1)),integer(size));
+  }
+  c.restore();
+}
 function drawTouchdownTrail(c,v,cam,plane,reduced){
   const r=plane.recovery,touch=r?.touchdown;
   if(!touch||r.phase!=='rollout'||plane.speed<12||(!touch.collapsed&&touch.age>.9))return;
@@ -376,6 +399,7 @@ export class Display {
       this.drawProjectiles(game,cam,v,release);drawAirTracers(c,game,cam,v);this.drawEffects(game,cam,v,chase);
       if(!this.reduce&&!this.orbiting&&!wreck)this.airflow(game,v);
       drawWeatherParticles(c,cam,v,game.weather,!chase,profile.props,this.reduce);
+      drawTerrainScrape(c,v,cam,game,this.reduce);
       drawTouchdownTrail(c,v,cam,game,this.reduce);
     }
     if(chase){

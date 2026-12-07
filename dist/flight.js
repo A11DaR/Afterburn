@@ -8,12 +8,13 @@ import {MISSIONS} from './missions.js?v=free-flight-35';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=approach-30';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
+import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=air-guns-29';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
 import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=free-flight-35';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=landing-gear-36';
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=terrain-contact-37';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
@@ -86,7 +87,7 @@ export class Flight {
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
       speed:398,throttle:398,manualThrottle:null,boost:false,braking:false,flapAngle:0,aileronAngle:0,elevatorAngle:0,flapsExtended:false,
-      lastHitSide:0,clearance:55,groundWarning:false,warningIn:0,
+      lastHitSide:0,clearance:55,groundWarning:false,warningIn:0,terrainScrape:null,
       lowAltitude:false,bankWarning:false,terrainTurn:0,leftMargin:Infinity,rightMargin:Infinity,
       rear:false,lastSide:1,roll:null,deathCause:'',lock:0,lockId:null,seekX:0,seekY:0,
       aoa:3.4,highAoa:false,lowSpeed:false,overspeed:false,sinkWarning:false,
@@ -316,8 +317,10 @@ export class Flight {
         const s=Math.sin(field.heading),c=Math.cos(field.heading);
         if(touchLandingSurface(this,x,z,{forward:vx*s+vz*c,cross:vx*c-vz*s,sink:descent},deck))return;
       }
-      if(h<=surface+2){
-        this.x=x;this.z=z;this.alt=surface+2;this.clearance=2;this.hull=0;this.damageFlash=.95;
+      if(h<=surface+TERRAIN_CONTACT_HEIGHT){
+        if(!overDeck&&surface>=1&&scrapeTerrain(this,{x,z,alt:surface},{x:vx,y:climb,z:vz},dt))return;
+        this.x=x;this.z=z;this.clearance=TERRAIN_CONTACT_HEIGHT;this.alt=surface+this.clearance;
+        this.hull=0;this.damageFlash=.95;
         this.finish(false,overDeck?'deck':surface<1?'water':'terrain');return;
       }
     }
