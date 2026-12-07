@@ -17,7 +17,7 @@ const aviationNames={
   'ПЕХОТА':'INFANTRY','ТАНК':'TANK','РАКЕТНАЯ УСТАНОВКА':'MISSILE SITE',
   'Задание':'Phase','Волна':'Wave','Раунд':'Round','Сектор':'Sector',
   'Перехват':'Intercept','Патруль':'Patrol','Догфайт':'Dogfight','Штурмовка':'Ground Attack',
-  'Ночная разведка':'Night Recon','Полёт':'Flight','Бомбардировщик':'Heavy bomber','Учебная ракета':'Training missile'
+  'Свободный полёт':'Free Flight','Полёт':'Flight','Бомбардировщик':'Heavy bomber','Учебная ракета':'Training missile'
 };
 export const flightNameEnglish=value=>aviationNames[value]??value;
 export const flightName=value=>tr(value,flightNameEnglish(value));

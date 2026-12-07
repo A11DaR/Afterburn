@@ -26,7 +26,7 @@ const stormShelf=[...rainShelf,[-160,45,107,90,57],[-56,13,118,126,76],[65,-16,1
   [174,38,105,105,63],[139,25,176,199,26]];
 function approachingBank(cam,weather){
   const cover=weather?.cloudiness??0;
-  if(cover<.014||weather.kind==='sand')return null;
+  if(cover<.014||!weather.front||weather.kind==='sand')return null;
   const storm=weather.kind==='storm',heading=weather.frontHeading+.052*Math.sin(weather.time*.077);
   const sn=Math.sin(heading),cs=Math.cos(heading),distance=890-340*cover;
   const x=cam.x+sn*distance,z=cam.z+cs*distance,base=Math.max(159,cam.alt+39);

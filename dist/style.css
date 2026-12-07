@@ -214,7 +214,7 @@ h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:
 .shell.at-home .console{grid-template-rows:minmax(0,1fr) auto;border-radius:16px;overflow:hidden}
 .at-home .rail,.at-home .instruments,.at-home .controls,
 .at-home:not(.setup-open) .annunciators,.at-home:not(.setup-open) #profiles,
-.at-home:not(.setup-open) #profile-help{display:none}
+.at-home:not(.setup-open) #profile-help,.at-home:not(.setup-open) #control-tuning{display:none}
 .at-home .viewport{
   grid-row:1;display:grid;align-items:center;
   padding:clamp(18px,3.3vh,48px) clamp(15px,4.2vw,76px);border:0;background:#172330;
@@ -568,7 +568,7 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
   font:600 clamp(.72rem,.96vw,.86rem)/1.15 var(--mono)}
 .orbit-controls button{width:27px;height:26px;border:1px solid #647f7d;border-radius:2px;
   background:#233840;color:#e4f3e9;font:inherit;cursor:pointer;touch-action:manipulation}
-.orbit-controls button:is(:hover,:focus-visible,.held){background:#3b5b60;color:#fff}
+.orbit-controls button:is(:hover,:focus-visible,.held,[aria-pressed=true]){background:#3b5b60;color:#fff}
 .orbit-controls button:focus-visible{outline:2px solid #a6e2d4;outline-offset:1px}
 .orbit-controls span{padding:0 4px;white-space:nowrap}
 .orbit-controls[hidden]{display:none}
@@ -634,6 +634,32 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
   padding:0 26px 0 4px;background:#25334b;border:0;border-radius:5px;cursor:pointer;
 }
 .recon-chooser:focus-within{outline:2px solid #b9bfff;outline-offset:2px}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.free-flight-settings{margin-top:8px}
+.settings-grid label{
+  display:flex;flex-direction:column;justify-content:space-between;gap:4px;min-width:0;
+  color:#e2e9ee;font:600 .76rem/1.2 var(--sans);
+}
+.setup-altitude{grid-column:1/-1}
+.setting-label{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.setting-label output{color:#ffce94;white-space:nowrap;font-variant-numeric:tabular-nums}
+.settings-grid select{
+  width:100%;min-height:34px;padding:3px 6px;border:1px solid #647799;border-radius:4px;
+  background:#25334b;color:#f0f2fe;font:650 .83rem var(--sans);
+}
+.settings-grid input[type=range]{width:100%;min-width:0;height:24px;margin:0;accent-color:#ffc28a;cursor:pointer}
+.settings-grid :is(input,select):focus-visible,.control-tuning summary:focus-visible{outline:2px solid #ffce94;outline-offset:2px}
+.control-tuning{
+  margin:8px 0 0;border:1px solid #68827e8f;border-radius:5px;background:#14252ae8;color:#e1ebe8;
+}
+.control-tuning summary{min-height:30px;padding:6px 9px;cursor:pointer;font:650 .79rem/1.35 var(--sans)}
+.control-tuning[open] summary{border-bottom:1px solid #68827e70}
+.tuning-grid{padding:9px}
+.settings-reset{
+  grid-column:1/-1;justify-self:start;padding:5px 9px;border:1px solid #657c79;border-radius:4px;
+  background:#23343a;color:#d7e6df;font:600 .76rem var(--sans);
+}
+.settings-reset:hover{border-color:#b0c5ba;background:#30484c}
 .recon-audio{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
 .recon-track{
   display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:4px 7px;border:1px solid #647799;
@@ -785,10 +811,12 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .touch-mode .radar-alt{top:41px;right:7px}
 .touch-mode .orbit-controls{
   bottom:var(--touch-edge);left:auto;
-  right:max(calc(50% - 73px),calc(var(--touch-edge) + var(--combat-width) + 8px));
+  right:max(calc(50% - 96px),calc(var(--touch-edge) + var(--combat-width) + 8px));
   border-radius:6px;padding:2px;
 }
 .touch-mode .orbit-controls button{width:44px;height:44px}
+.touch-mode .settings-grid select,.touch-mode .control-tuning summary,.touch-mode .settings-reset{min-height:44px}
+.touch-mode .settings-grid input[type=range]{height:34px}
 .touch-mode .orbit-controls span{
   position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);padding:3px 5px;
   border:1px solid #78938e9c;border-radius:3px;background:#14232bd9;font-size:.72rem;

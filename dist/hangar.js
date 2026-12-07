@@ -1,14 +1,14 @@
-import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=pixel-20';
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=free-flight-35';
 import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=free-bombs-34';
-import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
+import {RECON_AIRFRAMES} from './recon.js?v=free-flight-35';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {INTERCEPTORS} from './intercept.js?v=approach-30';
+import {INTERCEPTORS} from './intercept.js?v=free-flight-35';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {missileStations} from './missile-stores.js?v=night-13';
-import {Flight} from './flight.js?v=free-bombs-34';
-import {MISSIONS} from './missions.js?v=mobile-24';
+import {Flight} from './flight.js?v=free-flight-35';
+import {MISSIONS} from './missions.js?v=free-flight-35';
 import {angleDiff} from './geometry.js?v=camera-4';
-import {tr,flightName,interfaceLanguage} from './interface.js?v=type-21';
+import {tr,flightName,interfaceLanguage} from './interface.js?v=free-flight-35';
 
 const ids=Object.keys(AIRCRAFT_DOSSIERS);
 const modeName=mode=>flightName(MISSIONS[mode].name);

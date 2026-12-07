@@ -86,8 +86,8 @@ export const AIRCRAFT_DOSSIERS={
     ],
     fact:["Израильские ВВС выбрали для самолёта имя Adir, что на иврите означает «могучий».",
       "Israel’s air force chose its own name for the jet. Adir means “mighty one” in Hebrew."],
-    play:['Доступен для свободного полёта в ночной разведке. В других вылетах может появиться как самолёт поддержки.',
-      'Flyable in Night Recon and can appear as a support aircraft in other sorties.'],
+    play:['Доступен в свободном полёте. В других вылетах может появиться как самолёт поддержки.',
+      'Flyable in Free Flight and can appear as a support aircraft in other sorties.'],
     sources:[
       [airforce(478441,'f-35a-lightning-ii-conventional-takeoff-and-landing-variant'),...usaf],
       ['https://www.lockheedmartin.com/f35/global-enterprise/israel.html','Lockheed Martin · Adir'],
@@ -253,8 +253,8 @@ export const AIRCRAFT_DOSSIERS={
     history:[
       ['Бомбардировщик появился в AFTERBURN вместе с высотным перехватом. Пока игрок набирает высоту, тяжёлый самолёт с двумя истребителями сопровождения уходит к границе. Его маршрут задаёт темп всей миссии.',
         'The bomber came to AFTERBURN with the high-altitude intercept mission. While the player climbs, the heavy aircraft and its two escorts head toward the border. Its route sets the pace of the whole sortie.'],
-      ['В «Ночной разведке» игрок уже сам садится за его штурвал. На тяжёлом борту даже знакомый пролив ощущается иначе, потому что каждый вираж занимает больше времени.',
-        'Night Recon puts the player at the bomber’s controls. In a heavy aircraft, even the familiar strait feels different as each turn takes longer.']
+      ['В свободном полёте игрок уже сам садится за его штурвал. На тяжёлом борту даже знакомый пролив ощущается иначе, потому что каждый вираж занимает больше времени.',
+        'Free Flight puts the player at the bomber’s controls. In a heavy aircraft, even the familiar strait feels different as each turn takes longer.']
     ],
     fact:["Длинное стреловидное крыло и четыре отдельных двигателя под ним задают силуэт вымышленной машины. По этим признакам её легко узнать в ангаре и среди двухмоторных истребителей сопровождения в перехвате.",
       "The fictional bomber has a long swept wing with four separate engine nacelles underneath. That silhouette makes it easy to pick out in the hangar and among the twin-engine escorts in Intercept."],

@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=bomber-31">
+<link rel="stylesheet" href="style.css?v=free-flight-35">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -45,7 +45,7 @@
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="MiG-25 cockpit view" aria-describedby="flight-help"></canvas>
       <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
-      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
+      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. 4 включает вид снизу. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. R — ракета, E — пулемёт, F — ловушки. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Press 4 for the underside view. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. R fires a missile, E fires the gun, and F deploys flares. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">AMBER STRAIT</span></div>
@@ -57,7 +57,7 @@
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Догфайт">Dogfight</b><small data-ru="Дуэли 1 × 1">One-on-one duels</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Патруль">Patrol</b><small data-ru="С авианосца">Carrier sortie</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="desert"><span><canvas data-tile="desert" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Штурмовка">Ground Attack</b><small data-ru="Три сектора пустыни">Three desert sectors</small></span></span></label>
-          <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Ночная разведка">Night Recon</b><small data-ru="Свободный полёт · весь парк">Free flight · Full fleet</small></span></span></label>
+          <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Свободный полёт">Free Flight</b><small data-ru="Весь парк · своя погода">Full fleet · Custom weather</small></span></span></label>
         </fieldset>
         <fieldset id="aircraft-options" class="aircraft-options"><legend data-ru="Самолёт перехвата">Interceptor</legend>
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="МиГ-25">MiG-25</b><small data-ru="Разгон · 4 Р-40">Speed · 4 R-40</small></span></span></label>
@@ -77,10 +77,10 @@
           <label><input type="radio" name="strike-aircraft" value="su25"><span><canvas data-plane="su25" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-25 Frogfoot">Su-25 Frogfoot</b><small data-ru="4 × Х-25МЛ · 1000 км/ч">4 × Kh-25ML · 1,000 km/h</small></span></span></label>
         </fieldset>
         <fieldset id="recon-options" class="recon-options" hidden>
-          <legend data-ru="Самолёт ночного вылета">Aircraft for night flight</legend>
+          <legend data-ru="Самолёт">Aircraft</legend>
           <div class="recon-chooser">
             <canvas id="recon-preview" width="94" height="46" aria-hidden="true"></canvas>
-            <select id="recon-aircraft" aria-label="Aircraft for night flight" data-ru-label="Самолёт ночного вылета">
+            <select id="recon-aircraft" aria-label="Free flight aircraft" data-ru-label="Самолёт свободного полёта">
               <optgroup label="Fighters" data-ru-group="Истребители">
                 <option value="f18">F/A-18E Super Hornet</option>
                 <option value="f16">F-16C Viper</option>
@@ -101,6 +101,29 @@
               </optgroup>
             </select>
           </div>
+          <div class="settings-grid free-flight-settings" id="free-flight-settings" role="group" aria-label="Free flight setup" data-ru-label="Настройки свободного полёта">
+            <label class="setup-altitude">
+              <span class="setting-label"><span data-ru="Высота старта">Start altitude</span><output for="recon-altitude" id="recon-altitude-value" aria-hidden="true">500 m</output></span>
+              <input id="recon-altitude" type="range" min="300" max="10000" step="100" value="500" aria-label="Start altitude" data-ru-label="Высота старта">
+            </label>
+            <label>
+              <span data-ru="Время суток">Time of day</span>
+              <select id="recon-light">
+                <option value="night" selected data-ru="Ночь">Night</option>
+                <option value="day" data-ru="День">Day</option>
+              </select>
+            </label>
+            <label>
+              <span data-ru="Погода">Weather</span>
+              <select id="recon-weather">
+                <option value="forecast" selected data-ru="По прогнозу">Forecast</option>
+                <option value="clear" data-ru="Ясно">Clear</option>
+                <option value="fog" data-ru="Туман">Fog</option>
+                <option value="rain" data-ru="Дождь">Rain</option>
+                <option value="storm" data-ru="Гроза">Thunderstorm</option>
+              </select>
+            </label>
+          </div>
           <div class="recon-audio">
             <button class="recon-track" id="night-pick" type="button"><canvas data-icon="music" width="16" height="16" aria-hidden="true"></canvas><span data-ru="Выбрать свой трек">Choose local track</span></button>
             <input id="night-file" type="file" accept="audio/*" hidden>
@@ -113,6 +136,28 @@
           <label><input type="radio" name="profile" value="classic"><span data-ru="Классика">Classic</span></label>
         </fieldset>
         <small id="profile-help" class="profile-help"></small>
+        <details class="control-tuning" id="control-tuning" hidden>
+          <summary data-ru="Настроить управление">Tune controls</summary>
+          <div class="settings-grid tuning-grid">
+            <label>
+              <span class="setting-label"><span data-ru="Крен и вираж">Roll and turn</span><output for="tuning-roll" aria-hidden="true">100%</output></span>
+              <input id="tuning-roll" data-tuning="roll" type="range" min="50" max="150" step="5" value="100" aria-label="Roll and turn" data-ru-label="Крен и вираж">
+            </label>
+            <label>
+              <span class="setting-label"><span data-ru="Тангаж">Pitch</span><output for="tuning-pitch" aria-hidden="true">100%</output></span>
+              <input id="tuning-pitch" data-tuning="pitch" type="range" min="50" max="150" step="5" value="100" aria-label="Pitch" data-ru-label="Тангаж">
+            </label>
+            <label>
+              <span class="setting-label"><span data-ru="Мёртвая зона стика">Stick dead zone</span><output for="tuning-dead-zone" aria-hidden="true">12%</output></span>
+              <input id="tuning-dead-zone" data-tuning="deadZone" type="range" min="0" max="35" value="12" aria-label="Stick dead zone" data-ru-label="Мёртвая зона стика">
+            </label>
+            <label>
+              <span class="setting-label"><span data-ru="Помощь по горизонту">Level flight assist</span><output for="tuning-level" aria-hidden="true">100%</output></span>
+              <input id="tuning-level" data-tuning="level" type="range" min="0" max="100" step="5" value="100" aria-label="Level flight assist" data-ru-label="Помощь по горизонту">
+            </label>
+            <button class="settings-reset" id="reset-tuning" type="button" data-ru="Сбросить настройки">Reset to defaults</button>
+          </div>
+        </details>
         <div class="menu-actions"><button class="primary" type="button" id="launch" disabled><canvas data-icon="play" width="12" height="12" aria-hidden="true"></canvas><span id="launch-text">Loading…</span><kbd aria-hidden="true">↵</kbd></button>
           <button type="button" id="school" class="secondary school" disabled data-ru="Лётная школа">Flight School</button>
           <button type="button" id="restart" class="secondary" hidden>Restart</button><button type="button" id="briefing" class="secondary" hidden data-ru="Выбор режима">Mission select</button></div>
@@ -206,6 +251,7 @@
         <button type="button" data-code="Digit1" aria-keyshortcuts="1" aria-label="Rotate camera left by 45°" data-ru-label="Камера на 45° влево" title="Camera left (1)" data-ru-title="Камера влево (1)">1</button>
         <button type="button" data-code="Digit2" aria-keyshortcuts="2" aria-label="Return camera behind the aircraft" data-ru-label="Вернуть камеру за самолёт" title="Camera behind aircraft (2)" data-ru-title="Камера за самолётом (2)">2</button>
         <button type="button" data-code="Digit3" aria-keyshortcuts="3" aria-label="Rotate camera right by 45°" data-ru-label="Камера на 45° вправо" title="Camera right (3)" data-ru-title="Камера вправо (3)">3</button>
+        <button type="button" id="orbit-below" data-code="Digit4" aria-keyshortcuts="4" aria-label="View from below" data-ru-label="Вид снизу" aria-pressed="false" title="View from below (4)" data-ru-title="Вид снизу (4)">↓</button>
         <span id="orbit-angle" role="status">Behind</span>
       </div>
       <div class="radar-alt" id="radar-alt" role="group" aria-label="Height above ground" hidden>
@@ -244,7 +290,7 @@
     <span class="home-hint" id="home-hint">Fly with mouse or WASD</span>
     <div class="home-options">
       <button type="button" id="hangar-open" aria-haspopup="dialog" aria-controls="aircraft-hangar" data-ru="Ангар">Hangar</button>
-      <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles warning-lamps"><span aria-hidden="true">≡</span><span data-ru="Управление и сигналы">Controls &amp; warnings</span></button>
+      <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles control-tuning warning-lamps"><span aria-hidden="true">≡</span><span data-ru="Управление и сигналы">Controls &amp; warnings</span></button>
       <button type="button" id="share-game" hidden>Share game</button>
       <span class="sr-only" id="share-result" role="status"></span>
     </div>
@@ -320,6 +366,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=free-bombs-34"></script>
+<script type="module" src="main.js?v=free-flight-35"></script>
 </body>
 </html>

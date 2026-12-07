@@ -3,6 +3,7 @@ import {clamp,project} from './geometry.js?v=camera-4';
 const veils={
   rain:['#304454','#748999cb','#42596c59'],
   storm:['#232940','#555d78e9','#42506c8c'],
+  fog:['#9eadad00','#abbcbdf2','#bdc8c6b5'],
   sand:['#9a6545e2','#dcad76ef','#9b694b9c'],
   night:['#141b2a','#2b344be0','#25304778']
 };
@@ -12,10 +13,10 @@ const wrap=(value,span)=>((value%span)+span)%span;
 
 export function weatherVisibility(weather,range){
   if(!weather)return 1;
-  const sand=weather.kind==='sand';
+  const sand=weather.kind==='sand',fog=weather.kind==='fog';
   const cloud=weather.cloudiness??0,intensity=weather.intensity;
-  const obscured=(sand?.85:.62)*intensity+(sand?.25:.12)*cloud*(1-intensity);
-  return 1-obscured*clamp((range-72)/(sand?330:550),0,1);
+  const obscured=(sand?.85:fog?.84:.62)*intensity+(sand?.25:.12)*cloud*(1-intensity);
+  return 1-obscured*clamp((range-72)/(sand?330:fog?380:550),0,1);
 }
 
 function lightning(ctx,cam,v,weather,opacity){
@@ -46,10 +47,12 @@ function lightning(ctx,cam,v,weather,opacity){
 export function drawWeatherVeil(ctx,cam,v,weather,night,reduced){
   if(!weather?.cloudiness)return;
   const {kind,intensity,cloudiness,flash}=weather;
-  const colors=veils[night?'night':kind],horizon=clamp(v.cy+Math.tan(cam.pitch)*v.f,v.h*.23,v.h*.74);
+  const fog=kind==='fog',colors=veils[fog?'fog':night?'night':kind];
+  if(!colors)return;
+  const horizon=clamp(v.cy+Math.tan(cam.pitch)*v.f,v.h*.23,v.h*.74);
   const haze=ctx.createLinearGradient(0,0,0,v.h);
   haze.addColorStop(0,colors[0]);haze.addColorStop(horizon/v.h,colors[1]);haze.addColorStop(1,colors[2]);
-  ctx.save();ctx.globalAlpha*=(kind==='sand'?.29:.21)*cloudiness+(kind==='rain'?.61:kind==='sand'?.67:.75)*intensity;
+  ctx.save();ctx.globalAlpha*=(kind==='sand'?.29:.21)*cloudiness+(kind==='rain'?.61:kind==='sand'?.67:fog?.72:.75)*intensity;
   ctx.fillStyle=haze;ctx.fillRect(0,0,v.w,v.h);
   if(kind==='sand'){
     const center=project({bearing:weather.frontHeading,elev:-.015,range:900},cam,v);
@@ -81,7 +84,7 @@ export function drawWeatherParticles(ctx,cam,v,weather,cockpit,quality,reduced){
   if(!weather)return;
   const {kind,intensity,gust,time,windX,windZ}=weather;
   if(intensity<.025&&gust<.36)return;
-  const sand=kind==='sand',wet=kind==='rain'||kind==='storm',precip=intensity>.025;
+  const sand=kind==='sand',wet=kind==='rain'||kind==='storm',precip=(sand||wet)&&intensity>.025;
   const count=Math.round((precip?(sand?166:wet?139:0)*(intensity*.72+.28):18*gust)*quality*(reduced?.48:1));
   const crosswind=windX*Math.cos(cam.yaw)-windZ*Math.sin(cam.yaw);
   const motion=reduced?.45:1,clock=time*motion,cos=Math.cos(cam.bank),sin=Math.sin(cam.bank);

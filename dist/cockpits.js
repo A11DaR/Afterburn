@@ -1,4 +1,4 @@
-import {tr,flightName,PIXEL_FONT} from './interface.js?v=type-21';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {angleDiff,clamp,headingDegrees} from './geometry.js?v=camera-4';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 

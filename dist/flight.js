@@ -1,17 +1,17 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=approach-30';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=carrier-28';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=approach-30';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=free-flight-35';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {MISSIONS} from './missions.js?v=carrier-28';
-import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
+import {MISSIONS} from './missions.js?v=free-flight-35';
+import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=approach-30';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {missileStation} from './missile-stores.js?v=night-13';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=air-guns-29';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
-import {RECON_AIRFRAMES,beginRecon} from './recon.js?v=approach-30';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=free-flight-35';
 import {WHEEL_HEIGHT,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=carrier-28';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
@@ -44,11 +44,14 @@ export class Flight {
       const deck=carrierAt(this);
       return onDeck(deck,x,z)?deck.alt:this.heightAt(x,z);
     };
-    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';this.profile='arcade';this.mode='ready';this.clear();
+    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';
+    this.reconSettings=reconSetup();this.controlTuning=controlTuning();
+    this.profile='arcade';this.mode='ready';this.clear();
   }
   get mission(){return MISSIONS[this.missionId];}
   get duelFrame(){return this.duelAirframe??null;}
   get night(){return this.missionId==='night'&&!this.lesson;}
+  get nightLighting(){return this.night&&this.reconSettings.light==='night';}
   get modelId(){return this.night?this.nightAircraft:this.ground?this.strikeAircraft:this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.strikeFrame??this.airframe??this.duelFrame;}
   get missileName(){return missileStation(this.modelId,this.rockets)?.type.name??this.equipment?.store??'AIM-9X';}
@@ -60,9 +63,14 @@ export class Flight {
   get rollingOut(){return this.recovery?.phase==='rollout';}
   get engineFire(){return this.engineState==='fire'||this.engineState==='isolated';}
   get enginePowered(){return this.engineState==='running'||this.engineState==='fire';}
+  get levelAssist(){return this.controlTuning.level??(this.profile==='arcade'||this.raid?1:0);}
   setProfile(id){
     if(!['ready','paused'].includes(this.mode)||!['arcade','classic'].includes(id))return false;
     this.profile=id;this.releasePilot();return true;
+  }
+  setControlTuning(settings){
+    if(this.mode!=='ready'&&this.mode!=='paused')return false;
+    this.controlTuning=controlTuning(settings);this.releasePilot();return true;
   }
   releasePilot(){
     this.pointerAim=null;this.touchStick=null;this.mouseGun=false;this.assistSide=0;this.assistPull=0;
@@ -109,6 +117,10 @@ export class Flight {
     if(this.mode!=='ready'||!Object.hasOwn(RECON_AIRFRAMES,id))return false;
     this.nightAircraft=id;return true;
   }
+  setReconSettings(settings){
+    if(this.mode!=='ready')return false;
+    this.reconSettings=reconSetup(settings);return true;
+  }
   toggleClimb(){return !this.recovery&&toggleDirector(this);}
   toggleGear(){return toggleGear(this);}
   toggleApproach(){return toggleApproach(this);}
@@ -144,7 +156,7 @@ export class Flight {
       }
       this.spawnWave();
     }
-    this.weather?.start(id,this.yaw,restartPlan);
+    this.weather?.start(id,this.yaw,restartPlan,id==='night'?this.reconSettings.weather:'forecast',this.alt*METRES_PER_UNIT);
     this.emit('start');
   }
   startTraining(){
@@ -252,6 +264,8 @@ export class Flight {
       side ||= this.touchStick?.x??0;
       vertical ||= this.touchStick?.y??0;
     }
+    side=clamp(side*this.controlTuning.roll,-1,1);
+    vertical=clamp(vertical*this.controlTuning.pitch,-1,1);
     if(this.raid)vertical=directorPitch(this,manualPitch,vertical);
     if(Math.abs(side)>.04)this.lastSide=Math.sign(side);
     this.rear=keys.has('KeyC');
@@ -271,9 +285,9 @@ export class Flight {
     if(this.braking&&!wasBraking)this.emit('brake');
     if(keys.has('KeyQ')&&!aileron&&!this.roll)this.startRoll();
     const levelFlight=!pathControl&&!(this.recovery?.phase==='final'&&this.gearDown)&&
-      (this.profile==='arcade'||Boolean(this.raid))&&!this.raid?.director&&!this.pointerAim&&
-      !manualPitch&&Math.abs(this.keyPull)<.10&&Math.abs(this.touchStick?.y??0)<.04;
-    advanceAirframe(this,dt,side,vertical,aileron,lever!==null&&keyboardBoost?1:lever,levelFlight,pathControl);
+      !this.raid?.director&&!this.pointerAim&&!manualPitch&&Math.abs(this.keyPull)<.10&&Math.abs(this.touchStick?.y??0)<.04;
+    advanceAirframe(this,dt,side,vertical,aileron*this.controlTuning.roll,lever!==null&&keyboardBoost?1:lever,
+      levelFlight?this.levelAssist:0,pathControl);
     if(!this.flapsExtended&&this.flapAngle>=8){this.flapsExtended=true;this.emit('flapDown');}
     if(this.flapsExtended&&this.flapAngle<=3){this.flapsExtended=false;this.emit('flapUp');}
     if(Math.abs(this.gLoad)>WING_LIMIT && this.wingStress>=1){

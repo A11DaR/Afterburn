@@ -1,4 +1,4 @@
-import {SANDSTORM_CHANCE} from './weather.js?v=mobile-24';
+import {SANDSTORM_CHANCE} from './weather.js?v=free-flight-35';
 
 const sandstormOdds=Math.round(SANDSTORM_CHANCE*100)+'%';
 
@@ -15,7 +15,7 @@ export const MISSIONS={
   desert:{name:'Штурмовка',stages:[6,7,8],stageName:'Сектор',title:'СУХОЙ<br>РУБЕЖ',
     briefing:'Зачисти три сектора с двумя ведомыми и вернись на аэродром. Уходи от ракет ловушками, от танковых снарядов манёвром. Шанс бури — '+sandstormOdds+'.',
     briefingEn:'Clear three sectors with two wingmen and return to the airfield. Use flares against missiles and maneuver away from tank rounds. Sandstorm chance: '+sandstormOdds+'.',rockets:0,flares:7},
-  night:{name:'Ночная разведка',stages:[],stageName:'Полёт',
+  night:{name:'Свободный полёт',stages:[],stageName:'Полёт',
     briefing:'Свободный полёт над проливом. Млечный Путь появляется выше 1,2 км. R — пуск без захвата, E — пушка. Боезапас бесконечный.',
     briefingEn:'Free flight over the strait. The Milky Way appears above 1.2 km. R fires without lock and E fires the gun. Unlimited ammo.',rockets:4,flares:6}
 };

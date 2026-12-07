@@ -66,7 +66,7 @@ function engineThrust(p,dt,lever){
   return p.thrust*(1-.74*p.separation)*Math.cos((p.aoa-INCIDENCE)*RAD);
 }
 
-export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=false,landing=null){
+export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=0,landing=null){
   const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
   const handling=(a??duel)?.handling??1, stall=(a??duel)?.stall??18;
   const gear=p.gearPose??0;
@@ -97,7 +97,8 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     const wantedRate=landing?.desiredRate??clamp(((p.levelAltitude??p.alt)-p.alt)*.28,-6,6);
     const acceleration=(wantedRate-verticalRate)*(landing?1.82:1.25);
     const correction=clamp(acceleration*9/(gravity*cb*pathCos),landing?-.88:-.56,landing?1.15:.62);
-    targetAlpha=clamp((trimG+correction)/liftPerDegree,-safeAlpha,safeAlpha);
+    const assistedAlpha=clamp((trimG+correction)/liftPerDegree,-safeAlpha,safeAlpha);
+    targetAlpha+=(assistedAlpha-targetAlpha)*(landing?1:levelFlight);
     elevator=clamp((targetAlpha-trim)*Math.pow(Math.max(.22,q),gearing)/(handling*18.4),-1,1);
   }else p.levelAltitude=null;
   if(p.profile==='arcade'){

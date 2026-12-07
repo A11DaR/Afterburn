@@ -1,4 +1,4 @@
-import {tr,PIXEL_FONT} from './interface.js?v=type-21';
+import {tr,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {clamp,project} from './geometry.js?v=camera-4';
 
 const TAU=2*Math.PI;

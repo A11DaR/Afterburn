@@ -1,5 +1,11 @@
 import {clamp} from './geometry.js?v=camera-4';
-import {pointFromScreen} from './pilot-assist.js?v=smooth-flight-27';
+import {pointFromScreen} from './pilot-assist.js?v=free-flight-35';
+
+export function stickAxes(dx,dy,radius,deadZone=.12){
+  const length=Math.hypot(dx,dy);
+  const gain=clamp((length/radius-deadZone)/(1-deadZone),0,1),scale=length?gain/length:0;
+  return {x:dx*scale,y:-dy*scale};
+}
 
 export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
@@ -14,11 +20,9 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
     p.pointerAim=pointFromScreen(p,display.camera,v,x,y);
   }
   function slide(e){
-    const dx=e.clientX-originX,dy=e.clientY-originY,rad=44;
-    const length=Math.hypot(dx,dy),gain=clamp((length-4)/(rad-4),0,1);
-    const x=length?dx/length*gain:0,y=length?dy/length*gain:0;
-    p.touchStick={x,y:-y};
-    stick.style.setProperty('--knob-x',(x*25)+'px');stick.style.setProperty('--knob-y',(y*25)+'px');
+    const axes=stickAxes(e.clientX-originX,e.clientY-originY,44,p.controlTuning?.deadZone);
+    p.touchStick=axes;
+    stick.style.setProperty('--knob-x',axes.x*25+'px');stick.style.setProperty('--knob-y',-axes.y*25+'px');
   }
   world.addEventListener('pointerdown',e=>{
     lastDevice=e.pointerType;
@@ -71,13 +75,11 @@ export function bindFlightStick(stick,p,active){
   let pointer=null,centerX=0,centerY=0,radius=1;
   function move(e){
     if(e.pointerId!==pointer)return;
-    const dx=e.clientX-centerX,dy=e.clientY-centerY,length=Math.hypot(dx,dy);
-    const gain=clamp((length/radius-.12)/.88,0,1),scale=length?gain/length:0;
-    const x=dx*scale,y=dy*scale;
+    const axes=stickAxes(e.clientX-centerX,e.clientY-centerY,radius,p.controlTuning?.deadZone);
     p.pointerAim=null;
-    p.touchStick={x,y:-y};
-    stick.style.setProperty('--knob-x',x*radius*.64+'px');
-    stick.style.setProperty('--knob-y',y*radius*.64+'px');
+    p.touchStick=axes;
+    stick.style.setProperty('--knob-x',axes.x*radius*.64+'px');
+    stick.style.setProperty('--knob-y',-axes.y*radius*.64+'px');
   }
   function clear(){
     const id=pointer;pointer=null;

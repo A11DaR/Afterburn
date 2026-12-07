@@ -1,26 +1,26 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=approach-30';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=free-flight-35';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
 import {drawAircraftCard} from './intercept-art.js?v=free-bombs-34';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=free-bombs-34';
-import {loadArt} from './scenery.js?v=approach-30';
-import {Display} from './display.js?v=free-bombs-34';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=free-flight-35';
+import {loadArt} from './scenery.js?v=free-flight-35';
+import {Display} from './display.js?v=free-flight-35';
 import {Radio} from './audio.js?v=blast-cinematic-33';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=carrier-28';
+import {WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=nuclear-32';
-import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=smooth-flight-27';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=free-flight-35';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
 import {HangarScene} from './hangar-scene.js?v=free-bombs-34';
-import {bindHangar} from './hangar.js?v=free-bombs-34';
-import {RECON_AIRFRAMES} from './recon.js?v=approach-30';
-import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=type-21';
-import {SortieWeather} from './weather.js?v=mobile-24';
-import {weatherVisibility} from './weather-art.js?v=forecast-23';
+import {bindHangar} from './hangar.js?v=free-flight-35';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=free-flight-35';
+import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
+import {SortieWeather} from './weather.js?v=free-flight-35';
+import {weatherVisibility} from './weather-art.js?v=free-flight-35';
 
 const el=id=>document.getElementById(id);
 const ui=Object.fromEntries(['shell','viewport','world','menu','kicker','mission-title','brief','launch','launch-text','restart','notice','threat','threat-time','threat-action','threat-bearing','rear-label','ground-alert','speed','powerbar','lock-status','status','lamp','wave','kills','hull','healthbar','missiles','ammo','flares','sound','pause','full'].map(id=>[id,el(id)]));
@@ -41,7 +41,7 @@ let lastDraw=0,nextDraw=0,nightWarmPending=false;
 const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'),touchMode.matches);
 const weatherStatus=el('weather-status'),weatherForecast=el('weather-forecast'),forecastCopy=el('forecast-copy');
 const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],cloud:['ОБЛАКА','CLOUD BANK'],dust:['ПЫЛЬ','DUST FRONT'],
-  rain:['ДОЖДЬ','RAIN'],downpour:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
+  fog:['ТУМАН','FOG'],rain:['ДОЖДЬ','RAIN'],downpour:['ЛИВЕНЬ','DOWNPOUR'],storm:['ГРОЗА','STORM'],sand:['БУРЯ','SANDSTORM']};
 const forecastConditions={rain:['Низкие облака, затем ливень','Low clouds, then heavy rain'],
   storm:['Растущие тучи, ожидается гроза','Tall clouds, thunderstorm expected'],
   sand:['Пыль на горизонте, возможна буря','Dust on the horizon, sandstorm possible']};
@@ -52,6 +52,8 @@ try{
   game.selectStrikeAircraft(localStorage.getItem('afterburn-strike-aircraft'));
   game.selectReconAircraft(localStorage.getItem('afterburn-recon-aircraft'));
 }catch{}
+try{game.setReconSettings(JSON.parse(localStorage.getItem('afterburn-free-flight')));}catch{}
+try{game.setControlTuning(JSON.parse(localStorage.getItem('afterburn-control-tuning')));}catch{}
 const selectedPlane=()=>game.night?RECON_AIRFRAMES[game.nightAircraft]:game.equipment??(game.mode!=='ready'?null:game.missionId==='intercept'
   ?INTERCEPTORS[game.interceptAircraft]:game.missionId==='dogfight'?DUEL_AIRFRAMES[game.duelAircraft]:
     game.missionId==='desert'?STRIKE_AIRFRAMES[game.strikeAircraft]:null);
@@ -137,6 +139,8 @@ function stepSupport(){
   if(age>=SUPPORT_DURATION){supportRun=null;game.supportJet=null;paintSupport();}
 }
 const profileOptions=el('profiles'),profiles=[...profileOptions.querySelectorAll('input')];
+const tuningDetails=el('control-tuning');
+const tuningRows=[...tuningDetails.querySelectorAll('[data-tuning]')].map(input=>[input,input.closest('label').querySelector('output')]);
 try{game.setProfile(localStorage.getItem('afterburn-controls')??'arcade');}catch{}
 const touchControls=el('touch-controls');
 const touchButtons=new Map([...touchControls.querySelectorAll('[data-action]')].map(b=>[b.dataset.action,b]));
@@ -195,12 +199,29 @@ function profileState(){
   for(const input of profiles)input.checked=input.value===game.profile;
   ui.shell.classList.toggle('arcade',arcade);
   const hint=touchMode.matches?tr('Джойстик слева, рычаг тяги и оружие справа.','Left stick to steer. Throttle and weapons on the right.'):
-    arcade?tr('Мышь или WASD — курс. Отпусти управление для выравнивания. ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. Release to level out. ← / → to roll. Left / right click to fire.')
+    arcade?tr('Мышь или WASD — курс. ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. ← / → to roll. Left / right click to fire.')
     :tr('W / S — петля, A / D — вираж, ← / → — крен. Q — бочка.','W / S to loop, A / D to turn, ← / → to roll, Q for a barrel roll.');
   setText(el('profile-help'),hint);
   setText(el('home-hint'),touchMode.matches?tr('Управляй джойстиком','Fly with the joystick'):
     arcade?tr('Мышь или WASD для пилотирования','Fly with mouse or WASD'):tr('WASD для пилотирования','Fly with WASD'));
+  paintControlTuning();
 }
+function paintControlTuning(){
+  for(const [input,output] of tuningRows){
+    const kind=input.dataset.tuning;
+    const value=Math.round(100*(kind==='level'?game.levelAssist:game.controlTuning[kind]));
+    input.value=value;input.setAttribute('aria-valuetext',value+'%');setText(output,value+'%');
+  }
+}
+function saveControlTuning(settings){
+  if(!game.setControlTuning(settings))return;
+  try{localStorage.setItem('afterburn-control-tuning',JSON.stringify(game.controlTuning));}catch{}
+  paintControlTuning();
+}
+for(const [input] of tuningRows)input.addEventListener('input',()=>{
+  saveControlTuning({...game.controlTuning,[input.dataset.tuning]:input.valueAsNumber/100});
+});
+el('reset-tuning').addEventListener('click',()=>saveControlTuning(null));
 for(const input of profiles)input.addEventListener('change',()=>{
   if(!input.checked||!game.setProfile(input.value))return;
   radio.activate();radio.event('menuSelect');
@@ -216,7 +237,7 @@ touchMode.addEventListener('change',()=>{
 });
 paintInputMode();profileState();
 const cameraButton=el('camera');
-const orbitControls=el('orbit-controls'),orbitAngle=el('orbit-angle');
+const orbitControls=el('orbit-controls'),orbitAngle=el('orbit-angle'),orbitBelow=el('orbit-below');
 const orbitKeys=new Map([['Digit1',-1],['Digit2',0],['Digit3',1]]);
 const orbitNames=[
   ['Сзади','Behind'],['Справа сзади','Rear right'],['Справа','Right side'],['Справа спереди','Front right'],
@@ -226,7 +247,11 @@ let external=false;
 try{external=localStorage.getItem('afterburn-view')==='chase';}catch{}
 function paintOrbit(){
   orbitControls.hidden=!external||game.mode!=='live';
-  if(!orbitControls.hidden)setText(orbitAngle,tr(...orbitNames[display?.orbitIndex??0]));
+  if(orbitControls.hidden)return;
+  const azimuth=display?.orbitIndex??0,below=Boolean(display?.belowTarget);
+  orbitBelow.setAttribute('aria-pressed',String(below));
+  const direction=tr(...orbitNames[azimuth]);
+  setText(orbitAngle,below?tr('Снизу','Below')+(azimuth?' · '+direction:''):direction);
 }
 function cameraState(){
   display?.setExternal(external);
@@ -273,6 +298,22 @@ for(const {box,storage,select} of aircraftChoices){
   });
 }
 const reconOptions=el('recon-options'),reconAircraft=el('recon-aircraft'),reconPreview=el('recon-preview').getContext('2d');
+const reconAltitude=el('recon-altitude'),reconLight=el('recon-light'),reconWeather=el('recon-weather');
+Object.assign(reconAltitude,RECON_ALTITUDE);
+function paintReconSettings(){
+  const {altitude,light,weather}=game.reconSettings;
+  reconAltitude.value=altitude;reconLight.value=light;reconWeather.value=weather;
+  const height=altitude<1000?altitude+tr(' м',' m'):decimal(altitude/1000,altitude%1000?1:0)+tr(' км',' km');
+  setText(el('recon-altitude-value'),height);reconAltitude.setAttribute('aria-valuetext',height);
+}
+function saveReconSettings(){
+  if(!game.setReconSettings({altitude:reconAltitude.valueAsNumber,light:reconLight.value,weather:reconWeather.value}))return;
+  try{localStorage.setItem('afterburn-free-flight',JSON.stringify(game.reconSettings));}catch{}
+  paintReconSettings();paintForecast();menuCopy();prepareNightInMenu();
+}
+reconAltitude.addEventListener('input',saveReconSettings);
+reconLight.addEventListener('change',saveReconSettings);
+reconWeather.addEventListener('change',saveReconSettings);
 const nightFile=el('night-file'),nightDefault=el('night-default');
 let nightTrack=null,trackState='ready',trackRequest=0;
 function paintNightTrack(){
@@ -325,12 +366,12 @@ function paintHangar(now){
   hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18');
 }
 function prepareNightInMenu(){
-  if(!display||!game.night||nightWarmPending||needsLandscape())return;
+  if(!display||!game.nightLighting||nightWarmPending||needsLandscape())return;
   nightWarmPending=true;
   const idle=window.requestIdleCallback?.bind(window)??(callback=>setTimeout(callback,32));
   idle(()=>{
     nightWarmPending=false;
-    if(game.mode!=='ready'||!game.night||needsLandscape())return;
+    if(game.mode!=='ready'||!game.nightLighting||needsLandscape())return;
     display.prepareNight();
     if(radio.musicEnabled)radio.music?.bufferFor('night');
   },{timeout:350});
@@ -764,7 +805,8 @@ const sortieLocations={
   night:['НОЧНОЙ ПРОЛИВ','STRAIT AFTER DARK']
 };
 function paintForecast(){
-  weatherForecast.hidden=game.mode==='live'||game.mode==='paused'||Boolean(game.lesson)||loadError;
+  weatherForecast.hidden=game.mode==='live'||game.mode==='paused'||Boolean(game.lesson)||loadError||
+    game.night&&game.reconSettings.weather!=='forecast';
   if(weatherForecast.hidden)return;
   const {front}=game.weather.forecast(game.missionId);
   weatherForecast.dataset.kind=front?.kind??'clear';
@@ -783,14 +825,16 @@ function menuCopy(){
   const mode=game.mode,m=menus[mode],title=ui['mission-title'],mission=game.mission;
   setText(ui['launch-text'],tr(...m.action));
   if(mode==='ready'){
-    setText(ui.kicker,tr(...sortieLocations[game.missionId]));
+    setText(ui.kicker,tr(...sortieLocations[game.night&&!game.nightLighting?'intercept':game.missionId]));
     title.innerHTML='AFTER<span>BURN</span>';
     const air=game.missionId==='intercept'&&game.interceptStart==='air';
     const heavy=game.night&&game.nightAircraft==='bomber';
+    const standard=game.night&&!game.nightLighting?tr('Свободный полёт над Янтарным проливом. Выбери самолёт и условия старта.',
+      'Fly over the Amber Strait. Choose your aircraft and starting conditions.'):tr(mission.briefing,mission.briefingEn);
     setText(ui.brief,heavy?tr('Бомбы по 500 кг и ядерные заряды без лимита. В радиусе 5 км ударная волна уничтожает объекты и самолёт ниже 3 км.',
       'Unlimited 500 kg bombs and nuclear charges. Inside the 5 km blast zone, the shock wave destroys objects and aircraft below 3 km.'):air?
       tr('Старт на 21 км. Набери 25 км, перехвати бомбардировщик до границы и сядь на передовом аэродроме.',
-      'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):tr(mission.briefing,mission.briefingEn));
+      'Start at 21 km. Climb to 25 km, intercept the bomber before the border, then land at a forward airfield.'):standard);
     return;
   }
   if(game.lesson&&mode==='won'){
@@ -843,13 +887,14 @@ function screen(){
   const live=game.mode==='live';
   ui.shell.classList.toggle('at-home',game.mode==='ready');
   ui.shell.dataset.sortie=game.lesson?'school':game.missionId;
-  ui.shell.classList.toggle('night-flight',game.night&&game.mode!=='ready');
+  ui.shell.classList.toggle('night-flight',game.nightLighting&&game.mode!=='ready');
   ui.shell.classList.toggle('in-flight',live);
   ui.viewport.classList.toggle('playing',live);
   ui.viewport.classList.toggle('preflight',game.mode==='ready');
   ui.viewport.classList.toggle('missile-loss',game.mode==='lost'&&game.deathCause==='missile');
   const choosing=game.mode==='ready'||game.mode==='paused';
-  profileOptions.hidden=el('profile-help').hidden=!choosing;
+  profileOptions.hidden=el('profile-help').hidden=tuningDetails.hidden=!choosing;
+  if(choosing)paintControlTuning();
   el('school').hidden=game.mode!=='ready';el('school').disabled=!display;
   setText(ui.restart,game.lesson?tr('Повторить этап','Retry phase'):tr('Начать заново','Restart'));
   sortieOptions.hidden=game.mode!=='ready';el('briefing').hidden=live||game.mode==='ready';
@@ -862,7 +907,7 @@ function screen(){
   }
   reconOptions.hidden=game.mode!=='ready'||!game.night;
   if(!reconOptions.hidden){
-    reconAircraft.value=game.nightAircraft;drawAircraftCard(reconPreview,game.nightAircraft);paintNightTrack();
+    reconAircraft.value=game.nightAircraft;drawAircraftCard(reconPreview,game.nightAircraft);paintNightTrack();paintReconSettings();
   }
   const plane=selectedPlane();setText(el('plane-name'),flightName(plane?.name??'F/A-18E'));setText(el('plane-call'),plane?.call??'SUPER HORNET');
   cameraState();
@@ -969,6 +1014,11 @@ function press(code){
   if(code==='Escape'){pauseToggle();return;}
   if(game.mode!=='live'||game.bombBay?.loss||keys.has(code))return;
   keys.add(code);keycap(code)?.classList.add('held');
+  if(code==='Digit4'){
+    if(!external)switchCamera();
+    if(display.toggleBelow()){game.pointerAim=null;paintOrbit();}
+    return;
+  }
   if(orbitKeys.has(code)){
     if(display.turnOrbit(orbitKeys.get(code))){game.pointerAim=null;paintOrbit();}
     return;
@@ -1001,7 +1051,8 @@ function release(code){
 }
 window.addEventListener('keydown',event=>{
   if(hangar.open||needsLandscape())return;
-  if(event.ctrlKey||event.altKey||event.metaKey||event.target===reconAircraft)return;
+  if(event.ctrlKey||event.altKey||event.metaKey||event.target===reconAircraft||
+    event.code!=='Escape'&&event.target.closest?.('#free-flight-settings,#control-tuning'))return;
   if(touchMode.matches&&event.target===throttleSlider&&event.code.startsWith('Arrow'))return;
   if(game.mode!=='live'&&event.code.startsWith('Arrow'))return;
   if(event.code==='KeyV'){

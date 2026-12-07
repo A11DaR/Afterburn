@@ -2,6 +2,12 @@ import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,di
 
 export const AFTERBURNER_THRESHOLD=.85;
 
+export function controlTuning(value){
+  const setting=(n,low,high,fallback)=>Number.isFinite(n)?clamp(n,low,high):fallback;
+  return {roll:setting(value?.roll,.5,1.5,1),pitch:setting(value?.pitch,.5,1.5,1),
+    deadZone:setting(value?.deadZone,0,.35,.12),level:setting(value?.level,0,1,null)};
+}
+
 export function smoothKeyAxis(previous,target,dt){
   // A short tap nudges the controls. A held key builds to full deflection.
   const rate=target?8.7+8.5*Math.max(0,previous*target):16;
@@ -55,7 +61,8 @@ export function arcadeAxes(p,dt,side,pull){
       elevator=clamp(dot(ray,axes.up)*3,-1,1);
     }
   }else if(!rawPull){
-    elevator=p.stalled||p.speed<(p.strikeFrame?p.strikeFrame.rotate*1.41:245)?0:clamp(-p.pathPitch*2.6*Math.cos(p.baseBank),-.84,.84);
+    elevator=p.stalled||p.speed<(p.strikeFrame?p.strikeFrame.rotate*1.41:245)?0:
+      clamp(-p.pathPitch*2.6*Math.cos(p.baseBank),-.84,.84)*(p.levelAssist??1);
   }
   p.assistSide=approach(p.assistSide,turn,turn?4.8:12,dt);
   p.assistPull=approach(p.assistPull,elevator,elevator?5.6:12,dt);

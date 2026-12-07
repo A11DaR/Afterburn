@@ -1,6 +1,7 @@
 import {TAU,clamp} from './geometry.js?v=camera-4';
 
 export const SANDSTORM_CHANCE=.30;
+export const FREE_FLIGHT_WEATHER=['forecast','clear','fog','rain','storm'];
 const firstFront={
   dogfight:{chance:.50,arrival:[65,100]},
   patrol:{chance:.65,arrival:[64,100]},
@@ -20,7 +21,7 @@ export class SortieWeather{
   constructor(random=Math.random){this.random=random;this.forecasts=new Map();this.reset();}
 
   reset(){
-    this.mission=null;this.plan=null;this.front=null;this.frontHeading=0;
+    this.mission=null;this.plan=null;this.front=null;this.frontHeading=0;this.preset=null;
     this.time=0;this.kind='clear';this.cloudiness=0;this.intensity=0;this.gust=0;this.warnedGust=false;
     this.windX=0;this.windY=0;this.windZ=0;this.rollRate=0;
     this.gustAt=this.nextStrike=this.rumbleAt=Infinity;
@@ -30,19 +31,22 @@ export class SortieWeather{
 
   between(min,max){return min+(max-min)*this.random();}
 
-  makeFront(mission,arrival){
-    const kind=mission==='desert'?'sand':this.random()<.44?'storm':'rain';
+  makeFront(mission,arrival,kind=mission==='desert'?'sand':this.random()<.44?'storm':'rain'){
     const {lead,rise,hold,fade,tail}=frontTiming[kind];
     const peak=arrival+rise,ease=peak+this.between(...hold);
     return {kind,arrival,cloudAt:Math.max(0,arrival-lead),peak,ease,end:ease+fade,clear:ease+fade+tail,
       offset:this.between(-.32,.32),shape:Math.floor(this.between(0,4)),strike:kind==='storm'?peak+this.between(1,4):Infinity};
   }
 
+  makePlan(front=null){
+    return {front,course:this.between(0,TAU),phase:this.between(0,TAU),gustAt:this.between(20,37)};
+  }
+
   forecast(mission){
     if(!this.forecasts.has(mission)){
       const window=firstFront[mission];
       const front=window&&this.random()<window.chance?this.makeFront(mission,this.between(...window.arrival)):null;
-      this.forecasts.set(mission,{front,course:this.between(0,TAU),phase:this.between(0,TAU),gustAt:this.between(20,37)});
+      this.forecasts.set(mission,this.makePlan(front));
     }
     return this.forecasts.get(mission);
   }
@@ -52,28 +56,39 @@ export class SortieWeather{
     this.nextStrike=front?.strike??Infinity;this.rumbleAt=Infinity;
   }
 
-  start(mission,yaw=0,restartPlan=null){
+  start(mission,yaw=0,restartPlan=null,choice='forecast',height=0){
     this.reset();
     this.mission=mission;
-    this.plan=restartPlan??this.forecast(mission);
-    if(!restartPlan)this.forecasts.delete(mission);
+    this.preset=mission==='night'&&choice!=='forecast'&&FREE_FLIGHT_WEATHER.includes(choice)?choice:null;
+    const precip=this.preset==='rain'||this.preset==='storm';
+    this.plan=restartPlan??(this.preset?this.makePlan(precip?this.makeFront(mission,0,this.preset):null):this.forecast(mission));
+    if(!restartPlan&&!this.preset)this.forecasts.delete(mission);
     this.setFront(this.plan.front,yaw);
     this.course=this.plan.course;this.phase=this.plan.phase;this.gustAt=this.plan.gustAt;
+    if(this.preset)this.advance(0,height,yaw);
   }
 
   advance(dt,height,yaw){
     if(!this.mission)return null;
     const t=this.time+=dt,sand=this.mission==='desert';
-    if(this.front&&t>=this.front.clear){
+    if(!this.preset&&this.front&&t>=this.front.clear){
       const longSortie=this.mission==='intercept'||this.mission==='night';
       this.setFront(longSortie?this.makeFront(this.mission,t+this.between(150,240)):null,yaw);
     }
     const front=this.front;
     const weatherLayer=1-smooth((height-(sand?360:5100))/(sand?800:3500));
-    this.kind=front&&t>=front.cloudAt?front.kind:'clear';
-    this.cloudiness=front?swell(t,front.cloudAt,front.peak,front.ease,front.clear)*weatherLayer:0;
-    this.intensity=front?swell(t,front.arrival,front.peak,front.ease,front.end)*weatherLayer:0;
-    let notice=front&&t>=front.arrival&&t-dt<front.arrival?front.kind:null;
+    this.kind=this.preset??(front&&t>=front.cloudAt?front.kind:'clear');
+    if(this.preset==='fog'){
+      this.cloudiness=1-smooth((height-700)/1100);
+      this.intensity=.94*this.cloudiness;
+    }else if(this.preset){
+      this.cloudiness=front?weatherLayer:0;
+      this.intensity=front?weatherLayer*(this.preset==='storm'?.89:.67):0;
+    }else{
+      this.cloudiness=front?swell(t,front.cloudAt,front.peak,front.ease,front.clear)*weatherLayer:0;
+      this.intensity=front?swell(t,front.arrival,front.peak,front.ease,front.end)*weatherLayer:0;
+    }
+    let notice=!this.preset&&front&&t>=front.arrival&&t-dt<front.arrival?front.kind:null;
     if(t>=this.gustAt){
       this.gustStart=t;this.gustLength=this.between(3.2,5.1);this.gustAt=t+this.between(46,78);
       if(!this.warnedGust){notice??='gust';this.warnedGust=true;}
@@ -81,8 +96,9 @@ export class SortieWeather{
     const wave=Math.sin(this.phase+t*3.4),burst=Math.sin(Math.PI*clamp((t-this.gustStart)/this.gustLength,0,1))**2;
     const gustAltitude=1-.76*smooth((height-6100)/6700);
     this.gust=burst*gustAltitude;
-    const bump=this.gust+.47*this.intensity;
-    const speed=(.38+.21*Math.sin(t*.36+this.phase))*gustAltitude+2.9*this.gust+.32*this.cloudiness+(sand?2.23:1.33)*this.intensity;
+    const turbulence=this.preset==='fog'?0:this.intensity;
+    const bump=this.gust+.47*turbulence;
+    const speed=(.38+.21*Math.sin(t*.36+this.phase))*gustAltitude+2.9*this.gust+.32*this.cloudiness+(sand?2.23:1.33)*turbulence;
     const course=this.course+.37*Math.sin(t*.69+this.phase);
     this.windX=Math.sin(course)*speed;this.windZ=Math.cos(course)*speed;
     this.windY=wave*.48*bump;

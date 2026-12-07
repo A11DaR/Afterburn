@@ -43,13 +43,13 @@ function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
   return bank;
 }
 
-export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0){
+export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below=0){
   const rear=Boolean(plane.rear),dir=rear?-1:1;
-  if(rear)orbit=0;
+  if(rear)orbit=below=0;
   const around=Math.abs(Math.sin(orbit/2)),co=Math.cos(orbit),so=Math.sin(orbit);
   const horizontal=Math.cos(plane.pitch);
   const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.12,-.072,.072)*horizontal;
-  const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1)*(1-clamp(around*6,0,1));
+  const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1)*(1-clamp(around*6,0,1))*(1-below);
   const heading=angleDiff(plane.yaw-turnLag-peek*.17+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
   // The horizon is an unreliable roll reference straight up or down. Hand the
   // camera over to the wings before crossing either pole, including in rear view.
@@ -62,9 +62,11 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0){
   const look={x:base.forward.x*co-base.right.x*so,y:base.forward.y*co-base.right.y*so,z:base.forward.z*co-base.right.z*so};
   const right={x:base.right.x*co+base.forward.x*so,y:base.right.y*co+base.forward.y*so,z:base.right.z*co+base.forward.z*so};
   const lag=reduced?0:clamp(plane.pitch-(plane.pathPitch??plane.pitch),-.5,.5)*.13*horizontal;
-  const anchorY=v.h*(.706-.106*around-peek*.135),drop=(anchorY-v.cy)/v.f;
+  const normalY=.706-.106*around-peek*.135;
+  const anchorY=v.h*(normalY+(.51-normalY)*below),drop=(anchorY-v.cy)/v.f;
   const loft=.053+lag*dir*co*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);
-  const tilt=loft+(underbody-loft)*peek,ct=Math.cos(tilt),st=Math.sin(tilt);
+  const normalTilt=loft+(underbody-loft)*peek;
+  const tilt=normalTilt+(-1.02-normalTilt)*below,ct=Math.cos(tilt),st=Math.sin(tilt);
   const forward={x:look.x*ct-base.up.x*st,y:look.y*ct-base.up.y*st,z:look.z*ct-base.up.z*st};
   const up={x:base.up.x*ct+look.x*st,y:base.up.y*ct+look.y*st,z:base.up.z*ct+look.z*st};
   const attitude=anglesFor(forward,right,heading-orbit);
