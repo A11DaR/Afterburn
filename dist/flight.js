@@ -1,10 +1,10 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass} from './opponents.js?v=tomcat-39';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-39';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-wing-40';
 import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=tomcat-39';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
-import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-39';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-wing-40';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=tomcat-39';
@@ -13,7 +13,7 @@ import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terra
 import {missileStation} from './missile-stores.js?v=tomcat-39';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=tomcat-39';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=tomcat-39';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=tomcat-wing-40';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=tomcat-39';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';

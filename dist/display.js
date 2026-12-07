@@ -4,19 +4,19 @@ import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=tomcat-39';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=tomcat-39';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=tomcat-39';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint,tomcatShadowOutlines} from './intercept-art.js?v=tomcat-wing-40';
 import {genericMissile,launchPhase} from './missile-stores.js?v=tomcat-39';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=tomcat-39';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=tomcat-wing-40';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=tomcat-39';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=tomcat-39';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=tomcat-39';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=tomcat-wing-40';
 import {Scenery} from './scenery.js?v=tomcat-39';
 import {Coast} from './coast.js?v=tomcat-39';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=tomcat-39';
+import {WING_LIMIT} from './aerodynamics.js?v=tomcat-wing-40';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=free-flight-35';
 import {drawSupportF35} from './support-f35.js?v=tomcat-39';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
@@ -478,15 +478,21 @@ export class Display {
     if(!p.visible||p.range<6||p.y>v.h*1.25||game.terrainBetween(cam,center))return;
     const sn=Math.sin(game.yaw),cs=Math.cos(game.yaw);
     const span=Math.max(.20,Math.abs(Math.cos(game.bank)));
-    const points=[];
-    for(const [u,h] of shadowOutline){
-      const wx=x+cs*u*span+sn*h,wz=z-sn*u*span+cs*h;
-      const vertex=project({x:wx,z:wz,alt:game.cameraHeightAt(wx,wz)+.14},cam,v);
-      if(!vertex.visible)return;
-      points.push([vertex.x,vertex.y]);
+    const outlines=game.modelId==='f14'?tomcatShadowOutlines(game.wingSweep):[shadowOutline];
+    const c=this.c;
+    c.beginPath();
+    for(const outline of outlines){
+      for(const [i,[u,h]] of outline.entries()){
+        const wx=x+cs*u*span+sn*h,wz=z-sn*u*span+cs*h;
+        const vertex=project({x:wx,z:wz,alt:game.cameraHeightAt(wx,wz)+.14},cam,v);
+        if(!vertex.visible)return;
+        point(c,[vertex.x,vertex.y],i);
+      }
+      c.closePath();
     }
     const alpha=(1-clearance/45)**1.3*(center.alt<1?.31:.50);
-    poly(this.c,points,'rgba(23,32,46,'+alpha+')');
+    c.fillStyle='rgba(23,32,46,'+alpha+')';
+    c.fill();
   }
   drawImpact(v,jet){
     const c=this.c,{water,bits}=this.impact,t=this.endAge;

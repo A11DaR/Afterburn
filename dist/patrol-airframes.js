@@ -12,7 +12,7 @@ export const PATROL_AIRFRAMES={
 export const sweepDegrees=sweep=>Math.round(20+clamp(sweep??0,0,1)*48);
 
 export function advanceWingSweep(plane,dt){
-  const t=clamp((plane.speed-305)/390,0,1);
+  const t=clamp((plane.speed-420)/310,0,1);
   const target=plane.gearDown?0:t*t*(3-2*t);
   const next=approach(plane.wingSweep,target,2.3,dt);
   plane.wingSweep+=clamp(next-plane.wingSweep,-dt*.27,dt*.24);
