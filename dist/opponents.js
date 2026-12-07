@@ -91,7 +91,7 @@ export function flyOpponent(game,b,dt) {
         changeState(b,'evade',(b.pilot?.breakTime??1.85)+.55,b.heading+b.side*1.95);
         b.defenseWait=3;b.signal=1.15;
         if(b.decoys>0) {
-          b.decoys--;game.shedPursuer(b);game.emit('botFlare',b);
+          b.decoys--;game.shedPursuer(b,true);game.emit('botFlare',b);
         }
       }
     }

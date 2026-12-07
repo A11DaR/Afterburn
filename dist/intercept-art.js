@@ -1,6 +1,6 @@
 import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=free-bombs-34';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=night-13';
+import {missileStations} from './missile-stores.js?v=radar-tap-38';
 import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.

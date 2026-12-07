@@ -1,6 +1,6 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
 import {sweptDistance} from './projectile-path.js?v=air-guns-29';
-import {missileStations} from './missile-stores.js?v=night-13';
+import {missileStations} from './missile-stores.js?v=radar-tap-38';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={

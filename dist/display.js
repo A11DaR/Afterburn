@@ -2,16 +2,16 @@ import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitL
 import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=free-flight-35';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=free-flight-35';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=landing-gear-36';
-import {genericMissile,launchPhase} from './missile-stores.js?v=night-13';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=landing-gear-36';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=radar-tap-38';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=radar-tap-38';
+import {genericMissile,launchPhase} from './missile-stores.js?v=radar-tap-38';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=radar-tap-38';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=free-flight-35';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=carrier-28';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=terrain-contact-37';
-import {Scenery} from './scenery.js?v=free-flight-35';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=radar-tap-38';
+import {Scenery} from './scenery.js?v=radar-tap-38';
 import {Coast} from './coast.js?v=free-flight-35';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
@@ -186,6 +186,7 @@ export class Display {
     this.art=art;this.scenery=new Scenery(art);this.coast=new Coast(art,this.scenery);
     this.scenery.cloudLayer=(ctx,cam,view,time)=>this.coast.sky(ctx,cam,view,time,false,this.weather);
     this.fx=[];this.clock=0;this.demoTime=0;this.endAge=0;this.impact=null;
+    this.radarContacts=[];
     this.reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.external=false;this.orbit=this.orbitTarget=this.below=this.belowTarget=0;
     this.warningLanguage='en';this.mobile=mobile;this.budget=new RenderBudget(mobile);this.dirty=true;
@@ -293,6 +294,7 @@ export class Display {
     if(type==='flares')this.fx.push({type,age:0,ttl:1.45});
   }
   draw(game,dt) {
+    this.radarContacts.length=0;
     const menu=game.mode==='ready',night=game.nightLighting&&!menu;
     const wreck=game.bombBay?.loss,zone=wreck?.blast??game.bombBay?.latestNuclear;
     this.weather=menu?null:game.weather;
@@ -638,9 +640,17 @@ export class Display {
     const c=this.c;
     const active=!game.rear && game.lockId===b.id && game.lock>0;
     const reachable=!game.raid||availableTarget(game,b);
-    const col=b.claimed?'#ded5bc':active?(game.lock>=game.lockSeconds?'#c5f3a2':'#ffd082'):reachable?'#ffbf90':'#98d7d3';
     const half=clamp(size*.36,7,45);
-    brackets(c,p.x,p.y,half,col,active?5:3);
+    if(game.canTapRadar&&game.isRadarContact(b)&&p.x>=0&&p.x<=v.w&&p.y>=0&&p.y<=v.h)
+      this.radarContacts.push({target:b,x:p.x,y:p.y,radius:half+8});
+    const radar=game.radarMark,taps=radar?.target===b?radar.taps:0;
+    const col=taps?'#8ae9f5':b.claimed?'#ded5bc':active?(game.lock>=game.lockSeconds?'#c5f3a2':'#ffd082'):
+      reachable?'#ffbf90':'#98d7d3';
+    brackets(c,p.x,p.y,half,col,active||taps===3?5:3);
+    if(taps){
+      const y=p.y-half-(b.runner?24:12);
+      for(let i=0;i<3;i++)rect(c,p.x-8+i*6,y,4,2,i<taps?col:'#405b60');
+    }
     if(b.hp<100){
       const width=clamp(size*.67,15,42),y=p.y+half+5;
       rect(c,p.x-width/2-1,y-1,width+2,4,'#32272a');
@@ -654,6 +664,14 @@ export class Display {
     }else if((!game.raid||p.range<1000||active)&&(v.w>415||active||b.training)){
       label(c,b.role==='escort'?flightName('Су-30СМ'):b.training?tr('МИШЕНЬ','TARGET'):b.pilot?flightName(b.pilot.name).toUpperCase():'B-'+String(b.id).padStart(2,'0'),p.x+half,p.y-half-5,col,7,'right');
     }
+  }
+  radarContactAt(x,y){
+    let target=null,nearest=Infinity;
+    for(const contact of this.radarContacts){
+      const distance=Math.hypot(x-contact.x,y-contact.y);
+      if(distance<=contact.radius&&distance<=nearest){target=contact.target;nearest=distance;}
+    }
+    return target;
   }
   drawProjectiles(game,cam,v,release){
     const c=this.c;

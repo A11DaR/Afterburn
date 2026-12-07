@@ -9,11 +9,21 @@ export function stickAxes(dx,dy,radius,deadZone=.12){
 
 export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
+  let radarPress=null;
   const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&!p.onCarrier&&
     !p.rollingOut&&!p.recovery?.assisted&&!p.bombBay?.loss&&getDisplay()?.camera;
+  function canvasPoint(e,v){
+    const rect=world.getBoundingClientRect();
+    return {x:(e.clientX-rect.left)*v.w/rect.width,y:(e.clientY-rect.top)*v.h/rect.height};
+  }
+  function clearRadarPress(){
+    const press=radarPress;
+    if(press)clearTimeout(press.timer);
+    radarPress=null;
+    return press;
+  }
   function aimAt(e){
-    const display=getDisplay(),v=display.v,rect=world.getBoundingClientRect();
-    const x=(e.clientX-rect.left)*v.w/rect.width,y=(e.clientY-rect.top)*v.h/rect.height;
+    const display=getDisplay(),v=display.v,{x,y}=canvasPoint(e,v);
     if(Math.hypot(x-v.cx,y-v.cy)<Math.max(6,v.r*.42)){
       p.pointerAim=null;return;
     }
@@ -40,12 +50,28 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   });
   // Separate mouse-button transitions still fire when the other button is held.
   world.addEventListener('mousedown',e=>{
-    if(p.recovery||!available()||lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||
-      (e.button!==0&&e.button!==2))return;
+    if(lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||(e.button!==0&&e.button!==2))return;
+    const display=getDisplay();
+    if(e.button===0&&lastDevice!=='pen'&&p.canTapRadar&&display?.v){
+      const {x,y}=canvasPoint(e,display.v),target=display.radarContactAt(x,y);
+      if(target){
+        e.preventDefault();world.focus({preventScroll:true});
+        clearRadarPress();
+        const press={target,x:e.clientX,y:e.clientY};
+        press.timer=setTimeout(()=>{
+          if(radarPress!==press)return;
+          clearRadarPress();
+          if(!p.recovery&&available()){p.mouseGun=true;p.gun(getDisplay().v);}
+        },240);
+        radarPress=press;
+        return;
+      }
+    }
+    if(p.recovery||!available())return;
     e.preventDefault();
-    if(!p.pointerAim&&!getDisplay().orbiting)aimAt(e);
-    if(e.button===0){p.mouseGun=true;p.gun(getDisplay().v);}
-    if(e.button===2)p.missile(getDisplay().v);
+    if(!p.pointerAim&&!display.orbiting)aimAt(e);
+    if(e.button===0){p.mouseGun=true;p.gun(display.v);}
+    if(e.button===2)p.missile(display.v);
   });
   world.addEventListener('contextmenu',e=>{if(available()||(p.mode==='live'&&p.recovery))e.preventDefault();});
   world.addEventListener('pointermove',e=>{
@@ -55,19 +81,24 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
     if(!p.recovery&&touchId===null&&!getDisplay().orbiting)aimAt(e);
   });
   world.addEventListener('pointerleave',e=>{
-    if(e.pointerType!=='touch'){p.pointerAim=null;p.mouseGun=false;}
+    if(e.pointerType!=='touch'){p.pointerAim=null;p.mouseGun=false;clearRadarPress();}
   });
   function release(e){
     if(e.pointerId===touchId){touchId=null;p.touchStick=null;stick.hidden=true;}
     if(e.pointerType!=='touch'&&!(e.buttons&1))p.mouseGun=false;
   }
-  window.addEventListener('mouseup',e=>{if(e.button===0)p.mouseGun=false;});
+  window.addEventListener('mouseup',e=>{
+    if(e.button!==0)return;
+    const press=clearRadarPress();
+    p.mouseGun=false;
+    if(press&&e.target===world&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10)p.tapRadar(press.target);
+  });
   window.addEventListener('pointerup',release);
-  window.addEventListener('pointercancel',release);
+  window.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')clearRadarPress();release(e);});
   world.addEventListener('lostpointercapture',release);
   return ()=>{
     if(touchId!==null&&world.hasPointerCapture(touchId))world.releasePointerCapture(touchId);
-    touchId=null;stick.hidden=true;p.releasePilot();
+    touchId=null;stick.hidden=true;clearRadarPress();p.releasePilot();
   };
 }
 

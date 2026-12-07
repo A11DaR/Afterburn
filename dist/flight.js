@@ -1,18 +1,18 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=approach-30';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore} from './opponents.js?v=radar-tap-38';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=free-flight-35';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=radar-tap-38';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
 import {MISSIONS} from './missions.js?v=free-flight-35';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=approach-30';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=radar-tap-38';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
-import {missileStation} from './missile-stores.js?v=night-13';
-import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=air-guns-29';
+import {missileStation} from './missile-stores.js?v=radar-tap-38';
+import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=radar-tap-38';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=carrier-28';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=free-flight-35';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=radar-tap-38';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=terrain-contact-37';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=approach-30';
@@ -26,6 +26,7 @@ export const TOTAL=WAVES.reduce((sum,n)=>sum+n,0);
 export const ASSIST_RADIUS=2.53; // All three distances are measured in HUD ring radii.
 const FOLLOW_RADIUS=2.88;
 const SEEK_TRAVEL=2.00;
+const RADAR_TAP_GAP=1.05;
 const leftRight=keys=>Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
 
 function moveMarker(body,dt) {
@@ -56,6 +57,16 @@ export class Flight {
   get modelId(){return this.night?this.nightAircraft:this.ground?this.strikeAircraft:this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.strikeFrame??this.airframe??this.duelFrame;}
   get missileName(){return missileStation(this.modelId,this.rockets)?.type.name??this.equipment?.store??'AIM-9X';}
+  get canTapRadar(){
+    return this.mode==='live'&&!this.night&&!this.ground&&!this.rear&&!this.wingLoss&&!this.recovery&&
+      !this.raid?.onGround&&!this.onCarrier&&missileStation(this.modelId,this.rockets)?.type.radarTap===true;
+  }
+  get radarMark(){
+    const mark=this.radarTaps;
+    if(!mark||!this.canTapRadar||(mark.taps<3&&this.time-mark.at>RADAR_TAP_GAP)||
+      !this.bots.includes(mark.target)||!this.isRadarContact(mark.target))return null;
+    return mark;
+  }
   get lockSeconds(){return this.equipment?.lockSeconds??LOCK_SECONDS;}
   get goal(){return this.mission.stages.reduce((sum,n)=>sum+n,0);}
   get searchRadius(){return this.profile==='arcade'?2.95:ASSIST_RADIUS;}
@@ -89,7 +100,7 @@ export class Flight {
       speed:398,throttle:398,manualThrottle:null,boost:false,braking:false,flapAngle:0,aileronAngle:0,elevatorAngle:0,flapsExtended:false,
       lastHitSide:0,clearance:55,groundWarning:false,warningIn:0,terrainScrape:null,
       lowAltitude:false,bankWarning:false,terrainTurn:0,leftMargin:Infinity,rightMargin:Infinity,
-      rear:false,lastSide:1,roll:null,deathCause:'',lock:0,lockId:null,seekX:0,seekY:0,
+      rear:false,lastSide:1,roll:null,deathCause:'',lock:0,lockId:null,seekX:0,seekY:0,radarTaps:null,
       aoa:3.4,highAoa:false,lowSpeed:false,overspeed:false,sinkWarning:false,
       engineState:'running',engineClock:0,restartTapAt:-Infinity,
       sixWarning:false,rearPressure:0,
@@ -169,7 +180,7 @@ export class Flight {
     this.clear();this.time=elapsed;this.mode='live';beginLesson(this,stage,passed);
     this.emit('lessonRetry');
   }
-  resetLock(){this.lock=0;this.lockId=null;this.seekX=0;this.seekY=0;}
+  resetLock(){this.lock=0;this.lockId=null;this.seekX=0;this.seekY=0;this.radarTaps=null;}
   setRear(value){
     this.rear=this.mode==='live' && !this.wingLoss && Boolean(value);
     if(this.rear){this.resetLock();this.releasePilot();}
@@ -370,8 +381,33 @@ export class Flight {
     const sight=this.sightTarget(v,forGun);
     return sight && (forGun||this.insideRing(sight))?sight.bot:null;
   }
+  isRadarContact(b){
+    return b.hp>0&&!b.training&&!b.claimed&&!b.occluded&&availableTarget(this,b);
+  }
+  tapRadar(b){
+    if(!this.canTapRadar||!this.bots.includes(b)||!this.isRadarContact(b))return false;
+    const previous=this.radarMark;
+    if(previous?.target===b&&previous.taps===3)return true;
+    if(previous?.taps===3)this.resetLock();
+    const taps=previous?.target===b?previous.taps+1:1;
+    this.radarTaps={target:b,taps,at:this.time};
+    this.emit(taps===3?'radarLock':'radarTap',taps);
+    return true;
+  }
   updateLock(dt,v){
     if(this.night||this.rear||!this.rockets){this.resetLock();return;}
+    const radar=this.radarMark;
+    if(!radar&&this.radarTaps){
+      if(this.radarTaps.taps===3)this.resetLock();
+      else this.radarTaps=null;
+    }
+    if(radar?.taps===3){
+      const point=project(radar.target,this,v);
+      this.seekX=approach(this.seekX,point.visible?clamp((point.x-v.cx)/v.r,-SEEK_TRAVEL,SEEK_TRAVEL):0,18,dt);
+      this.seekY=approach(this.seekY,point.visible?clamp((point.y-v.cy)/v.r,-SEEK_TRAVEL,SEEK_TRAVEL):0,18,dt);
+      this.lockId=radar.target.id;this.lock=this.lockSeconds;
+      return;
+    }
     const near=this.sightTarget(v);
     let wantedX=0,wantedY=0;
     if(near && near.distance>.14){
@@ -394,13 +430,17 @@ export class Flight {
   missile(v){
     if(this.mode!=='live' || this.wingLoss || this.rear || this.recovery || this.bombBay?.loss)return false;
     if(this.raid?.onGround||this.onCarrier){this.emit('info',['Сначала выполни взлёт.','Take off first.']);return false;}
-    if(this.raid&&!this.raid.qualified&&!this.inSight(v)){this.emit('info',['Сначала набери 25 км.','Climb to 25 km first.']);return false;}
+    const mark=this.radarMark,radarTarget=mark?.taps===3?mark.target:null;
+    const b=this.night?null:radarTarget??this.inSight(v);
+    if(this.raid&&!this.raid.qualified&&!b){this.emit('info',['Сначала набери 25 км.','Climb to 25 km first.']);return false;}
     if(!this.rockets){this.emit('denied');this.emit('info',['Ракеты закончились · E — пулемёт','Missiles depleted · E for gun']);return false;}
-    const b=this.night?null:this.inSight(v);
-    if(!this.night&&(!b||this.lockId!==b.id||this.lock<this.lockSeconds||this.terrainBetween(this,b))){
+    if(!this.night&&(!b||(!radarTarget&&(this.lockId!==b.id||this.lock<this.lockSeconds))||this.terrainBetween(this,b))){
       this.emit('denied');
       const beyond=this.raid&&this.raid.bomber.range>this.airframe.engagementRange;
-      this.emit('info',beyond?['Цель вне зоны пуска · смотри отметку АВАКС','Target out of range · check the AWACS fix']:['Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с','Keep the target in the ring to lock · '+this.lockSeconds+' s']);
+      const reason=radarTarget?['Цель закрыта рельефом','Target behind terrain']:
+        beyond?['Цель вне зоны пуска · смотри отметку АВАКС','Target out of range · check the AWACS fix']:
+          ['Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с','Keep the target in the ring to lock · '+this.lockSeconds+' s'];
+      this.emit('info',reason);
       return false;
     }
     const remaining=this.night?this.rockets-this.launches%this.rockets:this.rockets;
@@ -413,16 +453,20 @@ export class Flight {
     const {missileSpeed=1,missileTurn=1,missileLife=4.6}=this.equipment??{};
     const shot={target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
       heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,
-      turn:missileTurn,age:0,life:missileLife,free:this.night,history:[],sampleIn:0,station,launchedAt:this.time};
+      turn:missileTurn,age:0,life:radarTarget?missileLife*1.8:missileLife,radarTrack:Boolean(radarTarget),
+      free:this.night,history:[],sampleIn:0,station,launchedAt:this.time};
     this.missiles.push(shot);this.lastLaunch=shot;
     if(b&&!this.ground){
       if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.37;}else if(!b.training)markIncoming(this,b);
     }
     this.resetLock();this.emit('missile',b);return true;
   }
-  shedPursuer(b){
-    for(const m of this.missiles)if(m.target===b){m.free=true;m.life=Math.min(m.life,m.age+1);m.target=null;}
-    b.claimed=false;
+  shedPursuer(b,decoy=false){
+    for(const m of this.missiles){
+      if(m.target!==b||(decoy&&m.radarTrack))continue;
+      m.free=true;m.life=Math.min(m.life,m.age+1);m.target=null;
+    }
+    b.claimed=decoy&&this.missiles.some(m=>m.target===b);
   }
   gun(v){
     if(this.mode!=='live'||this.wingLoss||this.rear||this.gunWait>0||this.reload>0||
@@ -475,10 +519,12 @@ export class Flight {
         const yaw=angleDiff(aim.bearing,m.heading),up=aim.elev-m.pitch;
         const crossing=target.state==='evade' && aim.range<96 && Math.abs(target.lastTurn)>.70
           && Math.abs(angleDiff(target.heading,m.heading))>.78 && Math.abs(yaw)>.11;
-        if(m.age>.35 && (Math.abs(yaw)>1.52 || crossing) && this.bots.includes(target)){
+        if(m.radarTrack&&m.age>.38){
+          m.heading=aim.bearing;m.pitch=aim.elev;
+        }else if(!m.radarTrack&&m.age>.35&&(Math.abs(yaw)>1.52||crossing)&&this.bots.includes(target)){
           target.claimed=false;m.free=true;m.target=null;m.life=m.age+.8;this.emit('miss',target);
         }else{
-          const turn=(target.state==='evade'?1.18:2.55)*(m.turn??1);
+          const turn=(m.radarTrack?4.2:target.state==='evade'?1.18:2.55)*(m.turn??1);
           m.heading+=clamp(yaw,-turn*dt,turn*dt);m.pitch+=clamp(up,-turn*dt,turn*dt);
         }
       }
@@ -486,7 +532,7 @@ export class Flight {
       const ground=this.heightAt(m.x,m.z);
       if(m.alt<ground+(this.ground?.32:1)) {
         if(this.night)this.emit('rangeImpact',{x:m.x,z:m.z,alt:ground+1.2});
-        if(m.target){m.target.claimed=false;this.emit('miss',m.target);}continue;
+        if(m.target){m.target.claimed=false;this.emit(m.radarTrack?'terrainMiss':'miss',m.target);}continue;
       }
       live.push(m);
     }

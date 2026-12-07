@@ -1,23 +1,23 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=free-flight-35';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=radar-tap-38';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=ui-12';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=air-guns-29';
-import {drawAircraftCard} from './intercept-art.js?v=landing-gear-36';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=terrain-contact-37';
-import {loadArt} from './scenery.js?v=free-flight-35';
-import {Display} from './display.js?v=terrain-contact-37';
-import {Radio} from './audio.js?v=terrain-contact-37';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=radar-tap-38';
+import {drawAircraftCard} from './intercept-art.js?v=radar-tap-38';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=radar-tap-38';
+import {loadArt} from './scenery.js?v=radar-tap-38';
+import {Display} from './display.js?v=radar-tap-38';
+import {Radio} from './audio.js?v=radar-tap-38';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=free-flight-35';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=approach-30';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=free-flight-35';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=radar-tap-38';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=radar-tap-38';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
-import {HangarScene} from './hangar-scene.js?v=landing-gear-36';
-import {bindHangar} from './hangar.js?v=terrain-contact-37';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=free-flight-35';
+import {HangarScene} from './hangar-scene.js?v=radar-tap-38';
+import {bindHangar} from './hangar.js?v=radar-tap-38';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=radar-tap-38';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -671,7 +671,10 @@ function refreshReadouts(){
     tr('Ракеты закончились. E — пушка.','Missiles depleted. Press E to fire the gun.');
   const freeHint=mobile?tr('Нажми «Ракета» для пуска без захвата.','Tap Missile to launch without lock.'):
     tr('Свободный пуск · R. Пушка · E.','R fires without lock. E fires the gun.');
-  const lockMessage=game.night?freeHint:!game.rockets?gunHint:game.lock>=game.lockSeconds?fireHint:
+  const radar=game.radarMark;
+  const radarHint=tr('AIM-120 · Радарный захват. Нажми R.','AIM-120 · Radar lock. Press R.');
+  const lockMessage=radar?radar.taps===3?radarHint:tr('Отметка радара ','Radar mark ')+radar.taps+'/3':
+    game.night?freeHint:!game.rockets?gunHint:game.lock>=game.lockSeconds?fireHint:
     tracking?tr('Идёт захват цели.','Acquiring target.'):ground?tr('Наземные цели · ','Ground targets · ')+flightName(game.missileName):
       game.equipment?(game.bots.some(b=>localContact(game,b))?tr('Поиск · ','Searching · '):tr('Нет контакта · ','No contact · '))+flightName(game.missileName):tr('Поиск цели.','Searching for target.');
   setText(ui['lock-status'],game.mode==='live'?lockMessage:'');
@@ -955,6 +958,8 @@ function onEvent(type,data) {
         ['B — бомба 500 кг · N — ядерный заряд','B for 500 kg bomb · N for nuclear charge'],3.4);
       else if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
         ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
+      else if(!touchMode.matches&&game.canTapRadar&&!game.raid)info(['AIM-120 · три клика по цели для захвата',
+        'AIM-120 · Click a target three times to lock'],3.4);
       else if(!game.raid&&!game.ground&&!game.carrier)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]
         :['Подведи кольцо к цели · '+LOCK_SECONDS+' с до пуска','Keep the target in the ring for '+LOCK_SECONDS+' s to lock'],3.2);
     }
@@ -1004,9 +1009,13 @@ function onEvent(type,data) {
     info([WARNING_UI.ru.damage+hit,WARNING_UI.en.damage+hit],1.7);
   }
   if(type==='engineReady'||type==='fireOut')info([WARNING_UI.ru[type],WARNING_UI.en[type]],1.6);
+  if(type==='radarTap')info(['AIM-120 · отметка '+data+'/3','AIM-120 · Mark '+data+'/3'],1.05);
+  if(type==='radarLock')info(['AIM-120 · Радарный захват · R для пуска',
+    'AIM-120 · Radar lock · Press R'],2.4);
   if(type==='missile'){
     const name=game.lastLaunch?.station?.type.name??game.missileName;
-    info(['Пуск · '+name,'Launch · '+flightNameEnglish(name)],.70);
+    info(game.lastLaunch?.radarTrack?['AIM-120 · Радар ведёт цель','AIM-120 · Radar tracking target']:
+      ['Пуск · '+name,'Launch · '+flightNameEnglish(name)],game.lastLaunch?.radarTrack?1.6:.70);
   }
   if(type==='roll')info(data<0?['Левая бочка','Left barrel roll']:['Правая бочка','Right barrel roll'],.82);
   if(type==='dodged')info(['Ракета прошла мимо','Missile evaded'],1.4);

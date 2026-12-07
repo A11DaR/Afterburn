@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent} from './opponents.js?v=approach-30';
+import {newOpponent,flyOpponent} from './opponents.js?v=radar-tap-38';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=desktop-throttle-26';
@@ -155,8 +155,9 @@ function moveBomber(p,b,dt){
     if(b.reactAt<=0){
       b.reactAt=null;
       if(b.claimed&&b.decoys>0){
-        b.decoys--;b.defenseWait=2.2;b.signal=1;p.shedPursuer(b);p.emit('botFlare',b);
-        report(p,'Цель сбросила ловушки. Проверь захват.','The target dropped flares. Check your lock.');
+        b.decoys--;b.defenseWait=2.2;b.signal=1;p.shedPursuer(b,true);p.emit('botFlare',b);
+        if(b.claimed)report(p,'Цель сбросила ловушки. AIM-120 держит захват.','Flares released. AIM-120 is still tracking.');
+        else report(p,'Цель сбросила ловушки. Проверь захват.','The target dropped flares. Check your lock.');
       }
     }
   }

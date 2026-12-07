@@ -1,7 +1,7 @@
 import {clamp} from './geometry.js?v=camera-4';
 
 // Game-model dimensions. Fin outlines run from the engine (0) to the nose (1).
-const aim120={name:'AIM-120C',length:.68,radius:.018,noseLength:.225,nose:'b2bdba',skin:'d2d7ce',
+const aim120={name:'AIM-120C',radarTap:true,length:.68,radius:.018,noseLength:.225,nose:'b2bdba',skin:'d2d7ce',
   fins:[[.046,.232,.135,.077,.042],[.045,.665,.53,.469,.421]]};
 const aim9x={name:'AIM-9X',length:.54,radius:.014,noseLength:.145,nose:'646f69',skin:'c4c9bf',
   fins:[[.043,.25,.164,.097,.062],[.035,.815,.743,.697,.659]]};
