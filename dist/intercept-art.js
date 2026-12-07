@@ -69,7 +69,8 @@ designs.f14={skin:'a9b0ae',light:'d9dad0',shadow:'637480',accent:'c75146',nose:'
     [.96,.115,.113,.061],[.66,.142,.125,.052],[.35,.190,.111,.035],[.02,.242,.092,.016],
     [-.40,.234,.080,.021],[-.74,.166,.060,.05],[-1.08,.115,.038,.067]],
   radomeRings:5,wingLift:.010,wingThickness:.030,sweepPivot:[.29,.36],
-  wing:[[.275,.50],[.43,.42],[1.008,.146],[1.00,.045],[.978,-.215],[.29,-.365]],
+  // The tapered tip and the broad root line up with the glove as the wing sweeps aft.
+  wing:[[.251,.500],[.423,.415],[1.245,.006],[1.276,-.057],[1.220,-.318],[.457,-.566]],
   tail:[[.16,-.65],[.369,-.68],[.61,-.94],[.56,-1.24],[.164,-1.13]],
   fin:[.295,.10,-.48,.535,-.797,-1.09,-1.20],finBase:.088,
   motor:[.255,.133,.585,-1.28],motorY:-.028,canopy:[.34,1.24,.112,.141],canopySill:.145,
@@ -449,7 +450,8 @@ function makeMesh(id){
         [lerp(nav[0],back[0],.25)+.006,lerp(nav[1],back[1],.25)],[nav[0]-.031,nav[1]-.055]];
       plate(s,tipShape,.041,wingThickness+.002,s<0?'bd594d':'92b5a3',s*WING);
       if(tomcat){
-        plate(s,[[.12,.884],[.26,.685],[.466,.356],[.474,-.19],[.402,-.43],[.196,-.58]],.101,.048,design.skin);
+        plate(s,[[.12,.884],[.26,.685],[.448,.353],[.479,.060],[.495,-.437],[.425,-.568],[.196,-.602]],
+          .101,.048,design.skin);
         panel(s,[[.151,.755],[.274,.602],[.449,.367],[.439,.314],[.258,.510]],.105,design.light);
         panel(s,[[.288,.423],[.371,.395],[.392,.306],[.343,.265],[.275,.308]],.105,design.shadow);
         panel(s,[[.205,-.19],[.355,-.27],[.357,-.43],[.204,-.53]],.104,'939892');
@@ -659,6 +661,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const sweepPivot=model.design.sweepPivot;
   const sweep=sweepPivot?cap(opts.wingSweep??.10,0,1)*Math.PI*48/180:0;
   const sw=Math.sin(sweep),cw=Math.cos(sweep);
+  const sweepX=sw*model.length,sweepZ=sw/model.length;
   const bends={[-FLAP]:flapBend,[FLAP]:flapBend,[-AILERON]:bendDegrees(flap*.20+aileron),
     [AILERON]:bendDegrees(flap*.20-aileron),[ELEVATOR]:bendDegrees(opts.elevatorAngle??0)};
   const gear=cap(opts.gear||0,0,1),fold=opts.gearFold??0;
@@ -699,7 +702,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     }
     if(sweep&&wingPart(Math.abs(part))){
       const side=Math.sign(part),[px,pz]=sweepPivot,dx=u*side-px,dz=z-pz;
-      u=side*Math.max(.19,px+dx*cw+dz*sw);z=pz+dz*cw-dx*sw;
+      u=side*(px+dx*cw+dz*sweepX);z=pz+dz*cw-dx*sweepZ;
     }
     if(detaches(part)){
       const tm=opts.reduced?.23:age,twist=lost*tm*3.1,off=u-lost*.53;
@@ -766,7 +769,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
       let tip=model.tip;
       if(sweep){
         const [px,pz]=sweepPivot,[tx,ty,tz]=tip,dx=tx-px,dz=tz-pz;
-        tip=[px+dx*cw+dz*sw,ty,pz+dz*cw-dx*sw];
+        tip=[px+dx*cw+dz*sweepX,ty,pz+dz*cw-dx*sweepZ];
       }
       drawNightNavigation(ctx,at,tip,{...opts,span});
     }
