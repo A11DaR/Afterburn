@@ -3,7 +3,7 @@ import {createChipBank} from './chip.js?v=terrain-contact-37';
 import {FlightMusic} from './music.js?v=smooth-14';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
-const CHIP_NAMES={dodged:'dodge',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy',
+const CHIP_NAMES={dodged:'dodge',cobraEvade:'dodge',cobra:'roll',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy',
   rangeImpact:'enemyMissileImpact',radarTap:'track1',radarLock:'locked'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
 const strikeEngines={

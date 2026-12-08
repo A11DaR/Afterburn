@@ -1,6 +1,6 @@
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
-import {INTERCEPTORS} from './intercept.js?v=tomcat-39';
+import {INTERCEPTORS} from './intercept.js?v=cobra-44';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
@@ -21,7 +21,6 @@ const flanker={...DUEL_AIRFRAMES.f18,liftSpeed:395,liftSlope:.314,missileLife:5.
 export const RECON_AIRFRAMES={
   ...DUEL_AIRFRAMES,
   f14:PATROL_AIRFRAMES.f14,
-  su27:{...flanker,name:'Су-27',call:'FLANKER',handling:.97,rollAuthority:.89,enginePower:1.10,cruise:412},
   su30:{...flanker,name:'Су-30СМ',call:'FLANKER-C',handling:1.10,rollAuthority:1.04,cruise:408},
   su35:{...flanker,name:'Су-35',call:'FLANKER-E',handling:1.18,rollAuthority:1.16,enginePower:1.16,cruise:444},
   f35:{...DUEL_AIRFRAMES.f22,name:'F-35I',call:'ADIR',handling:1.05,liftSpeed:390,rollAuthority:1.08,cruise:413},

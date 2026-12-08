@@ -255,6 +255,17 @@ h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:
   font:600 clamp(.75rem,.95vw,.92rem)/1.2 var(--mono);font-variant-numeric:tabular-nums}
 .touch-mode .wing-sweep{top:87px;right:7px;padding:3px 5px}
 .wing-sweep[hidden]{display:none}
+.cobra-panel{display:grid;justify-items:end;gap:4px}
+.cobra-panel[data-direct=true]{border-color:#e1a877;color:#ffd29b}
+.cobra-buttons{display:flex;gap:4px;pointer-events:auto}
+.cobra-buttons button{
+  display:flex;align-items:center;gap:4px;padding:4px 5px;border:1px solid #6b8588;border-radius:3px;
+  color:#e4ede4;background:#172832;font:600 .69rem var(--mono);cursor:pointer;
+}
+.cobra-buttons kbd{color:#b3e5dc;font:inherit}
+.cobra-buttons button[aria-pressed=true]{background:#493525;border-color:#e1a877}
+.cobra-buttons button:disabled{opacity:.53;cursor:default}
+.touch-mode .cobra-buttons{display:none}
 .at-home .menu #brief{
   min-height:3.9em;max-width:50ch;margin:8px 0 clamp(8px,1.3vh,14px);
   color:#e0ebed;font:500 clamp(1rem,1.22vw,1.125rem)/1.48 var(--sans);
@@ -548,7 +559,7 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .flight-keys,.weapons{justify-content:center}
 @media(min-width:561px) and (max-width:1550px){.shell:not(.at-home){grid-template-rows:clamp(48px,8vh,78px) minmax(0,1fr) auto}.controls{padding:7px 0;min-height:44px}.controls .control-title{display:none}}
 
-.duel-aircraft-options{grid-template-columns:repeat(3,minmax(0,1fr));max-width:520px}
+.duel-aircraft-options{grid-template-columns:repeat(4,minmax(0,1fr));max-width:520px}
 .duel-aircraft-options label>span{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:2px;text-align:center;padding:3px 4px 5px}
 .duel-aircraft-options canvas{width:65px;max-width:98%}.duel-aircraft-options small{font-size:.78rem;white-space:normal}
 @media(max-height:650px){.duel-aircraft-options canvas{width:48px}}

@@ -1,24 +1,24 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=tomcat-39';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=cobra-44';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
-import {drawAircraftCard} from './intercept-art.js?v=fleet-art-43';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=tomcat-sweep-41';
-import {loadArt} from './scenery.js?v=tomcat-39';
-import {Display} from './display.js?v=fleet-art-43';
-import {Radio} from './audio.js?v=radar-tap-38';
+import {drawAircraftCard} from './intercept-art.js?v=cobra-44';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=cobra-44';
+import {loadArt} from './scenery.js?v=cobra-44';
+import {Display} from './display.js?v=cobra-44';
+import {Radio} from './audio.js?v=cobra-44';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=tomcat-sweep-41';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=tomcat-39';
+import {WING_LIMIT} from './aerodynamics.js?v=cobra-44';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-44';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=radar-tap-38';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
-import {HangarScene} from './hangar-scene.js?v=fleet-art-43';
-import {bindHangar} from './hangar.js?v=fleet-art-43';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=tomcat-sweep-41';
+import {HangarScene} from './hangar-scene.js?v=cobra-44';
+import {bindHangar} from './hangar.js?v=cobra-44';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=cobra-44';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -580,11 +580,29 @@ function paintLanding(live,mobile){
     mobile?tr('Следуй к метке или нажми «Автозаход»','Follow the marker or tap Approach assist'):
       tr('WASD · L для автозахода','WASD · L for approach assist'));
 }
+function paintCobra(flying){
+  const show=flying&&game.canToggleLimiter;
+  const panel=el('cobra-panel');
+  if(panel.hidden&&!show)return;
+  panel.hidden=!show;
+  for(const buttons of [keyButtons,touchButtons]){
+    const limiter=buttons.get('KeyJ'),cobra=buttons.get('KeyK');
+    limiter.hidden=cobra.hidden=!show;
+    limiter.disabled=game.cobraActive;
+    limiter.setAttribute('aria-pressed',String(game.limiterOff));
+    cobra.disabled=!game.canCobra;
+  }
+  if(!show)return;
+  panel.dataset.direct=String(game.limiterOff);
+  setText(el('cobra-status'),game.cobraActive?tr('КОБРА','COBRA'):
+    game.limiterOff?tr('ОГР. УА ВЫКЛ','AOA LIMITER OFF'):tr('ОГР. УА ВКЛ','AOA LIMITER ON'));
+}
 function refreshReadouts(){
   paintWarnings();
   paintSupport();
   const lang=interfaceLanguage(),words=WARNING_UI[lang],live=game.mode==='live',mobile=touchMode.matches;
   const flying=live&&!game.bombBay?.loss;
+  paintCobra(flying);
   const sweep=el('wing-sweep');
   sweep.hidden=!flying||!game.equipment?.swingWing;
   if(!sweep.hidden)setText(sweep,tr('КРЫЛО ','SWEEP ')+sweepDegrees(game.wingSweep)+'°');
@@ -663,7 +681,7 @@ function refreshReadouts(){
       game.threats.some(t=>!t.free)?defend:tr('Приготовься к сигналу тревоги','Get ready for the missile warning')];
     setText(el('lesson-action'),actions[lesson.stage]);
   }
-  setText(el('g-load'),decimal(game.gLoad));setText(el('aoa'),'α '+Math.round(game.aoa)+'°');
+  setText(el('g-load'),decimal(game.gLoad));setText(el('aoa'),'α '+Math.round(game.indicatedAoa)+'°');
   const telemetry=el('flight-load');telemetry.classList.toggle('caution',game.highG);telemetry.classList.toggle('over',Math.abs(game.gLoad)>WING_LIMIT||Boolean(game.wingLoss));
   telemetry.style.setProperty('--strain',Math.round(game.wingStress*100)+'%');
   const rockets=game.night?'∞':pad(game.rockets),rounds=game.night?'∞':game.reload>0?'···':pad(game.rounds);
@@ -962,7 +980,9 @@ function onEvent(type,data) {
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
-      if(game.bombBay)info(touchMode.matches?['Кнопки сброса в бомбовом отсеке слева','Bomb release controls are in the left panel']:
+      if(game.canToggleLimiter)info(touchMode.matches?['Для «Кобры» сначала выключи ограничитель','Switch the limiter off to unlock Cobra']:
+        ['J — ограничитель угла атаки · K — «Кобра»','J toggles the AoA limiter · K performs Cobra'],3.4);
+      else if(game.bombBay)info(touchMode.matches?['Кнопки сброса в бомбовом отсеке слева','Bomb release controls are in the left panel']:
         ['B — бомба 500 кг · N — ядерный заряд','B for 500 kg bomb · N for nuclear charge'],3.4);
       else if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
         ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
@@ -1026,6 +1046,10 @@ function onEvent(type,data) {
       ['Пуск · '+name,'Launch · '+flightNameEnglish(name)],game.lastLaunch?.radarTrack?1.6:.70);
   }
   if(type==='roll')info(data<0?['Левая бочка','Left barrel roll']:['Правая бочка','Right barrel roll'],.82);
+  if(type==='limiter')info(data?['Ограничитель выключен · нос тянет вверх','Limiter off · nose tends to rise']:
+    ['Ограничитель включён','AoA limiter on'],1.8);
+  if(type==='cobra')info(['Кобра Пугачёва','Pugachev’s Cobra'],1.4);
+  if(type==='cobraEvade')info(['Цель ушла от AIM-120 «Коброй»','Target evaded the AIM-120 with Cobra'],2.1);
   if(type==='dodged')info(['Ракета прошла мимо','Missile evaded'],1.4);
   if(type==='terrainMiss')info(['Ракета разбилась о рельеф','Missile hit the terrain'],1.35);
   if(type==='miss')info(['Промах · цель ушла','Missed · target evaded'],1.15);
@@ -1074,6 +1098,8 @@ function press(code){
   if(code==='KeyH')game.toggleClimb();
   if(code==='KeyG')game.toggleGear();
   if(code==='KeyL')game.toggleApproach();
+  if(code==='KeyJ')game.toggleLimiter();
+  if(code==='KeyK')game.startCobra();
   if(code==='KeyQ')game.startRoll();
   if(code==='KeyR')game.missile(display.v);
   else if(code==='KeyE')game.gun(display.v);

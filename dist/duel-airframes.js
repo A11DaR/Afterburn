@@ -7,7 +7,10 @@ export const DUEL_AIRFRAMES={
     liftSpeed:365,liftSlope:.304,handling:1.22,stall:18.8,rollAuthority:1.24,energyDrag:.84,enginePower:.99,spool:1.30,cruise:421},
   f22:{name:'F-22',call:'RAPTOR',store:'AIM-120C',rockets:2,flares:2,
     radar:540,radarCone:2.05,missileSpeed:1.26,missileTurn:1.07,missileLife:5.25,lockSeconds:.62,
-    liftSpeed:378,liftSlope:.318,handling:1.12,stall:23,rollAuthority:1.06,energyDrag:.91,enginePower:1.20,spool:1.15,cruise:450}
+    liftSpeed:378,liftSlope:.318,handling:1.12,stall:23,rollAuthority:1.06,energyDrag:.91,enginePower:1.20,spool:1.15,cruise:450},
+  su27:{name:'Су-27',call:'FLANKER',store:'Р-27',rockets:2,flares:3,
+    radar:395,radarCone:1.75,missileSpeed:1,missileTurn:1,missileLife:5.2,lockSeconds:.5,
+    liftSpeed:395,liftSlope:.314,handling:.97,stall:18.3,rollAuthority:.89,energyDrag:1,enginePower:1.10,spool:1,cruise:412}
 };
 
 export const DUEL_OPPONENTS=[

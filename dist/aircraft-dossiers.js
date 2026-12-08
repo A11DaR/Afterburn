@@ -177,8 +177,8 @@ export const AIRCRAFT_DOSSIERS={
     ],
     fact:["Для рекордов один Су-27 превратили в П-42. В октябре 1986 года Виктор Пугачёв набрал на нём 3 000 м за 25,37 секунды.",
       "One Su-27 was turned into the P-42 record aircraft. In October 1986, Viktor Pugachev took it to 3,000 m in 25.37 seconds."],
-    play:['Первый соперник в догфайте. Разгоняется на прямой и разворачивается по широкой дуге.',
-      'The first Dogfight opponent. It accelerates on the straight and turns in broad arcs.'],
+    play:['Доступен в догфайте и свободном полёте. J переключает ограничитель угла атаки. С выключенным ограничителем нажми K, чтобы выполнить «Кобру», и приготовься потерять скорость.',
+      'Available in Dogfight and Free Flight. J toggles the angle-of-attack limiter. With the limiter off, press K for Cobra and expect a loss of speed.'],
     sources:[
       ['https://www.rostec.ru/media/news/istrebitel-su-27-bezgranichnyy-potentsial/','Ростех · История Су-27','Rostec · Su-27 history'],
       ['https://abovetenthousand.com/en/aircraft/sukhoi-su-27/su-27sk/','Above Ten Thousand · Су-27СК','Above Ten Thousand · Su-27SK'],

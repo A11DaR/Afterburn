@@ -1,23 +1,24 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass} from './opponents.js?v=tomcat-39';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-sweep-41';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=tomcat-39';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass} from './opponents.js?v=cobra-44';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=cobra-44';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=cobra-44';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=tomcat-39';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=cobra-44';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
 import {missileStation} from './missile-stores.js?v=tomcat-39';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=tomcat-39';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=tomcat-sweep-41';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=cobra-44';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=tomcat-39';
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=cobra-44';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
+import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=cobra-44';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -78,6 +79,14 @@ export class Flight {
   get rollingOut(){return this.recovery?.phase==='rollout';}
   get engineFire(){return this.engineState==='fire'||this.engineState==='isolated';}
   get enginePowered(){return this.engineState==='running'||this.engineState==='fire';}
+  get canToggleLimiter(){return this.mode==='live'&&this.modelId==='su27'&&!this.recovery&&!this.wingLoss;}
+  get cobraActive(){return this.time-this.cobraAt<COBRA_DURATION;}
+  get cobraPose(){return this.cobraActive?cobraStrength(this.time-this.cobraAt):0;}
+  get indicatedAoa(){return this.aoa+this.cobraPose*COBRA_PITCH*180/Math.PI;}
+  get canCobra(){
+    return this.canToggleLimiter&&this.limiterOff&&this.time>=this.cobraReadyAt&&!this.roll&&!this.gearDown&&
+      !this.stalled&&this.speed>=300&&this.clearance>20&&Math.abs(this.pathPitch)<.42&&Math.abs(this.baseBank)<.65;
+  }
   get levelAssist(){return this.controlTuning.level??(this.profile==='arcade'||this.raid?1:0);}
   setProfile(id){
     if(!['ready','paused'].includes(this.mode)||!['arcade','classic'].includes(id))return false;
@@ -105,6 +114,7 @@ export class Flight {
       lowAltitude:false,bankWarning:false,terrainTurn:0,leftMargin:Infinity,rightMargin:Infinity,
       rear:false,lastSide:1,roll:null,deathCause:'',lock:0,lockId:null,seekX:0,seekY:0,radarTaps:null,
       aoa:3.4,highAoa:false,lowSpeed:false,overspeed:false,sinkWarning:false,
+      limiterOff:false,cobraAt:-Infinity,cobraReadyAt:0,
       engineState:'running',engineClock:0,restartTapAt:-Infinity,
       sixWarning:false,rearPressure:0,
       nextId:1,bots:[],missiles:[],lastLaunch:null,threats:[],gunWait:0,reload:0,flareWait:0,flareCover:0,
@@ -141,6 +151,25 @@ export class Flight {
     this.reconSettings=reconSetup(settings);return true;
   }
   toggleClimb(){return !this.recovery&&toggleDirector(this);}
+  toggleLimiter(){
+    if(!this.canToggleLimiter||this.cobraActive)return false;
+    this.limiterOff=!this.limiterOff;
+    this.levelAltitude=null;
+    this.emit('limiter',this.limiterOff);
+    return true;
+  }
+  startCobra(){
+    if(!this.canToggleLimiter||this.cobraActive)return false;
+    if(!this.canCobra){
+      this.emit('info',!this.limiterOff?['Выключи ограничитель угла атаки.','Switch off the angle-of-attack limiter.']:
+        this.time<this.cobraReadyAt?['Дай скорости восстановиться.','Give the jet time to recover.']:
+          ['Для «Кобры» выровняй самолёт, набери скорость и высоту.','Level out and regain speed and height for Cobra.']);
+      return false;
+    }
+    this.cobraAt=this.time;this.cobraReadyAt=this.time+5;
+    this.releasePilot();this.resetLock();this.emit('cobra');
+    return true;
+  }
   toggleGear(){return toggleGear(this);}
   toggleApproach(){return toggleApproach(this);}
   cancelApproach(){cancelApproach(this);}
@@ -226,7 +255,7 @@ export class Flight {
     return false;
   }
   startRoll(side=this.lastSide) {
-    if(this.mode!=='live' || this.wingLoss || this.roll || this.raid?.onGround || this.onCarrier || this.rollingOut)return false;
+    if(this.mode!=='live' || this.wingLoss || this.roll || this.cobraActive || this.raid?.onGround || this.onCarrier || this.rollingOut)return false;
     this.lastSide=side<0?-1:1;this.roll={side:this.lastSide,t:0,entryBank:this.baseBank};
     this.emit('roll',this.lastSide);return true;
   }
@@ -466,7 +495,7 @@ export class Flight {
     const {missileSpeed=1,missileTurn=1,missileLife=4.6}=this.equipment??{};
     const shot={target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
       heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,
-      turn:missileTurn,age:0,life:radarTarget?missileLife*1.8:missileLife,radarTrack:Boolean(radarTarget),
+      turn:missileTurn,age:0,life:missileLife,radarTrack:Boolean(b&&station?.type.radarTap),
       free:this.night,history:[],sampleIn:0,station,launchedAt:this.time};
     this.missiles.push(shot);this.lastLaunch=shot;
     if(b&&!this.ground){
@@ -519,26 +548,34 @@ export class Flight {
     const live=[];
     for(const m of this.missiles){
       m.age+=dt;
-      if(m.age>=m.life){if(m.target){m.target.claimed=false;this.emit('miss',m.target);}continue;}
+      if(m.age>=m.life&&!(m.radarTrack&&m.target&&!m.free)){
+        if(m.target){m.target.claimed=false;this.emit('miss',m.target);}
+        continue;
+      }
       if(!m.free && m.target){
         const target=m.target,aim=relativeTo(target,m);
-        if(aim.range<(this.ground?7:12)){
+        if(m.radarTrack&&m.cobraAt!==undefined&&target.cobraAt===m.cobraAt&&cobraStrength(this.time-m.cobraAt)>.80){
+          m.free=true;m.target=null;m.life=m.age+.85;m.heading+=.21*(target.side??1);
+          target.claimed=this.missiles.some(other=>other.target===target&&!other.free);
+          this.emit('cobraEvade',target);
+        }else if(aim.range<(this.ground?7:12)){
           this.missileHits++;
           if(this.ground){target.claimed=false;strikeTarget(this,target,this.strikeFrame.missileDamage,'missile');}
           else this.destroy(target,'missile');
           if(this.recovery)return;
           continue;
-        }
-        const yaw=angleDiff(aim.bearing,m.heading),up=aim.elev-m.pitch;
-        const crossing=target.state==='evade' && aim.range<96 && Math.abs(target.lastTurn)>.70
-          && Math.abs(angleDiff(target.heading,m.heading))>.78 && Math.abs(yaw)>.11;
-        if(m.radarTrack&&m.age>.38){
-          m.heading=aim.bearing;m.pitch=aim.elev;
-        }else if(!m.radarTrack&&m.age>.35&&(Math.abs(yaw)>1.52||crossing)&&this.bots.includes(target)){
-          target.claimed=false;m.free=true;m.target=null;m.life=m.age+.8;this.emit('miss',target);
         }else{
-          const turn=(m.radarTrack?4.2:target.state==='evade'?1.18:2.55)*(m.turn??1);
-          m.heading+=clamp(yaw,-turn*dt,turn*dt);m.pitch+=clamp(up,-turn*dt,turn*dt);
+          const yaw=angleDiff(aim.bearing,m.heading),up=aim.elev-m.pitch;
+          const crossing=target.state==='evade' && aim.range<96 && Math.abs(target.lastTurn)>.70
+            && Math.abs(angleDiff(target.heading,m.heading))>.78 && Math.abs(yaw)>.11;
+          if(m.radarTrack&&m.age>.38){
+            m.heading=aim.bearing;m.pitch=aim.elev;
+          }else if(!m.radarTrack&&m.age>.35&&(Math.abs(yaw)>1.52||crossing)&&this.bots.includes(target)){
+            target.claimed=false;m.free=true;m.target=null;m.life=m.age+.8;this.emit('miss',target);
+          }else{
+            const turn=(m.radarTrack?4.2:target.state==='evade'?1.18:2.55)*(m.turn??1);
+            m.heading+=clamp(yaw,-turn*dt,turn*dt);m.pitch+=clamp(up,-turn*dt,turn*dt);
+          }
         }
       }
       m.speed=approach(m.speed,m.topSpeed??218*PLAYER_MISSILE_SPEED,1.7,dt);moveMarker(m,dt);

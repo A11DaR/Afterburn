@@ -1,6 +1,7 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
-import {DUEL_OPPONENTS} from './duel-airframes.js?v=tomcat-39';
+import {DUEL_OPPONENTS} from './duel-airframes.js?v=cobra-44';
+import {botCobra,COBRA_DURATION,COBRA_PITCH} from './cobra.js?v=cobra-44';
 
 export function newOpponent(game,slot) {
   const duel=game.missionId==='dogfight';
@@ -98,7 +99,10 @@ export function flyOpponent(game,b,dt) {
   b.timer-=dt;b.attackWait-=dt;b.defenseWait=Math.max(0,b.defenseWait-dt);b.signal=Math.max(0,b.signal-dt);
   Object.assign(b,relativeTo(b,game));
   const towardsPlayer=angleDiff(b.bearing+Math.PI,0);
-  if (b.reactAt!==null) {
+  const cobra=botCobra(game,b);
+  b.cobraLift=COBRA_PITCH*cobra;
+  if(cobra&&b.state!=='evade')changeState(b,'evade',COBRA_DURATION,b.heading);
+  if (!cobra&&b.reactAt!==null) {
     b.reactAt-=dt;
     if (b.reactAt<=0) {
       b.reactAt=null;
@@ -113,7 +117,7 @@ export function flyOpponent(game,b,dt) {
       }
     }
   }
-  if (b.state!=='evade' || b.timer<=0){
+  if (!cobra&&(b.state!=='evade' || b.timer<=0)){
     if(b.runner&&game.exit)b.state='egress';
     else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
     else chooseState(game,b);
@@ -156,7 +160,12 @@ export function flyOpponent(game,b,dt) {
   const ground=game.heightAt(b.x,b.z);
   targetAlt=Math.max(targetAlt,ahead+24,ground+21);
   const delta=angleDiff(desired,b.heading);
-  if(flight){
+  if(cobra){
+    b.attackWait=Math.max(b.attackWait,1.15);b.aimTime=0;
+    b.speed=approach(b.speed,31,2.3*cobra,dt);
+    b.bank=approach(b.bank,0,6,dt);b.pitch=approach(b.pitch,.02,3.2,dt);
+    b.lastTurn=0;
+  }else if(flight){
     const airspeed=clamp((b.speed-flight.stall)/22,.16,1.28);
     // Bank must build before the course changes. Loading the wing spends airspeed.
     const wide=b.patrol&&b.state!=='evade',maxBank=wide?.81:1.23;

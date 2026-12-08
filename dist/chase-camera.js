@@ -47,21 +47,24 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below
   const rear=Boolean(plane.rear),dir=rear?-1:1;
   if(rear)orbit=below=0;
   const around=Math.abs(Math.sin(orbit/2)),co=Math.cos(orbit),so=Math.sin(orbit);
-  const horizontal=Math.cos(plane.pitch);
-  const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(plane.yaw,plane.trackYaw??plane.yaw)*.12,-.072,.072)*horizontal;
+  const yaw=plane.cobraActive?plane.trackYaw:plane.yaw;
+  const pitch=plane.cobraActive?plane.pathPitch:plane.pitch;
+  const bank=plane.cobraActive?plane.baseBank:plane.bank;
+  const horizontal=Math.cos(pitch);
+  const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(yaw,plane.trackYaw??yaw)*.12,-.072,.072)*horizontal;
   const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1)*(1-clamp(around*6,0,1))*(1-below);
-  const heading=angleDiff(plane.yaw-turnLag-peek*.17+(rear?Math.PI:0),0),fullBank=dir*plane.bank;
+  const heading=angleDiff(yaw-turnLag-peek*.17+(rear?Math.PI:0),0),fullBank=dir*bank;
   // The horizon is an unreliable roll reference straight up or down. Hand the
   // camera over to the wings before crossing either pole, including in rear view.
   let blend=clamp((.83-horizontal)/.41,0,1);blend=blend*blend*(3-2*blend);
-  const stableBank=reduced?0:dir*.11*Math.sin(plane.bank);
-  const cameraBank=followBank(plane,heading,dir*plane.pitch,fullBank,stableBank,blend,rear,reduced);
-  const base=axesFor(heading,dir*plane.pitch,cameraBank);
+  const stableBank=reduced?0:dir*.11*Math.sin(bank);
+  const cameraBank=followBank(plane,heading,dir*pitch,fullBank,stableBank,blend,rear,reduced);
+  const base=axesFor(heading,dir*pitch,cameraBank);
   // Move the camera around the jet in the chase frame so the orbit stays
   // continuous through vertical climbs and loops.
   const look={x:base.forward.x*co-base.right.x*so,y:base.forward.y*co-base.right.y*so,z:base.forward.z*co-base.right.z*so};
   const right={x:base.right.x*co+base.forward.x*so,y:base.right.y*co+base.forward.y*so,z:base.right.z*co+base.forward.z*so};
-  const lag=reduced?0:clamp(plane.pitch-(plane.pathPitch??plane.pitch),-.5,.5)*.13*horizontal;
+  const lag=reduced?0:clamp(pitch-(plane.pathPitch??pitch),-.5,.5)*.13*horizontal;
   const normalY=.706-.106*around-peek*.135;
   const anchorY=v.h*(normalY+(.51-normalY)*below),drop=(anchorY-v.cy)/v.f;
   const loft=.053+lag*dir*co*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);

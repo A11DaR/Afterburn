@@ -90,6 +90,7 @@ export function beginRecovery(p,coast,desert){
     checkpointHull:p.hull,powerBias:0,catchUntil:0,rollSpeed:0,touchdown:null,wire:false};
   if(p.raid){p.raid.director=false;p.raid.onGround=false;p.raid.fix=null;}
   p.bots=[];p.exit=null;p.threats=[];p.missiles=[];p.between=0;p.sixWarning=false;p.rearPressure=0;
+  p.limiterOff=false;p.cobraAt=-Infinity;
   if(p.ground)p.ground.shots=[];
   p.resetLock();p.releasePilot();
   updateRecovery(p);

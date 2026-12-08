@@ -821,7 +821,7 @@ const sunlight={x:-.39,y:.84,z:-.37};
 export function contactAxes(aircraft,camera){
   const sight=unit({x:aircraft.x-camera.x,y:aircraft.alt-camera.alt,z:aircraft.z-camera.z});
   const right=unit(cross(cameraAxes(camera).up,sight)),up=cross(sight,right);
-  const local=axesFor(aircraft.heading,aircraft.pitch,aircraft.bank);
+  const local=axesFor(aircraft.heading,aircraft.pitch+(aircraft.cobraLift??0),aircraft.bank);
   return [local.right,local.up,local.forward].map(axis=>[dot(axis,right),-dot(axis,up),-dot(axis,sight),dot(axis,sunlight)]);
 }
 

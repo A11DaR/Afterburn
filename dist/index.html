@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=tomcat-39">
+<link rel="stylesheet" href="style.css?v=cobra-44">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -71,6 +71,7 @@
           <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small data-ru="AIM-9X · Уверенный вираж">AIM-9X · Steady turn</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small data-ru="AIM-9M · Быстрый крен">AIM-9M · Quick roll</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small data-ru="AIM-120C · Дальний обзор">AIM-120C · Long-range radar</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="su27"><span><canvas data-plane="su27" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-27">Su-27</b><small data-ru="Р-27 · Кобра">R-27 · Cobra</small></span></span></label>
         </fieldset>
         <fieldset id="patrol-aircraft-options" class="aircraft-options" hidden><legend data-ru="Палубный истребитель">Carrier fighter</legend>
           <label><input type="radio" name="patrol-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E Super Hornet</b><small data-ru="Быстрый вираж · простая посадка">Quick turns · forgiving landing</small></span></span></label>
@@ -226,6 +227,8 @@
           <div class="touch-actions">
             <button type="button" data-action="KeyC" aria-label="Hold to look back" data-ru-label="Удерживай для обзора назад"><span data-ru="Назад">Rear</span></button>
             <button type="button" data-action="KeyQ" aria-label="Barrel roll" data-ru-label="Выполнить бочку"><span data-ru="Бочка">Roll</span></button>
+            <button type="button" data-action="KeyJ" aria-label="Toggle angle-of-attack limiter" data-ru-label="Переключить ограничитель угла атаки" aria-pressed="false" hidden><span data-ru="Огран.">Limiter</span></button>
+            <button type="button" data-action="KeyK" aria-label="Perform Pugachev's Cobra" data-ru-label="Выполнить Кобру Пугачёва" hidden><span data-ru="Кобра">Cobra</span></button>
             <button type="button" data-action="KeyH" aria-label="25 km climb assist" data-ru-label="Помощь набора 25 км" aria-pressed="false" hidden><span data-ru="Набор">Climb</span></button>
           </div>
           <div class="flight-stick" id="flight-stick" role="img" aria-label="Steering joystick" data-ru-label="Джойстик управления самолётом"><i aria-hidden="true"></i></div>
@@ -252,6 +255,13 @@
       <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
       <output id="wing-sweep" class="wing-sweep" hidden></output>
+      <div id="cobra-panel" class="wing-sweep cobra-panel" hidden>
+        <output id="cobra-status"></output>
+        <div class="cobra-buttons">
+          <button type="button" data-code="KeyJ" aria-keyshortcuts="J" aria-label="Toggle angle-of-attack limiter" data-ru-label="Переключить ограничитель угла атаки" aria-pressed="false"><kbd>J</kbd><span data-ru="Огран.">Limiter</span></button>
+          <button type="button" data-code="KeyK" aria-keyshortcuts="K" aria-label="Perform Pugachev's Cobra" data-ru-label="Выполнить Кобру Пугачёва"><kbd>K</kbd><span data-ru="Кобра">Cobra</span></button>
+        </div>
+      </div>
       <div class="view-label" id="rear-label" role="status" hidden><i></i><span data-ru="ОБЗОР НАЗАД">REAR VIEW</span></div>
       <div class="orbit-controls" id="orbit-controls" role="group" aria-label="External camera angle" data-ru-label="Ракурс внешней камеры" hidden>
         <button type="button" data-code="Digit1" aria-keyshortcuts="1" aria-label="Rotate camera left by 45°" data-ru-label="Камера на 45° влево" title="Camera left (1)" data-ru-title="Камера влево (1)">1</button>
@@ -372,6 +382,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=fleet-art-43"></script>
+<script type="module" src="main.js?v=cobra-44"></script>
 </body>
 </html>
