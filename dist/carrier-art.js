@@ -33,9 +33,11 @@ function makeCarrier(){
   const top=outline.map(([s,z])=>[s*deckHalfWidth(z),0,z]);
   const hullLip=top.map(([x,y,z])=>[x*.66,y-2.3,z*.96+2]);
   const waterline=hullLip.map(([x,y,z])=>[x*.78,y-3.35,z*.98+.8]);
+  const belt=top.map(([x,y,z],i)=>[x*.88+hullLip[i][0]*.12,y-.38,z*.88+hullLip[i][2]*.12]);
   for(let i=0;i<top.length;i++){
     const j=(i+1)%top.length;
-    add(hull,i%2?'#424e56':'#62727a',[top[i],top[j],hullLip[j],hullLip[i]]);
+    add(hull,i%2?'#69777d':'#89969b',[top[i],top[j],belt[j],belt[i]]);
+    add(hull,i%2?'#424e56':'#62727a',[belt[i],belt[j],hullLip[j],hullLip[i]]);
     add(hull,i%2?'#303e48':'#445661',[hullLip[i],hullLip[j],waterline[j],waterline[i]]);
   }
   add(deck,'#555d62',top);
@@ -87,9 +89,26 @@ function makeCarrier(){
   };
   const steel=['#74808b','#a4adb0','#687b85','#546475','#aebbbd'];
   const windows=['#b3d6d2','#7294a1','#495c70','#627b85','#b8c6c4'];
+  for(const side of [-1,1]){
+    for(const [z0,z1] of [[22,40],[66,84]]){
+      const wa=side*deckHalfWidth(z0),wb=side*deckHalfWidth(z1);
+      const a=wa+side*1.20,b=wb+side*1.20;
+      add(hull,'#72828a',[[wa,-.83,z0],[a,-.83,z0],[b,-.83,z1],[wb,-.83,z1]]);
+      add(hull,'#52616a',[[a,-.83,z0],[b,-.83,z1],[b,-1.25,z1],[a,-1.25,z0]]);
+      for(const z of [z0+2,(z0+z1)*.5,z1-2]){
+        const x=side*(deckHalfWidth(z)+1.21);
+        add(hull,'#a2aaa9',[[x,-.81,z],[x,-.81,z+.17],[x,-.43,z+.17],[x,-.43,z]]);
+      }
+    }
+  }
   tower(12.7,59,7.0,19,0,5.5,steel);
   tower(12.1,62,7.7,8,5.5,7.4,windows);
+  tower(12.1,62,7.8,8.1,5.50,5.82,steel);
   tower(12.5,62,7.1,7.6,7.4,7.8,steel);
+  for(const z of [59.1,60.9,62.8,64.8]){
+    tower(8.22,z,.12,.18,5.82,7.4,steel);
+    tower(16.01,z,.12,.18,5.82,7.4,steel);
+  }
   tower(13.5,58,1.1,1.1,7.8,13.4,steel);
   tower(13.5,58,5.2,.64,10.6,11.15,steel);
   tower(13.5,58,.28,3.2,12.8,13.10,steel);

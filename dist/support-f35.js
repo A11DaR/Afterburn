@@ -59,7 +59,7 @@ function plate(s,outline,y,depth,top,bottom,part=BODY){
 
 // Original stylized F-35I airframe: single centerline exhaust, broad faceted
 // fuselage, clipped swept wings, side inlets, and outward-canted twin tails.
-const skin=['747f86','8d989c','a1aaa9','849095','616f79','626e75','737e85','79868e'];
+const skin=['73818a','8c999e','a1a9a8','84939a','596c79','616d75','707e88','7a8891'];
 const rings=[[8.1,.035,.045,.05],[6.65,.40,.30,.07],[5.05,.76,.48,.12],[3.55,1.02,.69,.16],[1.9,1.52,.82,.04],[.2,1.67,.85,.02],[-2.15,1.53,.76,.03],[-4.4,1.22,.67,.06],[-5.65,.83,.63,.02],[-6.96,.65,.59,0]].map(([z,x,y,b])=>ring(0,b,z,x,y));
 loft(rings,skin);
 face(rings.at(-1),'414951',BODY,[0,0,-1]);
@@ -71,6 +71,7 @@ for(const s of [-1,1]){
   const wing=[[1.25,2.05],[5.20,-.33],[5.28,-1.90],[2.58,-3.14],[1.20,-2.85]];
   plate(s,wing,.06,.17,'8e9b9e','667681');
   panel(s,[[1.35,1.99],[5.20,-.33],[5.22,-.51],[1.43,1.75]],.078,'bac0ba');
+  panel(s,[[1.91,.88],[4.66,-.85],[4.85,-1.31],[3.04,-1.93],[1.71,-1.49]],.081,'73828b');
   panel(s,[[2.5,-2.78],[5.21,-1.64],[5.26,-1.88],[2.58,-3.12]],.083,'78888d');
   // Wing insignia: pale roundel with two blue triangles.
   const cx=3.42,cz=-.9,rad=.48;
@@ -79,9 +80,13 @@ for(const s of [-1,1]){
   for(const dir of [-1,1])panel(s,[[cx,cz+dir*.32],[cx-.29,cz-dir*.17],[cx+.29,cz-dir*.17]],.089,'5479a3');
   // Side inlet and raised diverterless intake shoulder.
   const inlet=(z,k)=>[[.88,.49],[1.74,.36],[1.84,-.13],[1.43,-.62],[.85,-.40]].map(([x,y])=>[s*(1.30+(x-1.30)*k),-.04+(y+.04)*k,z]);
-  const lip=inlet(2.85,1),inside=inlet(2.87,.75),back=inlet(1.35,1.04);
-  for(let i=0;i<lip.length;i++){const n=(i+1)%lip.length;face([lip[i],lip[n],back[n],back[i]],'819198',BODY,[s,0,0]);}
-  face(lip,'a0aaa8',BODY,[0,0,1]);face(inside,'273946',BODY,[0,0,1]);
+  const lip=inlet(2.85,1),inside=inlet(2.63,.77),back=inlet(1.35,1.04);
+  for(let i=0;i<lip.length;i++){
+    const n=(i+1)%lip.length;
+    face([lip[i],lip[n],back[n],back[i]],'819198',BODY,[s,0,0]);
+    face([lip[i],lip[n],inside[n],inside[i]],i<2?'acb9b8':'566a73',BODY,[0,0,1]);
+  }
+  face(inside,'273946',BODY,[0,0,1]);
   plate(s,[[.77,4.65],[1.70,2.60],[1.87,1.38],[1.42,-1.8],[.93,-1.95]],.25,.19,'869499','6b7983');
   plate(s,[[.16,2.16],[1.19,2.04],[1.20,-1.55],[.20,-1.71]],-.77,.10,'384852','869298',s*BAY);
   // Independent all-moving horizontal tailplane.
@@ -107,10 +112,11 @@ for(const s of [-1,1]){
 // Single circular exhaust with its attachment point in half-span units.
 const nozzle=[[0,0,-6.96/(MODEL_SPAN/2),.69/(MODEL_SPAN/2)]];
 const steel=['59616a','818580','90928a','616d72','47515b','4a535c','59626b','70797c'];
-loft([ring(0,0,-5.72,.78,.69),ring(0,0,-6.29,.72,.66),ring(0,0,-6.86,.66,.61),ring(0,0,-6.94,.69,.64)],steel);
-face(ring(0,0,-6.95,.69,.64),'333b41',BODY,[0,0,-1]);
-face(ring(0,0,-6.96,.54,.48),'817266',BODY,[0,0,-1]);
-face(ring(0,0,-6.97,.43,.38),'3e3835',BODY,[0,0,-1]);
+const rim=ring(0,0,-6.94,.69,.64),inner=ring(0,0,-6.952,.54,.48),recess=ring(0,0,-6.92,.43,.38);
+loft([ring(0,0,-5.72,.78,.69),ring(0,0,-6.29,.72,.66),ring(0,0,-6.86,.66,.61),rim],steel);
+loft([rim,inner],['a1a59c']);
+loft([inner,recess],['535d61','776e62']);
+face(recess,'3e3835',BODY,[0,0,-1]);
 const count=vertices.length,screenX=new Float32Array(count),screenY=new Float32Array(count),screenZ=new Float32Array(count);
 const depth=new Float32Array(W*H),ce=Math.cos(.49),se=Math.sin(.49);
 let surface,mask,lastFrame='';

@@ -35,42 +35,69 @@ function block(faces,t,base,extents,colors){
   faces.push([high,colors[1]]);
   for(let i=0;i<4;i++)faces.push([[p[i],p[(i+1)&3],high[(i+1)&3],high[i]],colors[i%2?2:0]]);
 }
-function drawBlocks(c,t,cam,v,game){
+function raisedHull(faces,t,bottom,top,y0,y1,colors){
+  const low=bottom.map(([x,z])=>modelPoint(t,x,y0,z));
+  const high=top.map(([x,z])=>modelPoint(t,x,y1,z));
+  faces.push([high,colors[1]]);
+  for(let i=0;i<low.length;i++){
+    const j=(i+1)%low.length;
+    faces.push([[low[i],low[j],high[j],high[i]],colors[i%2?2:0]]);
+  }
+}
+const tankBase=[[-1.90,-2.79],[1.90,-2.79],[1.98,2.12],[1.54,2.95],[-1.54,2.95],[-1.98,2.12]];
+const tankTop=[[-1.76,-2.61],[1.76,-2.61],[1.80,1.55],[1.30,2.28],[-1.30,2.28],[-1.80,1.55]];
+const turretBase=[[-1.08,-1.78],[1.08,-1.78],[1.40,-.92],[1.02,.90],[-1.02,.90],[-1.40,-.92]];
+const turretTop=[[-.89,-1.47],[.89,-1.47],[1.10,-.89],[.73,.63],[-.73,.63],[-1.10,-.89]];
+const octagon=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
+function roadWheel(faces,t,x,y,z,r,close){
+  const hand=Math.sign(x),disk=(offset,radius)=>octagon.map(([a,b])=>modelPoint(t,x+hand*offset,y+a*radius,z+b*radius));
+  faces.push([disk(0,r),'#343c36'],[disk(.018,r*.71),'#858568']);
+  if(close)faces.push([disk(.039,r*.27),'#b6a680']);
+}
+function drawBlocks(c,t,cam,v,game,span){
   const faces=[];
   if(t.kind==='tank'){
     for(const s of [-1,1]){
       block(faces,t,[s*2.05,.12,0],[.70,.85,3.12],['#323a34','#696a51','#424a3c']);
-      for(let n=0;n<5;n++){
-        const z=-2.4+n*1.18;
-        block(faces,t,[s*2.60,.23,z],[.14,.53,.42],['#495446','#837e62','#6b6f55']);
-      }
+      for(let n=0;n<5;n++)roadWheel(faces,t,s*2.76,.55,-2.4+n*1.18,.37,span>27);
       block(faces,t,[s*1.91,1.06,2.31],[.21,.27,.31],['#6a6d55','#d6bd80','#969879']);
     }
-    block(faces,t,[0,.52,0],[2.02,.88,2.86],unitPaint.tank);
-    block(faces,t,[0,1.40,-.40],[1.28,1.07,1.34],['#6e7052','#b0a57d','#8d8d61']);
+    raisedHull(faces,t,tankBase,tankTop,.53,1.42,unitPaint.tank);
     const bearing=Math.atan2(game.x-t.x,game.z-t.z),turret={...t,heading:bearing};
+    raisedHull(faces,turret,turretBase,turretTop,1.39,2.45,['#686c50','#b0a57d','#929367']);
+    block(faces,turret,[-.38,2.43,-.44],[.34,.12,.43],['#686550','#a69c75','#878466']);
+    block(faces,turret,[0,1.86,.79],[.34,.43,.42],['#575b45','#9e936d','#76795e']);
     block(faces,turret,[0,1.94,2.27],[.16,.27,1.67],['#434634','#b4a378','#6f6e50']);
+    block(faces,turret,[0,1.91,3.88],[.23,.34,.24],['#424738','#9c8d68','#63674e']);
   }else if(t.kind==='sam'){
     for(const s of [-1,1]){
       block(faces,t,[s*1.78,.05,-1.54],[.43,.85,.51],['#373b36','#606852','#41463b']);
       block(faces,t,[s*1.78,.05,1.36],[.43,.85,.51],['#373b36','#606852','#41463b']);
+      for(const z of [-1.54,1.36])roadWheel(faces,t,s*2.22,.49,z,.42,span>27);
     }
     block(faces,t,[0,.55,0],[1.75,.65,2.75],unitPaint.sam);
     block(faces,t,[0,1.20,1.50],[1.61,1.13,.88],unitPaint.sam);
-    block(faces,t,[0,1.94,2.4],[1.29,.30,.035],['#455c61','#b9c3ac','#739395']);
+    const windscreen=[[-1.36,1.89,2.39],[1.36,1.89,2.39],[1.20,2.24,2.40],[-1.20,2.24,2.40]];
+    faces.push([windscreen.map(p=>modelPoint(t,...p)),'#547a80']);
+    block(faces,t,[0,1.88,2.4],[.067,.37,.044],['#56675e','#94a491','#758579']);
     for(const x of [-.62,.62]){
       const rail=[modelPoint(t,x-.32,1.65,-2.4),modelPoint(t,x+.32,1.65,-2.4),
         modelPoint(t,x+.32,3.02,.92),modelPoint(t,x-.32,3.02,.92)];
       faces.push([rail,'#c3b490']);
       faces.push([[rail[3],rail[2],modelPoint(t,x+.32,2.61,.92),modelPoint(t,x-.32,2.61,.92)],'#464c3d']);
+      const mouth=octagon.map(([u,h])=>modelPoint(t,x+u*.23,2.82+h*.19,.934));
+      faces.push([mouth,'#232f2c']);
     }
   }else{
     block(faces,t,[0,.05,0],[t.size,.70+t.size*.31,t.size*.58],unitPaint.rock);
     block(faces,t,[-t.size*.30,.73+t.size*.30,-t.size*.08],[t.size*.57,t.height*.34,t.size*.51],['#8a624f','#c89b72','#9f7050']);
   }
-  const visible=faces.map(([vertices,color])=>({vs:vertices.map(p=>project(p,cam,v)),color}))
-    .filter(f=>f.vs.every(p=>p.visible));
-  visible.sort((a,b)=>b.vs.reduce((n,p)=>n+p.depth,0)-a.vs.reduce((n,p)=>n+p.depth,0));
+  const visible=[];
+  for(const [vertices,color] of faces){
+    const vs=vertices.map(p=>project(p,cam,v));
+    if(vs.every(p=>p.visible))visible.push({vs,color,depth:vs.reduce((n,p)=>n+p.depth,0)/vs.length});
+  }
+  visible.sort((a,b)=>b.depth-a.depth);
   for(const {vs,color} of visible)shape(c,vs,color);
 }
 function infantry(c,t,cam,v){
@@ -81,7 +108,9 @@ function infantry(c,t,cam,v){
     const h=clamp(v.f*1.95/p.depth,2.6,17),w=Math.max(1,h*.19);
     pixel(c,p.x-h*.46,p.y+.2,h*.95,1,'#6f4e35');
     pixel(c,p.x-w*.45,p.y-h,w,h*.27,'#74674a');
+    pixel(c,p.x-w*.36,p.y-h*.84,w*.73,h*.09,'#b39c72');
     pixel(c,p.x-w*.65,p.y-h*.78,w*1.45,h*.47,i%2?'#4c5346':'#626048');
+    if(h>7)pixel(c,p.x-w*.60,p.y-h*.69,w*.49,h*.32,'#888068');
     pixel(c,p.x-w*.61,p.y-h*.35,w*.57,h*.35,'#554c3e');
     pixel(c,p.x+w*.21,p.y-h*.34,w*.60,h*.34,'#4c4535');
     if(h>4)pixel(c,p.x+w*.47,p.y-h*.60,w,h*.12,'#382e27');
@@ -102,7 +131,7 @@ export function drawGroundScene(c,cam,v,game,menu){
     const span=clamp((t.kind==='rifle'?3.9:t.kind==='rock'?t.size:4.4)*v.f/p.depth,4,96);
     c.globalAlpha=opacity*weatherVisibility(game.weather,p.range);
     if(t.kind==='rifle')infantry(c,t,cam,v);
-    else if(p.depth>5)drawBlocks(c,t,cam,v,game);
+    else if(p.depth>5)drawBlocks(c,t,cam,v,game,span);
     c.globalAlpha=opacity;
     if(t.kind==='rock'||menu)continue;
     if(t.flash>0){

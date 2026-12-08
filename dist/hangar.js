@@ -1,5 +1,5 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=tomcat-39';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=tomcat-delta-42';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=fleet-art-43';
 import {RECON_AIRFRAMES} from './recon.js?v=tomcat-sweep-41';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=tomcat-39';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
@@ -121,7 +121,8 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
   const canvas=el('hangar-model'),stage=canvas.parentElement,context=canvas.getContext('2d');
   const tabs=[...dialog.querySelectorAll('[role=tab]')],panes=[specs,history,game],reading=specs.parentElement;
   const buttons=new Map();
-  let id=ids[0],aspect=1.17,activeTab=0,drag=null,pending=0;
+  const previewAngle=2.48;
+  let id=ids[0],aspect=previewAngle,activeTab=0,drag=null,pending=0;
   const choice=()=>{const modes=hangarModes(id),mode=mission();return modes.includes(mode)?mode:modes[0];};
 
   function drawModel(){
@@ -134,14 +135,14 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     context.clearRect(0,0,w,h);context.imageSmoothingEnabled=false;
     const arms=missileStations[id].length;
-    drawInterceptContact(context,w*.5,h*.49,Math.min(w*.43,h*.84),aspect,-.05,id,.38,
+    drawInterceptContact(context,w*.5,h*.49,Math.min(w*.47,h*.84),aspect,-.05,id,.49,
       {showMounts:true,rounds:arms,reduced:true});
   }
   function queueModel(){
     if(!pending&&dialog.open)pending=requestAnimationFrame(drawModel);
   }
   function turnView(delta){
-    aspect=delta===0?1.17:angleDiff(aspect+delta,0);queueModel();
+    aspect=delta===0?previewAngle:angleDiff(aspect+delta,0);queueModel();
   }
   function showTab(index){
     activeTab=index;
@@ -208,7 +209,7 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
   openButton.addEventListener('click',()=>{
     if(!canOpen()||dialog.open)return;
     const selected=current();
-    id=Object.hasOwn(AIRCRAFT_DOSSIERS,selected)?selected:ids[0];aspect=1.17;activeTab=0;sources.open=false;
+    id=Object.hasOwn(AIRCRAFT_DOSSIERS,selected)?selected:ids[0];aspect=previewAngle;activeTab=0;sources.open=false;
     if(!buttons.size)for(const plane of ids){
       const button=node('button'),thumb=node('canvas'),label=node('span');
       thumb.width=76;thumb.height=37;thumb.setAttribute('aria-hidden','true');
@@ -216,7 +217,7 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
       drawAircraftCard(thumb.getContext('2d'),plane);
       button.addEventListener('click',()=>{
         if(id===plane)return;
-        id=plane;aspect=1.17;sources.open=false;paint();
+        id=plane;aspect=previewAngle;sources.open=false;paint();
       });
     }
     dialog.showModal();paint();
