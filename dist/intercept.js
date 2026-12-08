@@ -1,6 +1,6 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=cobra-combat-46';
-import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
+import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=desktop-throttle-26';
 export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=desktop-throttle-26';

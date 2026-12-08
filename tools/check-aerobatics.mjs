@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import {Flight,viewFor,cameraFor,angleDiff} from '../dist/flight.js';
-import {cameraAxes,direction,dot,pointOnRay,project,TAU} from '../dist/geometry.js';
-import {chaseView} from '../dist/chase-camera.js';
+import {Flight,viewFor,angleDiff} from '../dist/flight.js';
+import {anglesFor,axesFor,cameraAxes,direction,dot,pointOnRay,project,TAU} from '../dist/geometry.js';
+import {chaseView,cockpitView} from '../dist/chase-camera.js';
 import {terrainBounds,traceTerrain} from '../dist/steep-terrain.js';
 import {nextVisionShade} from '../dist/aerodynamics.js';
+import {arcadeAxes} from '../dist/pilot-assist.js';
+import {RECON_AIRFRAMES} from '../dist/recon.js';
 
 const view=viewFor(896,430),flat=()=>0;
 function aircraft(profile){
@@ -27,7 +29,7 @@ function loop(profile,key,hz){
     if(forward.z<-.92&&cameraAxes(p).up.y<-.8)inverted=true;
     for(const rear of [false,true]){
       p.rear=rear;
-      const cameras=[cameraFor(p),chaseView(p,view,flat).camera,chaseView(p,view,flat,true).camera];
+      const cameras=[cockpitView(p),chaseView(p,view,flat).camera,chaseView(p,view,flat,true).camera];
       for(const [j,cam] of cameras.entries()){
         const index=j+3*Number(rear),frame=cameraAxes(cam),prev=lastFrames[index];
         if(prev){
@@ -75,6 +77,49 @@ for(const profile of ['arcade','classic']){
 }
 const repeat=aircraft('arcade');let rolls=0;repeat.emit=type=>{if(type==='roll')rolls++;};
 fly(repeat,2.5,new Set(['KeyQ']));assert.ok(rolls>=3);
+
+const stallPull=new Set(['KeyW']);
+for(const model of Object.keys(RECON_AIRFRAMES)){
+  const p=new Flight(()=>{},()=>.5);
+  p.selectReconAircraft(model);
+  p.setReconSettings({altitude:2000});
+  p.start('night');
+  Object.assign(p,{speed:220,throttle:220,pitch:.8,pathPitch:.8,bank:.12,baseBank:.12});
+  let stableFrames=0,previous=[];
+  for(let tick=0;tick<450;tick++){
+    p.step(1/120,tick<265?stallPull:new Set(),view);
+    const path=axesFor(p.trackYaw,p.pathPitch,p.baseBank);
+    const front=cameraAxes(cockpitView(p)),chase=cameraAxes(chaseView(p,view,flat).camera);
+    p.rear=true;
+    const rear=cameraAxes(cockpitView(p)),rearChase=cameraAxes(chaseView(p,view,flat).camera);
+    p.rear=false;
+    const frames=[front,chase,rear,rearChase];
+    if(previous.length){
+      frames.forEach((frame,index)=>{
+        assert.ok(dot(frame.forward,previous[index].forward)>.995,model+' jumped in pitch or heading');
+        assert.ok(dot(frame.up,previous[index].up)>.995,model+' jumped in roll');
+      });
+    }
+    previous=frames;
+    if(p.indicatedAoa<24)continue;
+    stableFrames++;
+    assert.ok(dot(front.forward,path.forward)>.9999&&dot(front.up,path.up)>.9999,model);
+    assert.ok(dot(rear.forward,path.forward)<-.9999&&dot(rear.up,path.up)>.9999,model);
+    assert.ok(dot(chase.forward,path.forward)>.99&&dot(rearChase.forward,path.forward)<-.99,model);
+  }
+  assert.ok(stableFrames>0,model+' did not reach the high-angle case');
+}
+
+const aiming=aircraft('arcade');
+Object.assign(aiming,{trackYaw:.27,pathPitch:1.12,baseBank:0,aoa:33});
+const abovePole=axesFor(aiming.trackYaw,aiming.pathPitch+.52,aiming.baseBank);
+Object.assign(aiming,anglesFor(abovePole.forward,abovePole.right,aiming.trackYaw));
+assert.ok(Math.abs(angleDiff(aiming.yaw,aiming.trackYaw))>3);
+aiming.pointerAim={yaw:aiming.trackYaw,pitch:aiming.pathPitch,edge:0};
+const centered=arcadeAxes(aiming,.5,0,0);
+assert.ok(Math.abs(centered.side)<.01&&Math.abs(centered.vertical)<.01);
+aiming.pointerAim.yaw+=.20;
+assert.ok(arcadeAxes(aiming,.5,0,0).side>.20);
 
 for(const [key,sign] of [['KeyA',-1],['KeyD',1],['ArrowLeft',-1],['ArrowRight',1]]){
   const p=aircraft('classic');
@@ -146,4 +191,4 @@ for(let z=0;z<1024;z++)for(let x=16;x<=47;x++)heights[z*1024+x]=80;
 surface.bounds=terrainBounds(heights);surface.heightAt=(x,z)=>heights[((Math.floor(z)&1023)<<10)+(Math.floor(x)&1023)];
 assert.ok(Math.abs(traceTerrain(surface,{x:20,z:10,alt:190},0,-1,0)-110)<.5);
 assert.ok(traceTerrain(surface,{x:0,z:10,alt:60},1,0,0)<17);
-console.log('Energy loss, stall recovery, manual and assisted rolls, both poles, chase cameras and terrain rays passed.');
+console.log('Stall recovery and stable cockpit, chase and rear views passed on every flyable aircraft. Manual rolls, full loops and terrain rays passed.');

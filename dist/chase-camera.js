@@ -1,4 +1,4 @@
-import {angleDiff,clamp,project,axesFor,anglesFor,pointOnRay,TAU} from './geometry.js?v=camera-4';
+import {angleDiff,clamp,project,axesFor,anglesFor,cameraFor,pointOnRay,TAU,unit} from './geometry.js?v=camera-4';
 
 export const ORBIT_STEP=Math.PI/4;
 
@@ -20,6 +20,30 @@ function clearBoom(plane,dx,dy,dz,length,heightAt){
 }
 
 const chaseHistory=new WeakMap();
+
+function viewAttitude(plane){
+  const {trackYaw,pathPitch,baseBank}=plane;
+  if(plane.wingLoss||![trackYaw,pathPitch,baseBank].every(Number.isFinite))return plane;
+  const steep=(Math.abs(pathPitch)-.78)/.43;
+  const highAngle=(Math.abs(plane.indicatedAoa??plane.aoa??0)-10)/14;
+  const weight=clamp(Math.max(steep,highAngle),0,1);
+  if(weight===0)return plane;
+  if(weight===1)return {yaw:trackYaw,pitch:pathPitch,bank:baseBank};
+  // Follow the velocity frame as the nose pitches away from it. The wing
+  // frame carries intentional rolls and loops through either vertical pole.
+  const blend=weight*weight*(3-2*weight);
+  const mix=(body,path)=>({x:body.x+(path.x-body.x)*blend,
+    y:body.y+(path.y-body.y)*blend,z:body.z+(path.z-body.z)*blend});
+  const body=axesFor(plane.yaw,plane.pitch,plane.bank),path=axesFor(trackYaw,pathPitch,baseBank);
+  return anglesFor(unit(mix(body.forward,path.forward)),mix(body.right,path.right),trackYaw);
+}
+
+export function cockpitView(plane){
+  const attitude=viewAttitude(plane);
+  if(attitude===plane)return cameraFor(plane);
+  return cameraFor({x:plane.x,z:plane.z,alt:plane.alt,rear:plane.rear,...attitude});
+}
+
 function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
   const arc=angleDiff(full,stable),target=stable+arc*blend;
   if(!Number.isFinite(plane.time))return target;
@@ -47,9 +71,7 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below
   const rear=Boolean(plane.rear),dir=rear?-1:1;
   if(rear)orbit=below=0;
   const around=Math.abs(Math.sin(orbit/2)),co=Math.cos(orbit),so=Math.sin(orbit);
-  const yaw=plane.cobraActive?plane.trackYaw:plane.yaw;
-  const pitch=plane.cobraActive?plane.pathPitch:plane.pitch;
-  const bank=plane.cobraActive?plane.baseBank:plane.bank;
+  const {yaw,pitch,bank}=viewAttitude(plane);
   const horizontal=Math.cos(pitch);
   const turnLag=reduced?0:clamp((plane.yawRate??0)*.049+angleDiff(yaw,plane.trackYaw??yaw)*.12,-.072,.072)*horizontal;
   const peek=rear||reduced?0:bayView*clamp(((plane.clearance??40)-7)/23,0,1)*(1-clamp(around*6,0,1))*(1-below);
@@ -87,8 +109,8 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below
     attitude:dir*tilt,slip:turnLag,rear}};
 }
 
-// The hit tests use the pilot's sight. Reproject that same sight at the current
-// contact's depth so nearby targets and the gun pipper agree in the offset view.
+// The hit tests use the pilot's sight. Project it at the current contact's
+// depth to keep the gun pipper and seeker aligned in offset and stabilized views.
 export function chaseSight(plane,cam,v){
   const depthOf=target=>target?Math.max(.5,project(target,plane,v).depth):210;
   const at=(u,w,depth)=>project(pointOnRay(plane,u/v.f,w/v.f,depth),cam,v);

@@ -1,5 +1,5 @@
 import {clamp} from './geometry.js?v=camera-4';
-import {pointFromScreen} from './pilot-assist.js?v=free-flight-35';
+import {pointFromScreen} from './pilot-assist.js?v=flight-horizon-47';
 
 export function stickAxes(dx,dy,radius,deadZone=.12){
   const length=Math.hypot(dx,dy);

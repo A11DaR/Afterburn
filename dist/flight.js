@@ -1,19 +1,19 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=cobra-combat-46';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=cobra-combat-46';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=cobra-combat-46';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=flight-horizon-47';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flight-horizon-47';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {MISSIONS} from './missions.js?v=tomcat-39';
-import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=free-flight-35';
+import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=flight-horizon-47';
 import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=cobra-combat-46';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
 import {missileStation} from './missile-stores.js?v=tomcat-39';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=tomcat-39';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=cobra-combat-46';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=flight-horizon-47';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=cobra-44';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import {Flight,cobraCanDivert,viewFor} from '../dist/flight.js';
+import {Flight,cobraCanDivert,relativeTo,viewFor} from '../dist/flight.js';
 import {COBRA_DURATION} from '../dist/cobra.js';
 
 const view=viewFor(1000,650),neutral=new Set(),boost=new Set(['ShiftLeft']);
+const pull=new Set(['ShiftLeft','KeyW']),push=new Set(['ShiftLeft','KeyS']);
 
 function duel(profile='arcade'){
   const events=[];
@@ -57,9 +58,13 @@ for(const hz of [60,120]){
     fly(game,COBRA_DURATION+.02,hz);
     const recoverySpeed=game.speed;
     assert.equal(game.cobraActive,false);
-    assert.ok(recoverySpeed<entry*.62,`${profile}: ${entry} → ${recoverySpeed}`);
+    assert.ok(recoverySpeed<entry*.48,`${profile}: ${entry} → ${recoverySpeed}`);
     assert.equal(game.startCobra(),false);
-    fly(game,2.3,hz);
+    for(let tick=0;tick<Math.ceil(2.5*hz);tick++){
+      const error=relativeTo(bot,game).elev-game.pitch;
+      const keys=bot.z-game.z<33||Math.abs(error)<.053?boost:error>0?pull:push;
+      game.step(1/hz,keys,view);
+    }
     assert.ok(bot.z-game.z>40);
     assert.ok(Math.abs(bot.heading-game.trackYaw)<.22);
     assert.equal(events.filter(e=>e.type==='cobraOvershoot'&&e.data===bot).length,1);
@@ -76,4 +81,4 @@ assert.equal(bot.cobraPass,undefined);
 assert.ok(!cobraCanDivert({kind:'sam',ttl:.2}));
 assert.ok(!cobraCanDivert({training:true,ttl:.2}));
 console.log('Cobra sheds close missiles without flares and preserves the danger of an early maneuver.');
-console.log('Speed drops by over 38%, the close pursuer passes ahead, and the player can lock on and recover speed.');
+console.log('Speed drops by over 52%, the close pursuer passes ahead, and the player can recover speed and lock on.');

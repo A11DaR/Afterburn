@@ -1,4 +1,4 @@
-import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,cameraAxes,dot,direction} from './geometry.js?v=camera-4';
+import {angleDiff,approach,clamp,project,relativeTo,pointOnRay,axesFor,dot,direction} from './geometry.js?v=camera-4';
 
 export const AFTERBURNER_THRESHOLD=.85;
 
@@ -55,10 +55,13 @@ export function arcadeAxes(p,dt,side,pull){
     turn=clamp(2.35*angleDiff(point.yaw,p.trackYaw)+1.15*angleDiff(point.yaw,p.yaw)-.42*p.yawRate,-1,1);
     const precision=marked?1.35:1;
     elevator=clamp(((point.pitch-p.pathPitch)*1.8+(point.pitch-p.pitch)*1.35)*precision,-.95,.95);
-    if(Math.cos(p.baseBank)<0||Math.cos(p.pitch)<.6){
-      const ray=direction(point.yaw,point.pitch),axes=cameraAxes(p);
-      turn=clamp(dot(ray,axes.right)*3,-1,1);
-      elevator=clamp(dot(ray,axes.up)*3,-1,1);
+    const pathWeight=clamp(Math.max((.76-Math.cos(p.pathPitch))/.25,(.42-Math.cos(p.baseBank))/.55,
+      (Math.abs(p.indicatedAoa??p.aoa??0)-11)/12),0,1);
+    if(pathWeight>0){
+      const mix=pathWeight*pathWeight*(3-2*pathWeight);
+      const ray=direction(point.yaw,point.pitch),axes=axesFor(p.trackYaw,p.pathPitch,p.baseBank);
+      turn+=(clamp(dot(ray,axes.right)*3,-1,1)-turn)*mix;
+      elevator+=(clamp(dot(ray,axes.up)*3,-1,1)-elevator)*mix;
     }
   }else if(!rawPull){
     elevator=p.stalled||p.speed<(p.strikeFrame?p.strikeFrame.rotate*1.41:245)?0:

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import {Flight,LOCK_SECONDS,angleDiff,project,viewFor} from '../dist/flight.js';
+import {Flight,LOCK_SECONDS,angleDiff,project,relativeTo,viewFor} from '../dist/flight.js';
 import {anglesFor,axesFor,cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
 import {contactAxes,mountedGunPoint} from '../dist/intercept-art.js';
-import {chaseView,chaseSight,ORBIT_STEP} from '../dist/chase-camera.js';
+import {chaseView,cockpitView,chaseSight,ORBIT_STEP} from '../dist/chase-camera.js';
 import {Display} from '../dist/display.js';
 
 import {cockpitFor} from '../dist/cockpits.js';
@@ -32,8 +32,10 @@ for(const [w,h] of [[900,420],[320,485],[740,170]]){
 
 const v=viewFor(896,430),g=new Flight(()=>{},()=>.29);
 g.setProfile('classic');
-g.start('patrol');
-for(let i=0;i<196;i++)g.step(1/120,new Set(),v);
+g.start('dogfight');
+const linedUp=pointOnRay(g,0,0,150);
+Object.assign(g.bots[0],linedUp,relativeTo(linedUp,g));
+for(let i=0;i<196;i++)g.updateLock(1/120,v);
 assert.equal(g.lock,LOCK_SECONDS);
 const lockId=g.lockId,rocketCount=g.rockets;
 const camera=chaseView(g,v,flat).camera;
@@ -52,6 +54,17 @@ for(const depth of [22,90,390]){
   const gun=project(straight,cam,v);
   close(sight.gun.x,gun.x);close(sight.gun.y,gun.y);
 }
+
+Object.assign(g,{baseBank:.08,trackYaw:.34,pathPitch:.93,aoa:28,alt:200});
+const pitched=axesFor(g.trackYaw,g.pathPitch+.49,g.baseBank);
+Object.assign(g,anglesFor(pitched.forward,pitched.right,g.trackYaw));
+Object.assign(g.bots[0],pointOnRay(g,.025,-.018,98),{range:98});
+g.lockId=g.bots[0].id;g.seekX=.025*v.f/v.r;g.seekY=-.018*v.f/v.r;
+const stabilized=cockpitView(g),pilotSight=chaseSight(g,stabilized,v);
+const pointed=project(g.bots[0],stabilized,v);
+close(stabilized.pitch,g.pathPitch);
+close(pilotSight.ring.x,pointed.x);close(pilotSight.ring.y,pointed.y);
+assert.ok(Math.abs(pilotSight.gun.y-v.cy)>v.r);
 
 const low={...plane,x:0,z:0,alt:8,yaw:0,pitch:0,bank:0,trackYaw:0,pathPitch:0,yawRate:0};
 for(const rear of [false,true]){

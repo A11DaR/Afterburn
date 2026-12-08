@@ -142,9 +142,10 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   p.aileronAngle=approach(p.aileronAngle,29*rollCommand,12,dt);
   p.elevatorAngle=approach(p.elevatorAngle,-22*clamp(elevator+rollPull*.07+cobra,-1,1),10,dt);
 
-  const rudder=p.roll?0:side*control;
+  const disturbedFlow=Math.max(p.separation,split,cobra);
+  const rudder=p.roll?0:side*control*(1-.78*disturbedFlow);
   const sideForce=rudder*(.85+Math.max(0,2-p.gLoad)*Math.abs(Math.sin(bank)));
-  p.slip=approach(p.slip,rudder*clamp((2.9-p.gLoad)*.057,0,.23),6,dt);
+  p.slip=approach(p.slip,rudder*clamp((2.9-p.gLoad)*.057,0,.23),6+5*disturbedFlow,dt);
   // A/D is the coordinated-turn control. Its yaw assistance fades approaching vertical.
   const horizontal=Math.cos(p.pathPitch),sideX=Math.cos(p.trackYaw)*horizontal,sideZ=-Math.sin(p.trackYaw)*horizontal;
   let acceleration;
@@ -159,7 +160,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     acceleration=engineThrust(p,dt,lever)-drag;
   }
   // Cobra spends airspeed quickly, with progressively less braking near the recovery speed.
-  const cobraDrag=1.95*Math.max(0,p.speed-185)*cobra;
+  const cobraDrag=2.65*Math.max(0,p.speed-138)*cobra;
   acceleration=acceleration*(1-cobra)-cobraDrag-gear*(a?2:5.5)*Math.min(2.5,q);
   const axial=Math.max(0,p.speed+acceleration*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.
