@@ -1,24 +1,24 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=cobra-44';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=cobra-combat-46';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {drawAircraftCard} from './intercept-art.js?v=sky-fx-45';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=sky-fx-45';
-import {loadArt} from './scenery.js?v=sky-fx-45';
-import {Display} from './display.js?v=sky-fx-45';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=cobra-combat-46';
+import {loadArt} from './scenery.js?v=cobra-combat-46';
+import {Display} from './display.js?v=cobra-combat-46';
 import {Radio} from './audio.js?v=sky-fx-45';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=cobra-44';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-44';
+import {WING_LIMIT} from './aerodynamics.js?v=cobra-combat-46';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-combat-46';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=sky-fx-45';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
 import {HangarScene} from './hangar-scene.js?v=sky-fx-45';
-import {bindHangar} from './hangar.js?v=sky-fx-45';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=cobra-44';
+import {bindHangar} from './hangar.js?v=cobra-combat-46';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=cobra-combat-46';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -597,6 +597,8 @@ function paintCobra(flying){
   if(!show)return;
   panel.dataset.direct=String(game.limiterOff);
   setText(el('cobra-status'),game.cobraActive?tr('КОБРА','COBRA'):
+    game.canCobra?tr('КОБРА ГОТОВА','COBRA READY'):
+    game.time<game.cobraReadyAt?tr('ВОССТАНОВЛЕНИЕ','RECOVERING'):
     game.limiterOff?tr('ОГР. УА ВЫКЛ','AOA LIMITER OFF'):tr('ОГР. УА ВКЛ','AOA LIMITER ON'));
 }
 function refreshReadouts(){
@@ -769,8 +771,11 @@ function refreshReadouts(){
       Math.cos(bearing-game.yaw)<0?words.back:words.front;
     setText(ui['threat-bearing'],name);
     const canRoll=!game.roll;
+    const canCobra=game.canCobra&&cobraCanDivert(guided);
     const roll=mobile?tr('Бочка сейчас','Roll now'):words.roll;
-    const maneuver=turnLabel?(mobile?turnLabel[lang].label:turnLabel[lang].action):threat.ttl>2.25?words.ready:canRoll?roll:words.turn;
+    const maneuver=turnLabel?(mobile?turnLabel[lang].label:turnLabel[lang].action):
+      canCobra?(mobile?tr('Кобра сейчас','Cobra now'):tr('K — «Кобра»','K — Cobra')):
+      threat.ttl>2.25?words.ready:canRoll?roll:words.turn;
     ui.threat.classList.toggle('close',threat.ttl<=2.25);
     const evadeShell=mobile?words.turn:tr('A/D — манёвр','A/D — break turn');
     const flares=mobile?tr('Ловушки','Flares'):words.flares;
@@ -1056,7 +1061,9 @@ function onEvent(type,data) {
   if(type==='sonicBoom'&&data.self)info(['Сверхзвук · M'+game.mach.toFixed(2).replace('.',','),
     'Supersonic · M'+game.mach.toFixed(2)],1.3);
   if(type==='cobraEvade')info(['Цель ушла от AIM-120 «Коброй»','Target evaded the AIM-120 with Cobra'],2.1);
-  if(type==='dodged')info(['Ракета прошла мимо','Missile evaded'],1.4);
+  if(type==='dodged')info(data==='cobra'?['«Кобра» · ракета потеряла цель','Cobra · missile lost track']:
+    ['Ракета прошла мимо','Missile evaded'],data==='cobra'?1.65:1.4);
+  if(type==='cobraOvershoot')info(['Противник проскочил вперёд','Pursuer overshot'],1.8);
   if(type==='terrainMiss')info(['Ракета разбилась о рельеф','Missile hit the terrain'],1.35);
   if(type==='miss')info(['Промах · цель ушла','Missed · target evaded'],1.15);
   if(type==='botFlare')info(['Противник сбросил ловушки','Enemy dropped flares'],1.25);

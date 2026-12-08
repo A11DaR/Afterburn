@@ -1,4 +1,4 @@
-import {levelAirfield} from './intercept.js?v=cobra-44';
+import {levelAirfield} from './intercept.js?v=cobra-combat-46';
 import {SteepTerrain} from './steep-terrain.js?v=sky-fx-45';
 import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';

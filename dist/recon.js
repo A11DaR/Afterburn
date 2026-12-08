@@ -1,6 +1,6 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
-import {INTERCEPTORS} from './intercept.js?v=cobra-44';
+import {INTERCEPTORS} from './intercept.js?v=cobra-combat-46';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';

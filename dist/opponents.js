@@ -53,6 +53,24 @@ function changeState(b,state,timer,heading) {
   b.state=state;b.timer=timer;
   if (heading!==undefined)b.goalHeading=heading;
 }
+export function commitCobraPass(game){
+  const course=game.trackYaw,sin=Math.sin(course),cos=Math.cos(course);
+  let pursuer=null,nearest=110,crossing=0;
+  for(const b of game.bots){
+    if(!b.duelist||b.occluded||!['approach','pursue','extend'].includes(b.state))continue;
+    const dx=b.x-game.x,dz=b.z-game.z,aft=-(dx*sin+dz*cos),cross=dx*cos-dz*sin;
+    if(aft<4||aft>=nearest||Math.abs(cross)>22+aft*.14||Math.abs(b.alt-game.alt)>28||
+      Math.abs(angleDiff(b.heading,course))>.54)continue;
+    pursuer=b;nearest=aft;crossing=cross;
+  }
+  if(!pursuer)return;
+  // The close pursuer carries its speed forward through the player's sudden braking.
+  const heading=course+clamp(Math.atan2(-crossing,nearest+62),-.20,.20);
+  changeState(pursuer,'extend',4.2,heading);
+  pursuer.cobraPass={course,height:game.alt+3,speed:Math.max(58,pursuer.speed),passed:false};
+  pursuer.aimTime=0;
+}
+
 export function markIncoming(game, b) {
   if (b.defenseWait>0) return;
   b.reactAt=(b.pilot?.reaction??.44)+game.random()*.21;
@@ -122,6 +140,8 @@ export function flyOpponent(game,b,dt) {
     else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
     else chooseState(game,b);
   }
+  if(b.cobraPass&&(b.state!=='extend'||b.timer<=0))b.cobraPass=null;
+  const cobraPass=b.cobraPass;
   let desired=b.goalHeading, targetAlt=b.cruiseAlt, speed=41+game.wave*2, turn=.67;
   if(b.state==='egress'&&game.exit){
     desired=Math.atan2(game.exit.x-b.x,game.exit.z-b.z)+.028*Math.sin(game.waveTime*.45);
@@ -143,7 +163,8 @@ export function flyOpponent(game,b,dt) {
     desired=Math.atan2(tx-b.x,tz-b.z);
     targetAlt=game.alt+28+12*Math.sin(game.time*.45+b.phase);speed=56;turn=b.patrol?.60:.88;
   }else if(b.state==='extend'){
-    targetAlt=Math.max(game.alt+16,b.alt+3);speed=b.patrol?57:70;turn=.78;
+    targetAlt=cobraPass?.height??Math.max(game.alt+16,b.alt+3);
+    speed=cobraPass?.speed??(b.patrol?57:70);turn=.78;
   }else if(b.state==='evade'){
     targetAlt=b.alt+20*b.side;speed=76;turn=2.05;
   }else{
@@ -194,6 +215,12 @@ export function flyOpponent(game,b,dt) {
   b.x+=Math.sin(b.heading)*travel;b.z+=Math.cos(b.heading)*travel;
   b.alt=Math.max(game.heightAt(b.x,b.z)+8,b.alt+Math.sin(b.pitch)*step);
   Object.assign(b,relativeTo(b,game));
+  const aheadOfPlayer=cobraPass&&((b.x-game.x)*Math.sin(cobraPass.course)+(b.z-game.z)*Math.cos(cobraPass.course)>12);
+  if(aheadOfPlayer&&!cobraPass.passed){
+    cobraPass.passed=true;
+    b.timer=Math.max(b.timer,2.2);
+    game.emit('cobraOvershoot',b);
+  }
   b.sightIn-=dt;
   if(b.sightIn<=0){b.occluded=game.terrainBetween(game,b);b.sightIn=.09;}
   const facing=Math.abs(angleDiff(b.bearing+Math.PI,b.heading));

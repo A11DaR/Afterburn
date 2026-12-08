@@ -158,7 +158,9 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
     acceleration=engineThrust(p,dt,lever)-drag;
   }
-  acceleration=acceleration*(1-cobra)-121*cobra-gear*(a?2:5.5)*Math.min(2.5,q);
+  // Cobra spends airspeed quickly, with progressively less braking near the recovery speed.
+  const cobraDrag=1.95*Math.max(0,p.speed-185)*cobra;
+  acceleration=acceleration*(1-cobra)-cobraDrag-gear*(a?2:5.5)*Math.min(2.5,q);
   const axial=Math.max(0,p.speed+acceleration*dt);
   // Resolve lift in the wing plane, and gravity straight down in world space.
   // Integrating momentum lets a vertical climb run out of speed and fall back.
