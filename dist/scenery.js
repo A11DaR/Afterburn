@@ -1,8 +1,8 @@
 import {levelAirfield} from './intercept.js?v=cobra-44';
-import {SteepTerrain} from './steep-terrain.js?v=tomcat-39';
+import {SteepTerrain} from './steep-terrain.js?v=sky-fx-45';
 import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
-import {GRAPHICS_LEVELS} from './render-budget.js?v=mobile-24';
+import {GRAPHICS_LEVELS} from './render-budget.js?v=sky-fx-45';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const MAP=1024, MASK=MAP-1;
@@ -95,7 +95,7 @@ export class Scenery {
     this.padY=Math.ceil(Math.max(rollExtent(top,x)-top,rollExtent(bottom,x)-bottom))+4;
     const w=v.w+this.padX*2,h=v.h+this.padY*2;
     this.world.width=this.land.width=w;this.world.height=this.land.height=h;
-    this.wc.imageSmoothingEnabled=false;this.ctx.imageSmoothingEnabled=false;
+    this.wc.imageSmoothingEnabled=true;
     this.data=this.ctx.createImageData(w,h);this.columns=new Int16Array(w);
     this.occluders=occlusionRanges.map(range=>({range,columns:new Int16Array(w)}));
     this.colors=new Uint32Array(this.data.data.buffer);this.lastPaint=-Infinity;this.steep.clock=-Infinity;
@@ -192,7 +192,7 @@ export class Scenery {
     if(repainted){
       this.paint(cam,this.renderView,clock);this.lastPaint=clock;this.lastYaw=cam.yaw;
     }
-    c.save();c.translate(Math.round(v.cx),Math.round(v.cy));c.rotate(-cam.bank);
+    c.save();c.imageSmoothingEnabled=true;c.translate(v.cx,v.cy);c.rotate(-cam.bank);
     c.scale(1/this.scale,1/this.scale);
     c.drawImage(this.world,Math.round(-this.renderView.cx-this.padX),Math.round(-this.renderView.cy-this.padY));c.restore();
     if(blend>0){

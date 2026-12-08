@@ -1,12 +1,12 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=cobra-44';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=cobra-44';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=sky-fx-45';
 import {RECON_AIRFRAMES} from './recon.js?v=cobra-44';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {INTERCEPTORS} from './intercept.js?v=cobra-44';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
-import {Flight} from './flight.js?v=cobra-44';
+import {Flight} from './flight.js?v=sky-fx-45';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {angleDiff} from './geometry.js?v=camera-4';
 import {tr,flightName,interfaceLanguage} from './interface.js?v=free-flight-35';
@@ -129,7 +129,7 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
     pending=0;
     if(!dialog.open)return;
     const width=stage.clientWidth*.96,height=stage.clientHeight*.96;
-    const scale=Math.min(1,640/width,380/height);
+    const scale=Math.min(1.16,820/width,490/height);
     const w=Math.round(width*scale),h=Math.round(height*scale);
     if(w<3||h<3)return;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}

@@ -3,21 +3,21 @@ import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-2
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
-import {drawAircraftCard} from './intercept-art.js?v=cobra-44';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=cobra-44';
-import {loadArt} from './scenery.js?v=cobra-44';
-import {Display} from './display.js?v=cobra-44';
-import {Radio} from './audio.js?v=cobra-44';
+import {drawAircraftCard} from './intercept-art.js?v=sky-fx-45';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp} from './flight.js?v=sky-fx-45';
+import {loadArt} from './scenery.js?v=sky-fx-45';
+import {Display} from './display.js?v=sky-fx-45';
+import {Radio} from './audio.js?v=sky-fx-45';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=cobra-44';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-44';
-import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=radar-tap-38';
+import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=sky-fx-45';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=free-flight-35';
-import {HangarScene} from './hangar-scene.js?v=cobra-44';
-import {bindHangar} from './hangar.js?v=cobra-44';
+import {HangarScene} from './hangar-scene.js?v=sky-fx-45';
+import {bindHangar} from './hangar.js?v=sky-fx-45';
 import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=cobra-44';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
@@ -202,8 +202,10 @@ function profileState(){
   for(const input of profiles)input.checked=input.value===game.profile;
   ui.shell.classList.toggle('arcade',arcade);
   const hint=touchMode.matches?tr('Джойстик слева, рычаг тяги и оружие справа.','Left stick to steer. Throttle and weapons on the right.'):
-    arcade?tr('Мышь или WASD — курс. ← / → — крен. ЛКМ / ПКМ — огонь.','Mouse or WASD to steer. ← / → to roll. Left / right click to fire.')
-    :tr('W / S — петля, A / D — вираж, ← / → — крен. Q — бочка.','W / S to loop, A / D to turn, ← / → to roll, Q for a barrel roll.');
+    (arcade?tr('Мышь или WASD — курс. ← / → — крен. ','Mouse or WASD to steer. ← / → to roll. '):
+      tr('W / S — петля, A / D — вираж, ← / → — крен. ','W / S to loop, A / D to turn, ← / → to roll. '))+
+    tr('ЛКМ — пушка, ПКМ — ракета, нажатие колёсика — ловушки.',
+      'Left click fires the gun, right click fires a missile, middle click deploys flares.');
   setText(el('profile-help'),hint);
   setText(el('home-hint'),touchMode.matches?tr('Управляй джойстиком','Fly with the joystick'):
     arcade?tr('Мышь или WASD для пилотирования','Fly with mouse or WASD'):tr('WASD для пилотирования','Fly with WASD'));
@@ -691,13 +693,14 @@ function refreshReadouts(){
   ui.hull.style.color=game.hull<35?'#ffac87':'';
   const tracking=game.lockId!==null;
   const fireHint=mobile?tr('Цель захвачена. Нажми «Ракета».','Target locked. Tap Missile.'):
-    tr('Цель захвачена. Нажми R для пуска.','Target locked. Press R to fire.');
+    tr('Цель захвачена. ПКМ или R для пуска.','Target locked. Right click or press R to fire.');
   const gunHint=mobile?tr('Ракеты закончились. Удерживай кнопку «Пушка» для очереди.','Missiles depleted. Hold Gun for a burst.'):
     tr('Ракеты закончились. E — пушка.','Missiles depleted. Press E to fire the gun.');
   const freeHint=mobile?tr('Нажми «Ракета» для пуска без захвата.','Tap Missile to launch without lock.'):
     tr('Свободный пуск · R. Пушка · E.','R fires without lock. E fires the gun.');
   const radar=game.radarMark;
-  const radarHint=tr('AIM-120 · Радарный захват. Нажми R.','AIM-120 · Radar lock. Press R.');
+  const radarHint=mobile?tr('AIM-120 · Цель захвачена. Нажми «Ракета».','AIM-120 · Target locked. Tap Missile.'):
+    tr('AIM-120 · Радарный захват. ПКМ или R.','AIM-120 · Radar lock. Right click or press R.');
   const lockMessage=radar?radar.taps===3?radarHint:tr('Отметка радара ','Radar mark ')+radar.taps+'/3':
     game.night?freeHint:!game.rockets?gunHint:game.lock>=game.lockSeconds?fireHint:
     tracking?tr('Идёт захват цели.','Acquiring target.'):ground?tr('Наземные цели · ','Ground targets · ')+flightName(game.missileName):
@@ -707,7 +710,7 @@ function refreshReadouts(){
   combatHud.hidden=!live;
   if(live){
     paintThrottle();
-    setText(combatFields.speed,Math.round(game.speed)+' '+(lang==='ru'?'уз':'kt'));
+    setText(combatFields.speed,knots(game.speed)+(game.mach>=.92?' · M'+decimal(game.mach,2):''));
     setText(combatFields.load,decimal(game.gLoad)+' g');
     setText(combatFields.hull,game.hull+'%');
     combatFields.load.classList.toggle('hot',game.highG);
@@ -975,7 +978,8 @@ function onEvent(type,data) {
   if(type==='won'||type==='lost'||type==='returnToBase'){supportRun=null;game.supportJet=null;}
   if(type==='kill'&&!game.lesson&&data?.weapon!=='support')supportCash+=25;
   if(type==='start')radio.setMusicTrack(game.night?'night':game.ground?'strike':'flight');
-  display?.event(type,data);radio.event(type==='gun'&&game.strikeFrame?game.modelId+'Gun':type,data);
+  display?.event(type,data);
+  if(type!=='sonicBoom'||data.self||data.audible)radio.event(type==='gun'&&game.strikeFrame?game.modelId+'Gun':type,data);
   if(['briefing','start','pause','resume','won','lost','lessonRetry','returnToBase','approachRetry'].includes(type)){
     clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
@@ -986,8 +990,8 @@ function onEvent(type,data) {
         ['B — бомба 500 кг · N — ядерный заряд','B for 500 kg bomb · N for nuclear charge'],3.4);
       else if(game.night)info(touchMode.matches?['Свободный полёт · оружие справа','Free flight · weapons on the right']:
         ['Свободный полёт · R — ракета · E — пушка','Free flight · R for missile · E for gun'],3.2);
-      else if(!touchMode.matches&&game.canTapRadar&&!game.raid)info(['AIM-120 · три клика по цели для захвата',
-        'AIM-120 · Click a target three times to lock'],3.4);
+      else if(!touchMode.matches&&game.canTapRadar&&!game.raid)info(['AIM-120 · Ctrl + три клика ЛКМ по цели',
+        'AIM-120 · Ctrl + three left clicks to lock'],3.4);
       else if(!game.raid&&!game.ground&&!game.carrier)info(pilot?[pilot.name+' · '+pilot.brief,flightNameEnglish(pilot.name)+' · '+pilot.briefEn]
         :['Подведи кольцо к цели · '+LOCK_SECONDS+' с до пуска','Keep the target in the ring for '+LOCK_SECONDS+' s to lock'],3.2);
     }
@@ -1038,8 +1042,8 @@ function onEvent(type,data) {
   }
   if(type==='engineReady'||type==='fireOut')info([WARNING_UI.ru[type],WARNING_UI.en[type]],1.6);
   if(type==='radarTap')info(['AIM-120 · отметка '+data+'/3','AIM-120 · Mark '+data+'/3'],1.05);
-  if(type==='radarLock')info(['AIM-120 · Радарный захват · R для пуска',
-    'AIM-120 · Radar lock · Press R'],2.4);
+  if(type==='radarLock')info(['AIM-120 · Захват · ПКМ или R для пуска',
+    'AIM-120 · Radar lock · Right click or press R'],2.4);
   if(type==='missile'){
     const name=game.lastLaunch?.station?.type.name??game.missileName;
     info(game.lastLaunch?.radarTrack?['AIM-120 · Радар ведёт цель','AIM-120 · Radar tracking target']:
@@ -1049,6 +1053,8 @@ function onEvent(type,data) {
   if(type==='limiter')info(data?['Ограничитель выключен · нос тянет вверх','Limiter off · nose tends to rise']:
     ['Ограничитель включён','AoA limiter on'],1.8);
   if(type==='cobra')info(['Кобра Пугачёва','Pugachev’s Cobra'],1.4);
+  if(type==='sonicBoom'&&data.self)info(['Сверхзвук · M'+game.mach.toFixed(2).replace('.',','),
+    'Supersonic · M'+game.mach.toFixed(2)],1.3);
   if(type==='cobraEvade')info(['Цель ушла от AIM-120 «Коброй»','Target evaded the AIM-120 with Cobra'],2.1);
   if(type==='dodged')info(['Ракета прошла мимо','Missile evaded'],1.4);
   if(type==='terrainMiss')info(['Ракета разбилась о рельеф','Missile hit the terrain'],1.35);
@@ -1218,7 +1224,7 @@ function frame(now){
     else if(display.needsFrame(game.mode)&&now+1>=nextDraw){
       const gap=(now-lastDraw)/1000;
       display.draw(game,Math.min(gap,5/60));
-      if(game.mode==='live')display.budget.sample(gap,performance.now()-started);
+      if(game.mode==='live'&&display.budget.sample(gap,performance.now()-started))display.resize();
       lastDraw=now;nextDraw=Math.max(now,nextDraw+1000*display.budget.frameTime);
     }
   }

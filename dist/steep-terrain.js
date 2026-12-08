@@ -149,6 +149,7 @@ export class SteepTerrain{
     const changed=this.extended!==extended||!Number.isFinite(this.clock)||time<this.clock||this.canvas.width!==w||this.canvas.height!==h;
     const turned=Math.abs(angleDiff(cam.yaw,this.yaw))>.18||Math.abs(angleDiff(cam.bank,this.bank))>.15||Math.abs(cam.pitch-this.pitch)>.11;
     if(changed||turned||(refresh&&time-this.clock>=1/profile.refresh))this.paint(cam,v,time,extended,w,h);
-    c.drawImage(this.canvas,0,0,v.w,v.h);
+    c.save();c.imageSmoothingEnabled=true;
+    c.drawImage(this.canvas,0,0,v.w,v.h);c.restore();
   }
 }

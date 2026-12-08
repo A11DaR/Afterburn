@@ -117,5 +117,6 @@ for(const dimensions of [[390,760],[844,320],[1200,810]]){
   assert.ok(w*h<149000&&w<=620);
   assert.ok(Math.abs(w/h-dimensions[0]/dimensions[1])<.008);
 }
-assert.deepEqual(canvasSize(1280,720),{w:909,h:511});
+assert.deepEqual(canvasSize(1280,720),{w:1114,h:627});
+assert.deepEqual(canvasSize(1280,720,false,2),{w:909,h:511});
 console.log('Touch steering, throttle, keyboard overrides, runway departure, pause and mobile render budget passed.');

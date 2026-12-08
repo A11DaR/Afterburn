@@ -1,7 +1,7 @@
 import {clamp} from './geometry.js?v=camera-4';
 
 export const GRAPHICS_LEVELS=[
-  {terrain:.86,nightTerrain:.73,relief:.27,nightRelief:.22,refresh:32,props:1},
+  {terrain:.79,nightTerrain:.70,relief:.25,nightRelief:.215,refresh:32,props:1},
   {terrain:.74,nightTerrain:.64,relief:.23,nightRelief:.19,refresh:30,props:.88},
   {terrain:.62,nightTerrain:.54,relief:.19,nightRelief:.16,refresh:27,props:.75},
   {terrain:.50,nightTerrain:.46,relief:.16,nightRelief:.135,refresh:24,props:.61}
@@ -11,9 +11,11 @@ const TOUCH_LEVELS=[
   {terrain:.43,nightTerrain:.40,relief:.13,nightRelief:.11,refresh:21,props:.50}
 ];
 
-export function canvasSize(width,height,mobile=false){
+export function canvasSize(width,height,mobile=false,level=0){
   if(!mobile){
-    const w=clamp(Math.round(width*.71),Math.min(320,Math.round(width)),916);
+    const quality=clamp(level,0,3);
+    const scale=[.87,.78,.71,.65][quality],limit=[1180,1040,916,840][quality];
+    const w=clamp(Math.round(width*scale),Math.min(320,Math.round(width)),limit);
     return {w,h:Math.max(160,Math.round(w*height/width))};
   }
   const scale=Math.min(.79,620/width,Math.sqrt(148000/(width*height)));

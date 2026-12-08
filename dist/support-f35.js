@@ -2,7 +2,7 @@ import {drawEngineExhaust} from './night-art.js?v=tomcat-39';
 
 // A small, depth-tested pixel sprite from an original faceted airframe. X is starboard,
 // Y is up, and Z points toward the nose. Independent ally airframe.
-const W=310,H=268,CX=155,CY=135,PIXELS=12,MODEL_SPAN=10.56;
+const W=340,H=298,CX=170,CY=150,PIXELS=13.25,MODEL_SPAN=10.56;
 const BODY=0,FLAP=6,BAY=7;
 const hingeAt=x=>-2.39+(Math.abs(x)-1.77)*.239;
 const clamp=(x,min,max)=>Math.min(max,Math.max(min,x));
@@ -216,7 +216,7 @@ export function drawSupportF35(ctx,{x,y,span,bank=0,attitude=0,slip=0,rear=false
   const at=(u,h,z)=>({x:x+scale*(u*xx[0]+h*xx[1]+z*xx[2]),y:y+scale*(u*yy[0]+h*yy[1]+z*yy[2])});
   const plume={span,time,reduced,powered,boost,throttle},inFront=towardTail>.12;
   if(!inFront)drawEngineExhaust(ctx,at,nozzle,plume,'blue');
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.imageSmoothingEnabled=span>=25;
   ctx.drawImage(frame.canvas,left,top,width,height,Math.round(x+(left-CX)*k),Math.round(y+(top-CY)*k),Math.max(1,Math.round(width*k)),Math.max(1,Math.round(height*k)));
   ctx.restore();
   if(inFront)drawEngineExhaust(ctx,at,nozzle,plume,'blue',towardTail);

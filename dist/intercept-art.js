@@ -693,7 +693,8 @@ const projectedMeshes=new WeakMap();
 const hiddenParts=new Uint8Array(HOOK*2+1);
 function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false){
   if(!(span>0))return;
-  const unit=span<25?16:span<52?33:span<87?54:span<126?77:span<168?105:128;
+  const unit=span<25?16:span<52?34:span<87?57:
+    span<126?(opts.compact?77:88):span<168?(opts.compact?105:124):(opts.compact?128:156);
   const buf=surface(ctx,unit),center=buf.size/2;
   const [ax,ay,az]=opts.viewAxes||previewAxes(aspect,elevation,screenBank,opts);
   const lost=opts.wingLoss?.side,age=opts.wingLoss?.age||0;
@@ -801,7 +802,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const effects=opts.powered&&!fit,towardTail=-az[2];
   const exhaustInFront=towardTail>.12;
   if(effects&&!exhaustInFront)drawEngineExhaust(ctx,at,model.nozzles,{...opts,span},model.burner);
-  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.imageSmoothingEnabled=span>=25;
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
   ctx.restore();
   if(effects){

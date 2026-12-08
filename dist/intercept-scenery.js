@@ -1,5 +1,21 @@
 import {cameraAxes,clamp} from './geometry.js?v=camera-4';
 
+const numeralBars=[[.13,.89,.87,1],[.86,.55,1,.91],[.86,.09,1,.45],[.13,0,.87,.11],
+  [0,.09,.14,.45],[0,.55,.14,.91],[.13,.45,.87,.55]];
+const numeralMasks=[63,6,91,79,102,109,125,7,127,111];
+export function paintNumber(slab,number,x,z,size,colour,reversed=false){
+  const digits=String(number),direction=reversed?-1:1;
+  for(const [i,digit] of [...digits].entries()){
+    const left=(i-(digits.length-1)/2)*1.26-.5,mask=numeralMasks[digit];
+    for(const [j,[u,v,w,h]] of numeralBars.entries()){
+      if(!(mask&(1<<j)))continue;
+      const x0=x+direction*size*(left+u),x1=x+direction*size*(left+w);
+      const z0=z+direction*size*1.6*(v-.5),z1=z+direction*size*1.6*(h-.5);
+      slab(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1),colour);
+    }
+  }
+}
+
 // Coordinates in the airport mesh are relative to the near threshold, facing +z.
 function makeAirfield(length,width){
   const ground=[],buildings=[],half=width/2;
@@ -13,38 +29,52 @@ function makeAirfield(length,width){
     }
     buildings.push({colour:palette[4],points:corners.map((_,i)=>at(i,top))});
   };
-  slab(-half-width*.09,-width*.30,half+width*.09,length+width*.30,'#918976');
-  slab(-width*1.72,length*.22,-half,length*.59,'#727473');
-  slab(half,length*.13,width*1.39,length*.38,'#85827a');
-  slab(-half,0,half,length,'#53575c');
+  slab(-half-width*.14,-width*.35,half+width*.14,length+width*.35,'#857e6f');
+  slab(-width*1.72,length*.22,-half,length*.59,'#747a78');
+  slab(half,length*.13,width*1.39,length*.38,'#7c807a');
+  slab(-half,0,half,length,'#505960');
+  slab(-half,0,-half+width*.045,length,'#5e686b');
+  slab(half-width*.045,0,half,length,'#5e686b');
   const panels=clamp(Math.round(length/width),8,28),spacing=length/panels;
   for(let i=0;i<panels;i++){
     const z=i*spacing;
-    if(i%2)slab(-half,z,half,z+spacing,'#575b60');
-    slab(-half,z,half,z+Math.min(.2,spacing*.055),'#4a4e52');
-    const x=Math.sin(i*2.63)*half*.83;
-    slab(x,z+spacing*.28,x+width*.093,z+spacing*.37,i%3?'#616466':'#474d54');
+    if(i%2)slab(-half+width*.046,z,half-width*.046,z+spacing,'#555e64');
+    slab(-half,z,half,z+Math.min(.14,spacing*.03),'#454f55');
+    const x=Math.sin(i*2.63)*half*.81;
+    slab(x,z+spacing*.29,x+width*.10,z+spacing*.40,i%3?'#5b6469':'#4d565d');
   }
   for(const sign of [-1,1]){
-    const side=sign*half;
-    slab(side-width*.011,0,side+width*.011,length,'#d7cdb5');
+    const side=sign*width*.465;
+    slab(side-width*.009,0,side+width*.009,length,'#cdd0c3');
     slab(sign*width*.108-width*.012,length*.06,sign*width*.108+width*.012,length*.36,'#494c50');
     for(const start of [.075,.21,.65,.84]){
       const x=sign*width*(.104+start*.085);
       slab(x-width*.022,length*start,x+width*.014,length*(start+.070),'#41464e');
     }
-    for(const z of [length*.025,length*.93]){
+    for(const z of [length*.024,length*.937]){
       for(let j=0;j<4;j++){
-        const x=sign*width*(.13+j*.078);
-        slab(x-width*.015,z,x+width*.015,z+length*.042,'#d9d4bf');
+        const x=sign*width*(.091+j*.087);
+        slab(x-width*.017,z,x+width*.017,z+length*.035,'#e0decd');
       }
     }
   }
-  for(let z=spacing;z<length-spacing*.83;z+=spacing){
-    slab(-width*.016,z,width*.016,z+spacing*.43,'#e1ddc8');
+  paintNumber(slab,36,0,length*.118,width*.145,'#dbddcd');
+  paintNumber(slab,18,0,length*.878,width*.145,'#dbddcd',true);
+  for(let z=length*.19;z<length*.81;z+=spacing*.76){
+    slab(-width*.012,z,width*.012,z+spacing*.33,'#d7dbcf');
+  }
+  for(let z=spacing*.37;z<length;z+=spacing*.62){
     for(const side of [-1,1]){
       const x=side*width*.533;
-      slab(x-width*.010,z,x+width*.010,z+width*.035,'#edc68d');
+      const tone=z<length*.12?'#a7e0c4':z>length*.88?'#dda890':'#d9d3b3';
+      slab(x-width*.025,z-width*.01,x+width*.025,z+width*.039,'#636b65');
+      slab(x-width*.009,z,x+width*.009,z+width*.021,tone);
+    }
+  }
+  for(const z of [length*.22,length*.72]){
+    for(const side of [-1,1]){
+      const x=side*width*.242;
+      slab(x-width*.027,z,x+width*.027,z+length*.026,'#d8dbcd');
     }
   }
   const concrete=['#a59b88','#797b78','#777d7c','#88867b','#b0aa96'];
@@ -80,7 +110,7 @@ export function fillFace(ctx,view,points,colour){
   ctx.beginPath();
   for(let i=0;i<clipped.length;i++){
     const p=clipped[i],scale=view.f/p.d;
-    const x=Math.round(view.cx+p.x*scale),y=Math.round(view.cy-p.y*scale);
+    const x=view.cx+p.x*scale,y=view.cy-p.y*scale;
     if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
   }
   ctx.closePath();ctx.fillStyle=colour;ctx.fill();

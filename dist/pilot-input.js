@@ -10,6 +10,7 @@ export function stickAxes(dx,dy,radius,deadZone=.12){
 export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
   let radarPress=null;
+  const armed=()=>p.mode==='live'&&!p.bombBay?.loss&&getDisplay()?.v;
   const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&!p.onCarrier&&
     !p.rollingOut&&!p.recovery?.assisted&&!p.bombBay?.loss&&getDisplay()?.camera;
   function canvasPoint(e,v){
@@ -18,7 +19,6 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   }
   function clearRadarPress(){
     const press=radarPress;
-    if(press)clearTimeout(press.timer);
     radarPress=null;
     return press;
   }
@@ -50,30 +50,25 @@ export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   });
   // Separate mouse-button transitions still fire when the other button is held.
   world.addEventListener('mousedown',e=>{
-    if(lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||(e.button!==0&&e.button!==2))return;
+    if(lastDevice==='touch'||e.sourceCapabilities?.firesTouchEvents||e.button<0||e.button>2||!armed())return;
     const display=getDisplay();
-    if(e.button===0&&lastDevice!=='pen'&&p.canTapRadar&&display?.v){
-      const {x,y}=canvasPoint(e,display.v),target=display.radarContactAt(x,y);
-      if(target){
-        e.preventDefault();world.focus({preventScroll:true});
-        clearRadarPress();
-        const press={target,x:e.clientX,y:e.clientY};
-        press.timer=setTimeout(()=>{
-          if(radarPress!==press)return;
-          clearRadarPress();
-          if(!p.recovery&&available()){p.mouseGun=true;p.gun(getDisplay().v);}
-        },240);
-        radarPress=press;
-        return;
+    e.preventDefault();world.focus({preventScroll:true});
+    if(e.button===0&&e.ctrlKey){
+      clearRadarPress();p.mouseGun=false;
+      if(p.canTapRadar&&lastDevice!=='pen'){
+        const {x,y}=canvasPoint(e,display.v),target=display.radarContactAt(x,y);
+        if(target)radarPress={target,x:e.clientX,y:e.clientY};
       }
+      return;
     }
-    if(p.recovery||!available())return;
-    e.preventDefault();
-    if(!p.pointerAim&&!display.orbiting)aimAt(e);
+    if(e.button===1){p.deployFlares();return;}
+    if(p.recovery)return;
+    if(available()&&!p.pointerAim&&!display.orbiting)aimAt(e);
     if(e.button===0){p.mouseGun=true;p.gun(display.v);}
     if(e.button===2)p.missile(display.v);
   });
-  world.addEventListener('contextmenu',e=>{if(available()||(p.mode==='live'&&p.recovery))e.preventDefault();});
+  world.addEventListener('contextmenu',e=>{if(armed())e.preventDefault();});
+  world.addEventListener('auxclick',e=>{if(armed()&&e.button===1)e.preventDefault();});
   world.addEventListener('pointermove',e=>{
     lastDevice=e.pointerType;
     if(!available())return;

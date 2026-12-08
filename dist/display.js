@@ -1,30 +1,32 @@
 import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=tomcat-39';
 import {daylight} from './daylight.js?v=tomcat-39';
-import {RenderBudget,canvasSize} from './render-budget.js?v=mobile-24';
+import {RenderBudget,canvasSize} from './render-budget.js?v=sky-fx-45';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=tomcat-39';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=cobra-44';
-import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=cobra-44';
+import {drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=sky-fx-45';
 import {genericMissile,launchPhase} from './missile-stores.js?v=tomcat-39';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=cobra-44';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=sky-fx-45';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
-import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=fleet-art-43';
+import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=sky-fx-45';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
-import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=tomcat-39';
-import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=cobra-44';
-import {Scenery} from './scenery.js?v=cobra-44';
+import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=sky-fx-45';
+import {viewFor,project,clamp,angleDiff,cameraFor,headingDegrees} from './flight.js?v=sky-fx-45';
+import {Scenery} from './scenery.js?v=sky-fx-45';
 import {Coast} from './coast.js?v=tomcat-39';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=cobra-44';
 import {chaseView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=cobra-44';
-import {drawSupportF35} from './support-f35.js?v=fleet-art-43';
+import {drawSupportF35} from './support-f35.js?v=sky-fx-45';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
 import {carrierAt} from './landing.js?v=cobra-44';
-import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=cobra-44';
+import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=sky-fx-45';
 import {blastWreckView,drawBombWorld,drawBombInterference,drawNuclearLighting,drawBombWreck} from './bomb-art.js?v=blast-cinematic-33';
+import {drawCobraWake,drawCobraCanopy,drawSonicWave} from './airflow-art.js?v=sky-fx-45';
+import {COBRA_PITCH} from './cobra.js?v=cobra-44';
 
 const TAU=Math.PI*2;
 const integer=Math.round;
@@ -237,7 +239,7 @@ export class Display {
   resize() {
     const r=this.canvas.getBoundingClientRect();
     if(!r.width || !r.height)return;
-    const {w,h}=canvasSize(r.width,r.height,this.mobile);
+    const {w,h}=canvasSize(r.width,r.height,this.mobile,this.budget.level);
     const strip=parseFloat(getComputedStyle(this.canvas).getPropertyValue('--deck-strip-height'))||0;
     this.deckStripHeight=Math.round(strip*h/r.height);
     if(this.v?.w===w && this.v.h===h)return;
@@ -274,6 +276,7 @@ export class Display {
       }
     }
     if(type==='gun')this.fx.push({type,age:0,ttl:.19,hit:Boolean(data),seed:Math.random()});
+    if(type==='sonicBoom')this.fx.push({...data,type,age:0,ttl:.86});
     if(type==='wingmateCrash'||type==='rangeImpact'){
       this.fx.push({type:'enemyMissileImpact',anchor:{x:data.x,z:data.z,alt:data.alt},age:0,ttl:1.75,seed:Math.random()*999});
       return;
@@ -310,6 +313,7 @@ export class Display {
     if(!v)return;
     this.dirty=false;
     const profile=this.budget.profile;
+    const compact=this.mobile||this.budget.level>=2;
     let plane=game,bots=game.bots;
     if(menu){
       const motion=this.reduce?0:1;
@@ -405,6 +409,10 @@ export class Display {
     if(!menu){
       this.drawProjectiles(game,cam,v,release);drawAirTracers(c,game,cam,v);this.drawEffects(game,cam,v,chase);
       if(!this.reduce&&!this.orbiting&&!wreck)this.airflow(game,v);
+      if(game.cobraPose&&!game.wingLoss&&!wreck){
+        if(chase)drawCobraWake(c,v,cam,game,chase.jet.span,game.cobraPose,this.clock,compact||this.reduce);
+        else if(!game.rear)drawCobraCanopy(c,v,game.cobraPose,this.clock);
+      }
       drawWeatherParticles(c,cam,v,game.weather,!chase,profile.props,this.reduce);
       drawTerrainScrape(c,v,cam,game,this.reduce);
       drawTouchdownTrail(c,v,cam,game,this.reduce);
@@ -416,7 +424,7 @@ export class Display {
         drawInterceptorJet(c,{...chase.jet,rounds:game.rockets,showMounts:true,bay:release?.door,gear,night,boost:game.boost,throttle:game.throttle,onFire:game.engineFire,powered:game.enginePowered,
           gearCompression:touch?.compression,gearFold:touch?.fold,hook:Boolean(game.carrier&&recovery&&game.gearPose>.40),
           wingLoss:game.wingLoss,wingSweep:game.wingSweep,time:this.clock,reduced:this.reduce,flapAngle:game.flapAngle,
-          aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle},game.modelId);
+          aileronAngle:game.aileronAngle,elevatorAngle:game.elevatorAngle,compact},game.modelId);
       }
       if(chase.sight && game.mode==='live'){
         this.chaseHud(game,chase.sight);
@@ -564,7 +572,7 @@ export class Display {
       const opacity=c.globalAlpha;c.globalAlpha*=weatherVisibility(game.weather,p.range);
       drawInterceptContact(c,p.x,p.y,size,0,0,w.model,0,{viewAxes:contactAxes(w,cam),
         powered:w.hp>0,onFire:w.hp<45,rounds:0,time:this.clock,reduced:this.reduce,
-        throttle:w.speed});
+        throttle:w.speed,compact:this.mobile||this.budget.level>=2});
       c.globalAlpha=opacity;
       if(w.fire>0&&w.aim){
         const at=project(w.aim,cam,v),t=1-w.fire/.31;
@@ -621,9 +629,11 @@ export class Display {
       }
     }
     if(b.role||b.model){
+      const compact=this.mobile||this.budget.level>=2;
+      if(b.cobraLift>0)drawCobraWake(c,v,cam,b,size,b.cobraLift/COBRA_PITCH,this.clock,compact||this.reduce);
       drawInterceptContact(c,p.x,p.y,size,aspect,tilt,b.model??b.role,Math.asin(viewHeight),
         {viewAxes:contactAxes(b,cam),boost:b.speed>65,powered:b.hp>0,throttle:210+clamp((b.speed-18)*12,0,546),
-          time:this.clock,reduced:this.reduce,rounds:b.enemyRockets??(b.model?Math.max(0,2-(b.shotsFired??0)):0),showMounts:true});
+          time:this.clock,reduced:this.reduce,compact,rounds:b.enemyRockets??(b.model?Math.max(0,2-(b.shotsFired??0)):0),showMounts:true});
     }else{
       c.save();c.translate(integer(p.x),integer(p.y));c.rotate(tilt);
       c.drawImage(this.art.jets,frame*112,(row+(b.slot%2)*5)*112,112,112,-size/2,-size/2,size,size);
@@ -711,6 +721,10 @@ export class Display {
     const c=this.c;
     for(const fx of this.fx){
       const t=fx.age/fx.ttl;
+      if(fx.type==='sonicBoom'){
+        drawSonicWave(c,v,cam,fx,game,chase,this.mobile||this.reduce||this.budget.level>=2);
+        continue;
+      }
       if(fx.type==='enemyMissileImpact'||fx.type==='armorHit'){
         const p=project(fx.anchor,cam,v);if(!p.visible)continue;
         const radius=fx.type==='armorHit'?clamp(v.f/(p.range+1)*2.6,3.5,12):clamp(v.f/(p.range+1)*22,17,76);

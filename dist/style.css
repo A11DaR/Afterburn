@@ -35,7 +35,7 @@ canvas[data-icon]{image-rendering:pixelated;display:block;flex:none}
 .mission-state{color:#c5cac0}.status-lamp{width:6px;height:6px;background:#ffaf65;box-shadow:0 0 7px #ffad6345}.status-lamp.live{background:#a6d99c;box-shadow:0 0 6px #9ada8d40}
 .mission-data{gap:clamp(12px,2vw,28px)}.mission-data>i{height:12px;width:1px;background:#414c4e}.mission-data b{font-size:1.05em;letter-spacing:.05em;color:#e9e5d9}.mission-data b span{color:#788585;padding:0 3px}
 .viewport{position:relative;min-height:0;overflow:hidden;isolation:isolate;background:linear-gradient(#516c84,#f2af91 53%,#77656f 59%,#40474a);border-block:1px solid #465152}
-#world{display:block;width:100%;height:100%;image-rendering:pixelated;outline:0;touch-action:none}
+#world{display:block;width:100%;height:100%;outline:0;touch-action:none}
 .scrim{pointer-events:none;position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,19,25,.84) 0%,rgba(15,21,28,.68) 24%,rgba(17,25,31,.27) 49%,rgba(15,21,27,0) 69%);transition:opacity .18s}
 .viewport.playing .scrim{opacity:0}
 .menu{position:absolute;top:clamp(25px,10%,78px);left:clamp(24px,5.4%,100px);max-width:min(49%,650px);display:flex;align-items:flex-start;flex-direction:column;text-shadow:0 2px #1b202147;z-index:2}
@@ -394,7 +394,7 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .hangar-model::after{
   top:69%;background:repeating-linear-gradient(0deg,transparent 0 23%,#89a7b025 24% 25%,transparent 26% 42%);
 }
-#hangar-model{width:96%;height:96%;position:absolute;image-rendering:pixelated;cursor:grab;touch-action:pan-y}
+#hangar-model{width:96%;height:96%;position:absolute;cursor:grab;touch-action:pan-y}
 #hangar-model.dragging{cursor:grabbing}
 #hangar-model:focus-visible{outline-offset:-3px}
 .hangar-model-actions{text-align:center}

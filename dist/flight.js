@@ -19,6 +19,7 @@ import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,begi
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=cobra-44';
+import {trackMach} from './airflow-art.js?v=sky-fx-45';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -109,7 +110,7 @@ export class Flight {
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
-      speed:398,throttle:398,manualThrottle:null,boost:false,braking:false,flapAngle:0,aileronAngle:0,elevatorAngle:0,flapsExtended:false,
+      speed:398,mach:0,supersonic:false,throttle:398,manualThrottle:null,boost:false,braking:false,flapAngle:0,aileronAngle:0,elevatorAngle:0,flapsExtended:false,
       lastHitSide:0,clearance:55,groundWarning:false,warningIn:0,terrainScrape:null,
       lowAltitude:false,bankWarning:false,terrainTurn:0,leftMargin:Infinity,rightMargin:Infinity,
       rear:false,lastSide:1,roll:null,deathCause:'',lock:0,lockId:null,seekX:0,seekY:0,radarTaps:null,
@@ -691,6 +692,10 @@ export class Flight {
     const before=this.ground||this.bots.length||this.airTracers.length?{x:this.x,z:this.z,alt:this.alt}:null;
     this.movePlayer(dt,keys);
     if(this.mode!=='live'||this.wingLoss)return;
+    if(trackMach(this,this.speed,this.raid?sortieAltitude(this):this.alt*METRES_PER_UNIT)){
+      this.emit('sonicBoom',{anchor:{x:this.x,z:this.z,alt:this.alt},heading:this.trackYaw,
+        pitch:this.pathPitch,bank:this.baseBank,travel:this.speed/9,self:true});
+    }
     if(this.recovery){
       updateRecovery(this);this.damageFlash=Math.max(0,this.damageFlash-dt*1.5);return;
     }
@@ -703,6 +708,13 @@ export class Flight {
     if(this.lesson)moveDrone(this,dt);
     else if(this.raid){advanceIntercept(this,dt);if(this.mode!=='live')return;}
     else for(const b of this.bots)flyOpponent(this,b,dt);
+    for(const b of this.bots){
+      const metres=this.raid?sortieAltitude({alt:b.alt,raid:this.raid}):b.alt*METRES_PER_UNIT;
+      if(trackMach(b,b.speed*9,metres)){
+        this.emit('sonicBoom',{anchor:{x:b.x,z:b.z,alt:b.alt},heading:b.heading,pitch:b.pitch,bank:b.bank,
+          travel:b.speed,audible:b.range<420});
+      }
+    }
     if(this.exit&&!this.raid){
       const leader=this.exit.leader;
       this.exit.remaining=Math.hypot(this.exit.x-leader.x,this.exit.z-leader.z);

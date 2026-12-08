@@ -9,8 +9,8 @@ const outposts=[[476,249,9,5],[479,264,5,4],[565,340,8,4],[492,781,7,5],[522,853
 let desertProps;
 const snap=Math.round;
 function shape(c,points,fill){
-  c.beginPath();c.moveTo(snap(points[0].x),snap(points[0].y));
-  for(let i=1;i<points.length;i++)c.lineTo(snap(points[i].x),snap(points[i].y));
+  c.beginPath();c.moveTo(points[0].x,points[0].y);
+  for(let i=1;i<points.length;i++)c.lineTo(points[i].x,points[i].y);
   c.closePath();c.fillStyle=fill;c.fill();
 }
 function stroke(c,points,color,w=1){

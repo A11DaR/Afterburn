@@ -1,5 +1,5 @@
 import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
-import {fillFace} from './intercept-scenery.js?v=tomcat-39';
+import {fillFace,paintNumber} from './intercept-scenery.js?v=sky-fx-45';
 import {deckHalfWidth} from './landing.js?v=cobra-44';
 import {daylight} from './daylight.js?v=tomcat-39';
 import {random32} from './coastal-art.js?v=tomcat-39';
@@ -40,15 +40,15 @@ function makeCarrier(){
     add(hull,i%2?'#424e56':'#62727a',[belt[i],belt[j],hullLip[j],hullLip[i]]);
     add(hull,i%2?'#303e48':'#445661',[hullLip[i],hullLip[j],waterline[j],waterline[i]]);
   }
-  add(deck,'#555d62',top);
+  add(deck,'#535e66',top);
   for(let z=8;z<108;z+=8){
     const width=deckHalfWidth(z+6)-.2;
-    slab(z%16===0?'#4e555b':'#5b6267',-width,z,width,z+7.9,.005);
+    slab(z%16===0?'#505b63':'#576169',-width,z,width,z+7.9,.005);
   }
   const random=random32(6145);
-  for(let i=0;i<100;i++){
+  for(let i=0;i<68;i++){
     const z=4+random()*106,wide=deckHalfWidth(z)-1.2,x=(random()-.5)*2*wide;
-    const grey=i%3?'#4d555a':'#778082';
+    const grey=i%3?'#46545b':'#6b777a';
     slab(grey,x,z,x+.18+random()*.13,z+.12+random()*.50,.009);
   }
   for(const side of [-1,1])for(const x of [-8.5,-3.8]){
@@ -68,7 +68,23 @@ function makeCarrier(){
   }
   for(let z=2.4;z<82;z+=6.8)slab('#ddd6b7',-6.17,z,-5.83,z+3.3);
   for(const z of [23,30,37,44])slab('#362e30',-13,z,1,z+.20,.06);
-  for(const x of [3.9,5.9])slab('#aab1af',x,10,x+.12,86,.043);
+  for(const side of [-1,1]){
+    for(let z=9;z<111;z+=6){
+      const x=side*(deckHalfWidth(z+.2)-.46);
+      slab('#34454b',x-.21,z,x+.21,z+.59,.018);
+      slab(side<0?'#b1d8c5':'#e1c080',x-.08,z+.12,x+.08,z+.40,.025);
+    }
+  }
+  for(const x of [3.9,5.9]){
+    slab('#35454e',x-.14,10,x+.29,86,.035);
+    slab('#aec3bf',x,10,x+.11,86,.043);
+    for(let z=17;z<86;z+=4.2)slab('#63777a',x-.15,z,x+.28,z+.09,.047);
+  }
+  slab('#69757c',9.5,32,15.0,46,.011);
+  for(const z of [32,45.9])slab('#a5956d',9.4,z,15.1,z+.13,.018);
+  for(const x of [9.4,15.0])slab('#a5956d',x,32,x+.10,46,.018);
+  paintNumber((x0,z0,x1,z1,colour)=>slab(colour,x0,z0,x1,z1,.029),72,9.8,96.4,2.12,'#d8ddcb');
+  paintNumber((x0,z0,x1,z1,colour)=>slab(colour,x0,z0,x1,z1,.029),72,9.4,14.7,2.12,'#d8ddcb',true);
   for(let i=0;i<5;i++){
     const x=3.2+i*.94;
     slab('#efc585',x,79,x+.22,86,.045);
@@ -146,6 +162,11 @@ export function drawCarrier(c,v,cam,ship,time,opacity=1){
     if(group!==carrierMesh.deck)faces.sort((a,b)=>b.depth-a.depth);
     for(const {colour,vertices} of faces)fillFace(c,v,vertices,colour);
   }
+  const spin=time*.81,dx=Math.sin(spin)*2.55,dz=Math.cos(spin)*2.55;
+  fillFace(c,v,[[13.5-dx,13.42,58-dz],[13.5+dx,13.42,58+dz],[13.5+dx,14.11,58+dz],
+    [13.5-dx,14.11,58-dz]].map(transform),'#91a5aa');
+  fillFace(c,v,[[13.5-dx,13.98,58-dz],[13.5+dx,13.98,58+dz],[13.5+dx,14.12,58+dz],
+    [13.5-dx,14.12,58-dz]].map(transform),'#c1ccca');
   c.restore();
 }
 
