@@ -113,7 +113,7 @@ export function drawEngineExhaust(c,at,nozzles,{span,time=0,reduced,powered,boos
   const hot=amount>.02,texture=exhaustTextures(hot?tone:'dry');
   const nozzleLight=clamp((towardTail-.18)/.58,0,1);
   const trail=.23+.23*power+.04*phase+amount*(.69+.27*power+.09*phase);
-  for(const [x,y,z,radius] of nozzles){
+  for(const [x,y,z,radius,aspect=1] of nozzles){
     const start=at(x,y,z);
     const tip=at(x,y+.009,z-trail);
     const dx=tip.x-start.x,dy=tip.y-start.y,length=Math.hypot(dx,dy);
@@ -128,7 +128,14 @@ export function drawEngineExhaust(c,at,nozzles,{span,time=0,reduced,powered,boos
     if(nozzleLight){
       const radius=width*(.94+.23*power+.06*phase+.61*amount);
       c.save();c.globalAlpha*=nozzleLight*Math.min(1,.49+.34*power+.42*amount);
-      c.drawImage(texture.nozzle,start.x-radius,start.y-radius,radius*2,radius*2);c.restore();
+      if(aspect===1)c.drawImage(texture.nozzle,start.x-radius,start.y-radius,radius*2,radius*2);
+      else{
+        // The Raptor's rectangular exhaust stays parallel to the wings in a roll.
+        const edge=at(x+.1,y,z),height=radius*aspect;
+        c.translate(start.x,start.y);c.rotate(Math.atan2(edge.y-start.y,edge.x-start.x));
+        c.drawImage(texture.nozzle,-radius,-height,radius*2,height*2);
+      }
+      c.restore();
     }
   }
 }

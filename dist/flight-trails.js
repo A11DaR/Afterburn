@@ -1,6 +1,6 @@
 import {clamp,axesFor,project} from './geometry.js?v=camera-4';
 import {sortieAltitude} from './interceptor-physics.js?v=tomcat-50';
-import {wingtip,engineOutlets} from './intercept-art.js?v=tomcat-50';
+import {wingtip,engineOutlets} from './intercept-art.js?v=fleet-51';
 
 const saturate=x=>clamp(x,0,1);
 function strength(p){

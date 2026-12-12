@@ -1,5 +1,5 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=tomcat-50';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=tomcat-50';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=fleet-51';
 import {RECON_AIRFRAMES} from './recon.js?v=tomcat-50';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-50';
@@ -147,10 +147,9 @@ export function bindHangar(dialog,openButton,{canOpen,current,mission,select}){
     context.clearRect(0,0,w,h);context.imageSmoothingEnabled=false;
     const arms=missileStations[id].length;
     const tomcat=id==='f14';
-    const size=Math.min(w*(tomcat?.52:.47),h*(tomcat?.82:.84)/(.70+.77*Math.abs(Math.sin(elevation))));
-    const shift=tomcat?.13*size:0;
-    drawInterceptContact(context,w*.5-shift*Math.sin(aspect),h*.5+shift*Math.cos(aspect)*Math.sin(elevation),
-      size,aspect,0,id,elevation,{showMounts:true,rounds:arms,reduced:true,portrait:true,
+    const size=Math.min(w*.657,h*.962);
+    drawInterceptContact(context,w*.5,h*.5,size,aspect,0,id,elevation,
+      {showMounts:true,rounds:arms,reduced:true,portrait:true,fitFrame:true,
         wingSweep:tomcat?(Number(slider.value)-20)/48:0});
   }
   function queueModel(){
