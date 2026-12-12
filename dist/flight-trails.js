@@ -1,6 +1,6 @@
 import {clamp,axesFor,project} from './geometry.js?v=camera-4';
 import {sortieAltitude} from './interceptor-physics.js?v=tomcat-50';
-import {wingtip,engineOutlets} from './intercept-art.js?v=fleet-52';
+import {wingtip,engineOutlets} from './intercept-art.js?v=rescue-53';
 
 const saturate=x=>clamp(x,0,1);
 function strength(p){
@@ -24,7 +24,7 @@ export class FlightTrails{
     const surface=p.clearance<12&&!p.onCarrier&&!p.raid?.onGround&&!p.rollingOut&&
       (p.ground||p.heightAt(p.x,p.z)<.1);
     const wash=surface?saturate((12-p.clearance)/9)*saturate((p.speed-140)/190):0;
-    const smoke=p.engineFire?.94:p.hull<43?.55:0;
+    const smoke=p.engineFire?.94:p.hull<43?.65:p.hull<78?.28:0;
     if(vapour+cold+smoke+wash<.008&&!this.points.length)return;
     this.points.unshift({x:p.x,z:p.z,alt:p.alt,at:p.time,vapour,cold,wash,smoke,
       floor:p.alt-p.clearance,axes:axesFor(p.yaw,p.pitch,p.bank),tip:wingtip(p.modelId,p)});

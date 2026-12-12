@@ -1,4 +1,4 @@
-import {drawInterceptContact} from './intercept-art.js?v=fleet-52';
+import {drawInterceptContact} from './intercept-art.js?v=rescue-53';
 import {clamp} from './geometry.js?v=camera-4';
 import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=tomcat-50';
 

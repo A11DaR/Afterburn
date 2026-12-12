@@ -20,7 +20,7 @@ export function bindPhotoMode(ui,game,display,screen){
     display().dirty=true;
   }
   function enter(){
-    if(!display()||pose||game.bombBay?.loss||!['live','paused'].includes(game.mode))return;
+    if(!display()||pose||game.escape||game.bombBay?.loss||!['live','paused'].includes(game.mode))return;
     fromFlight=game.mode==='live';
     if(fromFlight)game.pause(true);
     const d=display();

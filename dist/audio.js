@@ -277,12 +277,23 @@ export class Radio {
   }
   event(type,data) {
     if(type==='thunder'){this.thunder();return;}
-    if(['start','resume','pause','won','lost','briefing','lessonRetry','approachRetry'].includes(type)){
+    if(['start','resume','pause','won','lost','rescued','briefing','lessonRetry','approachRetry'].includes(type)){
       this.stopWarning();if(type!=='lost'||data!=='missile')this.stopChips();this.queue.reset();
     }
     if(type==='start'||type==='briefing'){this.music?.reset();this.engineAudible=true;}
     if(type==='start'||type==='resume'||type==='lessonRetry'||type==='approachRetry')this.flight(true);
-    if(['pause','won','lost','briefing'].includes(type))this.flight(false);
+    if(['pause','won','lost','rescued','breakup','eject','briefing'].includes(type))this.flight(false);
+    if(type==='breakup'||type==='eject'){this.stopWarning();this.queue.reset();}
+    if(type==='breakup'){
+      if(!['missile','shell'].includes(data.cause))this.playChip('playerMissileImpact');
+    }
+    if(type==='breakup'||type==='bailoutAlarm')this.tone(610,.13,.058,0,'triangle',423);
+    if(type==='eject'){
+      this.tone(130,.38,.095,0,'sawtooth',810);
+      this.tone(650,.55,.06,.14,'triangle',170);
+    }
+    if(type==='chute')this.tone(152,.34,.14,0,'triangle',50);
+    if(type==='rescued')[330,494,660].forEach((n,i)=>this.tone(n,.32,.08,i*.15,'triangle'));
     if(type==='engineCut')this.tone(220,.25,.10,0,'triangle',65);
     if(type==='fireOut'){this.tone(690,.12,.075,0,'triangle',410);this.tone(520,.11,.075,.13,'triangle',330);}
     if(type==='engineStart')this.tone(70,.76,.13,0,'triangle',245);

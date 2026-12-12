@@ -80,10 +80,10 @@ assert.ok(game.yaw<priorHeading && game.pitch<.025 && game.bank<0);
 reset();const lateral=game.x;assert.equal(game.startRoll(-1),true);stepFor(.52);
 assert.ok(Math.abs(game.bank)>2.9);assert.equal(game.startRoll(-1),false);
 stepFor(.65);assert.ok(game.x<lateral-.5);assert.equal(game.roll,null);assert.ok(Math.abs(game.bank)<.01);
-reset();attack();stepFor(3.7);assert.equal(game.hull,77);
+reset();attack();stepFor(3.7);assert.equal(game.hull,0);assert.equal(game.escape.cause,'missile');
 const impact=events.find(e=>e.name==='damage').data;
-assert.equal(Math.abs(impact.side),1);assert.equal(impact.amount,23);assert.equal(impact.fatal,false);
-reset();game.hull=20;attack();stepFor(3.7);
+assert.equal(Math.abs(impact.side),1);assert.equal(impact.amount,100);assert.equal(impact.fatal,true);
+reset();game.hull=20;attack();stepFor(6.7);
 assert.equal(game.mode,'lost');assert.equal(game.deathCause,'missile');
 assert.equal(events.find(e=>e.name==='damage').data.fatal,true);
 reset();const t=attack();stepFor(t.duration-1.5);
@@ -149,7 +149,7 @@ stepFor(2.8,new Set(['KeyX']));assert.ok(active('speed'));stepFor(2.6,new Set(['
 reset(ridge);stepFor(.88);assert.ok(active('pull-up'));game.pause();assert.equal(warningMask(game),0);
 reset();const inc=game.launchThreat(game.bots[2]);assert.ok(active('missile'));game.flares=1;
 game.deployFlares();assert.ok(inc.free);assert.ok(active('flares'));assert.equal(active('missile'),false);
-reset();game.hull=77;attack();stepFor(3.7);assert.equal(game.hull,54);assert.ok(active('engine'));
+reset();game.hull=77;game.receiveHit(game.bots[0],23,'shell');assert.equal(game.hull,54);assert.ok(active('engine'));
 game.pause();const burnTime=game.engineClock;stepFor(1);assert.equal(game.engineClock,burnTime);
 assert.equal(game.cutThrust(),false);game.resume();
 game.alt=400;game.fireWait=120;stepFor(9.1);
@@ -180,7 +180,7 @@ for(const profile of ['classic','arcade']){
   assert.ok(game.extinguishEngine());stepFor(1.1);assert.equal(game.engineState,'off');
 }
 reset();game.profile='classic';game.alt=400;game.fireWait=120;game.igniteEngine();game.hull=2;
-stepFor(2.6);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'fire');
+stepFor(2.6);assert.equal(game.escape.cause,'fire');stepFor(3);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'fire');
 reset();assert.equal(game.engineState,'running');assert.equal(game.engineClock,0);
 assert.equal(warning('pull-up').ru.speech,'Тяни вверх! Тяни вверх!');
 assert.equal(warning('aoa').ru.speech,'Критический угол атаки!');
@@ -195,7 +195,7 @@ Object.assign(tail,{bearing:Math.PI,heading:0,range:145,state:'pursue',occluded:
 game.checkTail(.3);assert.equal(active('six'),false);game.checkTail(.45);assert.ok(active('six'));
 tail.occluded=true;game.checkTail(.5);assert.equal(active('six'),false);
 tail.occluded=false;tail.heading=Math.PI;game.checkTail(1);assert.equal(active('six'),false);
-reset();game.hull=55;attack();stepFor(3.7);assert.equal(game.hull,32);assert.ok(active('hull'));
+reset();game.hull=55;game.receiveHit(game.bots[0],23,'airGun');assert.equal(game.hull,32);assert.ok(active('hull'));
 // The single-wave patrol now returns to the carrier. Only duel rounds repair damage.
 reset(undefined,'dogfight');game.hull=32;game.bots=[];game.between=.001;stepFor(.04);assert.ok(game.hull>32);assert.equal(active('hull'),false);
 reset();game.rockets=1;stepFor(1.6);assert.equal(game.missile(v),true);assert.ok(active('rockets'));

@@ -45,7 +45,9 @@ export function newPatrolContact(game,slot){
 export function rotatePatrolPass(game){
   const pass=game.patrolPass,bots=game.bots;
   if(!bots.length||pass&&game.time<pass.until&&bots.some(b=>b.id===pass.id))return;
-  const next=bots.find(b=>b.slot>(pass?.slot??-1))??bots[0];
+  const rested=bots.filter(b=>b.hp>25&&!(b.recoverUntil>game.time));
+  const pool=rested.length?rested:bots;
+  const next=pool.find(b=>b.slot>(pass?.slot??-1))??pool[0];
   game.patrolPass={id:next.id,slot:next.slot,until:game.time+(pass?9.4:11.7)};
   for(const b of bots)b.patrolLead=b===next;
   next.attackWait=Math.max(next.attackWait,1);
@@ -79,12 +81,27 @@ export function markIncoming(game, b) {
 export function closingShot(game,b,range){
   return game.missiles.some(m=>m.target===b&&!m.free&&Math.hypot(m.x-b.x,m.alt-b.alt,m.z-b.z)<range);
 }
+// Rival pilots hold a decision for a few seconds. A burst of hits only
+// interrupts one pass, so repeated hits cannot freeze an opponent in place.
+function reconsider(game,b){
+  if(b.runner&&game.exit||b.cobraPass||b.claimed||b.state==='evade')return;
+  const hurt=game.time-(b.hitAt??-Infinity)<.8;
+  const slow=b.pilot&&b.speed<b.pilot.stall+6;
+  if(!hurt&&!slow||game.time<(b.rethinkAt??0))return;
+  const turn=b.model==='su35'?1.15:b.model==='su30'?.9:.72;
+  const duration=slow?2.9:b.hp<=25?3.3:1.55+game.random()*.75;
+  b.side=Math.abs(b.bank)>.35?Math.sign(b.bank):game.random()<.5?-1:1;
+  b.recoverUntil=game.time+duration;b.rethinkAt=b.recoverUntil+2;
+  b.aimTime=0;
+  changeState(b,'extend',duration,b.heading+b.side*(slow?.24:turn));
+  if(hurt&&b.patrolLead&&game.patrolPass&&game.bots.length>1)game.patrolPass.until=game.time;
+}
 function chooseState(game,b) {
   const overshoot=b.duelist&&b.range<160&&Math.abs(angleDiff(b.bearing+Math.PI,b.heading))>1.85;
   if((b.range<(b.pilot?.extendAt??69)||overshoot)&&b.state!=='extend'){
     changeState(b,'extend',(b.pilot?.extendTime??2.2)+game.random(),b.heading+b.side*.35);return;
   }
-  if(b.timer>0 && b.range<515)return;
+  if(b.recoverUntil>game.time||b.timer>0 && b.range<515)return;
   if(b.range>470){changeState(b,'pursue',3.5);return;}
   if(b.state==='approach' || b.state==='pursue' || b.state==='extend'){
     if(b.state==='approach' && b.slot===0){changeState(b,'extend',2.6,b.heading+b.side*.82);return;}
@@ -136,6 +153,7 @@ export function flyOpponent(game,b,dt) {
       }
     }
   }
+  if(!cobra)reconsider(game,b);
   if (!cobra&&(b.state!=='evade' || b.timer<=0)){
     if(b.runner&&game.exit)b.state='egress';
     else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
@@ -176,6 +194,28 @@ export function flyOpponent(game,b,dt) {
   if(b.model==='su27'&&b.state==='extend')speed+=5;
   if(b.model==='su30'&&b.state==='flank')targetAlt+=21*Math.sin(game.waveTime*.63+b.phase);
   if(b.model==='su35'&&b.state==='pursue')targetAlt+=12*Math.sin(game.waveTime*.97+b.phase);
+  if(!cobra&&!cobraPass&&b.state!=='egress'){
+    // Personal space and altitude changes keep groups from overlapping.
+    if(b.recoverUntil>game.time&&b.state==='extend'){
+      targetAlt=b.alt-(b.speed<37?11:2);speed=69;
+    }else if(b.state==='flank'||b.state==='extend'){
+      const swing=Math.sin(game.time*.62+b.phase);
+      targetAlt+=(b.model==='su30'?24:b.model==='su35'?17:10)*swing;
+      desired+=.19*Math.sin(game.time*.87+b.phase);
+    }
+    for(const other of game.bots){
+      if(other===b)continue;
+      const dx=b.x-other.x,dz=b.z-other.z,dy=b.alt-other.alt;
+      if(Math.abs(dx)>57||Math.abs(dz)>57||Math.abs(dy)>40)continue;
+      const proximity=1-Math.hypot(dx,dz,dy)/57;
+      if(proximity<=0)continue;
+      const side= Math.sign(dx*Math.cos(b.heading)-dz*Math.sin(b.heading))||(b.id<other.id?1:-1);
+      desired+=side*proximity*.96;
+      targetAlt+=(Math.sign(dy)||(b.id<other.id?1:-1))*proximity*33;
+    }
+  }
+  const wear=clamp(1-b.hp/100,0,1);
+  turn*=1-.35*wear;speed*=1-.18*wear;
   // Look ahead along the jet's own path. Climb before reaching the ridge.
   const sx=Math.sin(b.heading),cz=Math.cos(b.heading);
   const ahead=Math.max(game.heightAt(b.x+sx*32,b.z+cz*32),game.heightAt(b.x+sx*69,b.z+cz*69));

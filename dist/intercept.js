@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=tomcat-50';
+import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=rescue-53';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=tomcat-50';

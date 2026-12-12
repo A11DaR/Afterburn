@@ -10,8 +10,8 @@ export function stickAxes(dx,dy,radius,deadZone=.12){
 export function bindPointControls(world,p,getDisplay,stick,touchMode=()=>false){
   let touchId=null,originX=0,originY=0,lastDevice='';
   let radarPress=null;
-  const armed=()=>p.mode==='live'&&!p.bombBay?.loss&&getDisplay()?.v;
-  const available=()=>p.mode==='live'&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&!p.onCarrier&&
+  const armed=()=>p.mode==='live'&&!p.escape&&!p.bombBay?.loss&&getDisplay()?.v;
+  const available=()=>p.mode==='live'&&!p.escape&&p.profile==='arcade'&&!p.rear&&!p.wingLoss&&!p.onCarrier&&
     !p.rollingOut&&!p.recovery?.assisted&&!p.bombBay?.loss&&getDisplay()?.camera;
   function canvasPoint(e,v){
     const rect=world.getBoundingClientRect();

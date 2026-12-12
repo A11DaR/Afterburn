@@ -1,3 +1,4 @@
+import {fleetModels} from './fleet-models.js?v=fleet-52';
 import {clamp} from './geometry.js?v=camera-4';
 
 // Game-model dimensions. Fin outlines run from the engine (0) to the nose (1).
@@ -31,17 +32,53 @@ export const missileStations={
   mig25:[...pair(r40,.52,-.043,.10),...pair(r40,.80,-.057,-.17)],
   f22:[...pair(aim120,.081,-.124,.10),...pair(aim120,.15,-.124,.08),...pair(aim120,.028,-.124,.12)],
   f35:[...pair(aim120,.13,-.161,.095),...pair(aim120,.042,-.164,.23)],
-  a10:[...pair(agm65,.62,-.13,.03),...pair(agm65,.548,-.103,.035),...pair(agm65,.692,-.103,.035)],
+  a10:[...pair(agm65,.70,-.13,.03),...pair(agm65,.51,-.103,.035),...pair(agm65,.91,-.103,.035)],
   su25:[...pair(kh25,.55,-.121,.018),...pair(kh25,.78,-.102,-.052)],
   su27:pair(r27,.42,-.087,.08),
   su30:pair(r73,.70,-.075,-.198),
   su35:pair(r77,.44,-.10,.13),
   bomber:pair({...agm65,name:'Учебная ракета'},.31,-.16,-.02)
 };
+// Purely visual fit to the pixel meshes. Sample each wing outline so a
+// remodel cannot leave floating props. Keep the fixed centre and bay slots.
+function fitArt(id,m,i){
+  const air=fleetModels[id],centre=id==='f14'||id==='bomber'||id==='f15c'&&i>=2;
+  const internal=id==='f22'||id==='f35',tip=(id==='f18'||id==='f16')&&i<2;
+  if(internal)return;
+  if(!centre&&air){
+    const edge=air.wing,half=Math.max(...edge.map(p=>p[0]));
+    const x=tip?half-.018:Math.abs(m.x),crossings=[];
+    for(let j=0;j<edge.length;j++){
+      const [a,u]=edge[j],[b,v]=edge[(j+1)%edge.length];
+      if(a===b||x<Math.min(a,b)||x>Math.max(a,b))continue;
+      crossings.push(u+(x-a)*(v-u)/(b-a));
+    }
+    const kink=air.kink??.22;
+    const rise=air.tipRise*Math.max(0,x-kink)/(half-kink);
+    const underside=.035+air.wingLift+rise-air.wingThickness;
+    if(crossings.length){
+      const front=Math.max(...crossings),back=Math.min(...crossings);
+      m.z=back+(front-back)*(tip?.56:.68);
+    }
+    m.x=Math.sign(m.x)*(tip?half+.036:x);
+    m.y=underside-(tip?.025:Math.max(.076,...m.type.fins.map(f=>f[0]))+.012);
+  }
+}
+const shapes=new Map();
+for(const [id,slots] of Object.entries(missileStations)){
+  for(const [i,m] of slots.entries()){
+    const t=m.type;
+    // Shorten the oversized artwork in a single place for both attached
+    // and detached views. Do not change inventory or flight properties.
+    if(!shapes.has(t))shapes.set(t,{...t,length:t.length*.84,radius:t.radius*.87,
+      fins:t.fins.map(([r,...rest])=>[r*.79,...rest])});
+    m.type=shapes.get(t);fitArt(id,m,i);
+  }
+}
 missileStations.escort=missileStations.su30;
 
-export const genericMissile=r73;
-export const supportMissile=aim120;
+export const genericMissile=shapes.get(r73);
+export const supportMissile=shapes.get(aim120);
 export function missileStation(model,count){
   const stations=missileStations[model];
   if(!stations||!count)return null;

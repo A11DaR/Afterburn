@@ -1,6 +1,6 @@
 import {clamp,project} from './geometry.js?v=camera-4';
-import {contactAxes,drawMissileModel,missileView,mountedMissilePoint} from './intercept-art.js?v=fleet-52';
-import {ignitionTime,supportMissile} from './missile-stores.js?v=tomcat-39';
+import {contactAxes,drawMissileModel,missileView,mountedMissilePoint} from './intercept-art.js?v=rescue-53';
+import {ignitionTime,supportMissile} from './missile-stores.js?v=rescue-53';
 
 function plume(ctx,back,nx,ny,length,width,color){
   ctx.beginPath();

@@ -47,7 +47,7 @@ function moveTracers(game,dt,before){
     if(shot.alt<=game.heightAt(shot.x,shot.z)+.3)continue;
     if(sweptDistance(old,shot,before,game)<3.6){
       game.receiveHit({x:shot.sourceX,z:shot.sourceZ},shot.damage,'airGun');
-      if(game.mode!=='live')return;
+      if(game.mode!=='live'||game.escape)return;
     }else if(shot.age<TRACER_LIFE)active.push(shot);
   }
   game.airTracers=active;
@@ -72,7 +72,7 @@ function beginBurst(game){
 export function advanceEnemyGuns(game,dt,before){
   before??=game;
   moveTracers(game,dt,before);
-  if(game.mode!=='live')return;
+  if(game.mode!=='live'||game.escape)return;
   if(!game.airBurst)beginBurst(game);
   const burst=game.airBurst;
   if(!burst||game.time<burst.nextAt)return;

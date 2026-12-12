@@ -2,14 +2,14 @@ import {fleetModels,fleetOutline} from './fleet-models.js?v=fleet-52';
 import {duct,paintFin,paintWing,airframeFinish} from './fleet-detail.js?v=fleet-52';
 import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=fleet-51';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=tomcat-39';
+import {missileStations} from './missile-stores.js?v=rescue-53';
 import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
 const BODY=0,WING=1,FLAP=2,SPEED_BRAKE=3,ENGINE_FIRE=4,NOSE_GEAR=6,MAIN_GEAR=7,TAIL=8,CANOPY=9;
 const PYLON=10,STORE=20,BAY_LEFT=30,BAY_RIGHT=31,BAY_DARK=32;
-const AILERON=33,ELEVATOR=34,HOOK=35,SLAT=36,SPOILER=37,STABILATOR=38,FOREPLANE=39,PART_LIMIT=FOREPLANE;
-const wingPart=part=>part===WING||part===FLAP||part===AILERON||part===SLAT||part===SPOILER;
+const AILERON=33,ELEVATOR=34,HOOK=35,SLAT=36,SPOILER=37,STABILATOR=38,FOREPLANE=39,SCUFF=40,TEAR=41,PART_LIMIT=TEAR;
+const wingPart=part=>part===WING||part===FLAP||part===AILERON||part===SLAT||part===SPOILER||part===SCUFF||part===TEAR;
 const round=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
 const box=[[1,.48],[.78,1],[-.78,1],[-1,.48],[-1,-.63],[-.67,-1],[.67,-1],[1,-.63]];
 const cap=(x,low,high)=>Math.max(low,Math.min(x,high));
@@ -409,6 +409,26 @@ function makeMesh(id,distant=false){
     for(const [a,b,part] of [[hingeRoot,hingeSplit,FLAP],[hingeSplit,hingeTip,AILERON]]){
       panel(s,[[a[0],a[1]-.013],[b[0],b[1]-.013],[b[0],b[1]-.034],[a[0],a[1]-.034]],wingY+.001,design.light,s*part);
     }
+    if(!distant){
+      // Damage decals are fixed to the skin, including moving and swept wings.
+      const scar=(a,b,r,part)=>{
+        const patch=(du,dz,size,ramp,lift)=>{
+          const shape=[[1,-.12],[.25,.78],[-.62,1],[-.96,-.4],[-.32,-.86]];
+          for(const sign of [-1,1]){
+            const y=wingY-(sign<0?wingThickness:0)+sign*lift;
+            face(shape.map(([u,v])=>{
+              const [x,z]=wingPlan([a+du+r*u*size,b+dz+r*v*size*1.65]);
+              return [s*x,y,z];
+            }),ramp,s*part,[0,sign,0]);
+          }
+        };
+        patch(.012,.065,1.35,'745948',.014);
+        patch(0,0,1,'2d3033',.016);
+        patch(-.006,-.035,.44,'14181b',.018);
+        patch(.085,-.08,.31,'342d29',.015);
+      };
+      scar(.59,.55,.076,SCUFF);scar(.31,.42,.107,TEAR);
+    }
     const wingPanel=(points,colour,lift=.003)=>panel(s,points.map(wingPlan),wingY+lift,colour,s*WING);
     if(single&&!distant){
       // Lower skins stay on the same wing and flex with its upper paint.
@@ -667,8 +687,8 @@ function makeMesh(id,distant=false){
     for(const [slot,m] of stations.entries()){
       const {x,y,z,type}=m,{radius}=type;
       const pylon=PYLON+slot,store=STORE+slot;
-      const railY=y+radius+.005,railTop=Math.max(railY+.004,wingOffset(x)-wingThickness*.65);
-      const hand=Math.sign(x),base=x-(Math.abs(x)>.91?hand*.028:0);
+      const hand=Math.sign(x),base=hand*Math.min(Math.abs(x),halfSpan-.016);
+      const railY=y+radius+.004,railTop=Math.max(railY+.003,wingY+wingOffset(base)-wingThickness+.006);
       for(const side of [-1,1]){
         const offset=side*.008;
         face([[base+offset,railTop,z+.11],[base+offset,railTop,z-.12],
@@ -817,8 +837,15 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const door=(opts.bay??0)*1.37,cd=Math.cos(door),sd=Math.sin(door);
   const obscuredMount=slot=>lost&&Math.sign(model.stations[slot].x)===lost&&Math.abs(model.stations[slot].x)>.3;
   const detaches=part=>lost&&wingPart(part*lost);
-  const hide=part=>(part===ENGINE_FIRE&&!opts.onFire)||(part===HOOK&&!opts.hook)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
-    (part>=STORE&&part<BAY_LEFT&&(part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
+  const split=opts.breakup??0,splitTime=Math.min(1.16,split)*(opts.reduced?.56:1);
+  const twist=Math.sin(splitTime*4.7),flat=Math.cos(splitTime*4.7);
+  const wear=part=>opts.scars?.[part>0?1:0]??0;
+  const hide=part=>(Math.abs(part)===SCUFF&&wear(part)<1)||(Math.abs(part)===TEAR&&wear(part)<28)||
+    (Math.abs(part)===AILERON&&wear(part)>=49)||(opts.ejected&&part===CANOPY)||
+    (split>0&&part>=PYLON&&part<BAY_LEFT)||
+    (split>1.16&&(wingPart(Math.abs(part))||Math.abs(part)===STABILATOR||part===TAIL||part===ELEVATOR))||
+    (part===ENGINE_FIRE&&!opts.onFire)||(part===HOOK&&!opts.hook)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
+    (part>=STORE&&part<BAY_LEFT&&(opts.emptySlot===part-STORE||part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
     (part>=PYLON&&part<STORE&&(!opts.showMounts||obscuredMount(part-PYLON)))||(part===BAY_DARK&&door<.015)||
     (age>1.3&&detaches(part));
   for(const part of model.parts)hiddenParts[part+PART_LIMIT]=hide(part);
@@ -853,6 +880,16 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     if(sweep&&wingPart(Math.abs(part))){
       const side=Math.sign(part),[px,pz]=sweepPivot,dx=u*side-px,dz=z-pz;
       u=side*(px+dx*cw+dz*sweepX);z=pz+dz*cw-dx*sweepZ;
+    }
+    if(splitTime>0){
+      const wing=wingPart(Math.abs(part)),tail=part===TAIL||Math.abs(part)===STABILATOR||part===ELEVATOR;
+      if(wing||tail){
+        const hand=Math.sign(wing?part:u)||1;
+        const off=u-hand*(wing?.63:.25),tilt=hand*twist;
+        u=hand*((wing?.63:.25)+splitTime*(wing?1.17:.65))+off*flat+h*tilt;
+        h=h*flat-off*tilt+splitTime*((tail?.76:hand*.5)-.99*splitTime);
+        z-=splitTime*(tail?.89:.48);
+      }
     }
     if(detaches(part)){
       const tm=opts.reduced?.23:age,twist=lost*tm*3.1,off=u-lost*.53;
@@ -1021,7 +1058,7 @@ export function drawCockpitAft(ctx,v,aircraftId,night=false,elevatorAngle=0,wing
   ctx.rect(v.w*.08,v.h*.57,v.w*.84,v.h*.43);ctx.clip();
   const span=Math.min(v.w*.75,v.h*1.44);
   paint(ctx,aft,v.cx,v.h*.97,span,Math.PI,.17,0,{reduced:true,powered:false,night,elevatorAngle,wingSweep,
-    aileronAngle:pose.aileronAngle,brakePose:pose.brakePose,flapAngle:pose.flapAngle,slatAngle:pose.slatAngle,wingFlex:pose.wingFlex});
+    scars:pose.scars,aileronAngle:pose.aileronAngle,brakePose:pose.brakePose,flapAngle:pose.flapAngle,slatAngle:pose.slatAngle,wingFlex:pose.wingFlex});
   ctx.restore();
 }
 
@@ -1044,7 +1081,8 @@ export function drawAircraftCard(ctx,aircraftId){
 
 export function mountedMissilePoint(jet,model,station,x=0,y=0,z=0){
   const [ax,ay,az]=jet.viewAxes,scale=jet.span/2;
-  const X=station.x+x,Y=station.y+y,Z=(station.z+z)*(bodyLength[model]??1);
+  const bend=jet.wingFlex&&station.type&&!station.internal?flexAt(mesh(model),station.x,jet.wingFlex):0;
+  const X=station.x+x,Y=station.y+y+bend,Z=(station.z+z)*(bodyLength[model]??1);
   return {x:jet.x+scale*(X*ax[0]+Y*ay[0]+Z*az[0]),y:jet.y+scale*(X*ax[1]+Y*ay[1]+Z*az[1])};
 }
 

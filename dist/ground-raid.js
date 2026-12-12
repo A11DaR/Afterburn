@@ -1,6 +1,6 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
 import {sweptDistance} from './projectile-path.js?v=air-guns-29';
-import {missileStations} from './missile-stores.js?v=tomcat-39';
+import {missileStations} from './missile-stores.js?v=rescue-53';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={
@@ -121,7 +121,7 @@ function moveGroundShots(p,dt,before,wingBefore){
     if(!s.diversion&&(!w||w.hp>0)&&sweptDistance(old,s,start,end)<(guided?4.4:shell?3.4:1.95)){
       if(w)hitWing(p,w,guided?66:shell?53:11);
       else p.receiveHit(s,Math.round((shell?46:9)*p.strikeFrame.armor),shell?'shell':'tracers');
-      if(p.mode!=='live')return;
+      if(p.mode!=='live'||p.escape)return;
       continue;
     }
     if(s.ttl>0&&s.alt>p.heightAt(s.x,s.z)+.3)active.push(s);
@@ -158,7 +158,7 @@ export function advanceGroundRaid(p,dt,before){
     }else{t.wait=units[t.kind].interval;t.flash=.32;}
   }
   moveGroundShots(p,dt,before,wingBefore);
-  if(p.mode!=='live'||g.delay<=0)return;
+  if(p.mode!=='live'||p.escape||g.delay<=0)return;
   g.delay-=dt;
   if(g.delay>0)return;
   if(p.wave===sectors.length-1){p.finish(true);return;}
