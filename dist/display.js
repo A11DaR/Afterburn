@@ -25,8 +25,8 @@ import {drawSupportF35} from './support-f35.js?v=altitude-48';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
-import {carrierAt} from './landing.js?v=altitude-48';
-import {oceanArt,drawCarrier,drawRecoveryCue} from './carrier-art.js?v=altitude-48';
+import {carrierAt,onDeck} from './landing.js?v=altitude-48';
+import {oceanArt,drawCarrier,drawRecoveryCue,clipDeckShadow} from './carrier-art.js?v=deck-49';
 import {blastWreckView,drawBombWorld,drawBombInterference,drawNuclearLighting,drawBombWreck} from './bomb-art.js?v=blast-cinematic-33';
 import {drawCobraWake,drawCobraCanopy,drawSonicWave} from './airflow-art.js?v=altitude-48';
 import {COBRA_PITCH} from './cobra.js?v=cobra-44';
@@ -525,12 +525,20 @@ export class Display {
     const p=project(center,cam,v);
     if(!p.visible||p.range<6||p.y>v.h*1.25||game.terrainBetween(cam,center))return;
     const {forward,right}=axesFor(game.yaw,game.pitch,game.bank);
-    const size=jet.span*.5*project(game,cam,v).depth/v.f,points=[];
+    const ship=carrierAt(game),deck=onDeck(ship,x,z);
+    if(deck&&cam.alt<=ship.alt)return;
+    const size=jet.span*.5*project(game,cam,v).depth/v.f,flat=[],points=[];
     for(const [u,h] of planform(game.modelId,game.wingSweep)){
       const height=(right.y*u+forward.y*h)*size;
       const wx=x+(right.x*u+forward.x*h)*size-height*this.sun.x;
       const wz=z+(right.z*u+forward.z*h)*size-height*this.sun.z;
-      const vertex=project({x:wx,z:wz,alt:game.cameraHeightAt(wx,wz)+.14},cam,v);
+      flat.push({x:wx,z:wz});
+    }
+    const footprint=deck?clipDeckShadow(ship,flat):flat;
+    if(footprint.length<3)return;
+    for(const pt of footprint){
+      const alt=deck?ship.alt+.07:game.heightAt(pt.x,pt.z)+.14;
+      const vertex=project({...pt,alt},cam,v);
       if(!vertex.visible)return;
       points.push([vertex.x,vertex.y]);
     }

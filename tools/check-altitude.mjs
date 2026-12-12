@@ -1,4 +1,6 @@
 import {PHYSICS_TICK,simulationTicks} from '../dist/simulation.js';
+import {clipDeckShadow} from '../dist/carrier-art.js';
+import {carrierAt,deckHalfWidth} from '../dist/landing.js';
 import assert from 'node:assert/strict';
 import {Flight,project,viewFor} from '../dist/flight.js';
 import {RECON_AIRFRAMES} from '../dist/recon.js';
@@ -61,6 +63,20 @@ for(const id of fleet){
       {gear,wingFlex:gear?-.08:.12,brakePose:p.brakePose,wingSweep:gear?0:.53,
         aileronAngle:19,flapAngle:23,powered:false,showMounts:true,rounds:p.rockets});
     assert.equal(rendered,count+1,id);
+  }
+}
+// At the aft launch position, close orbit shots put the tail past the deck.
+const launch=new Flight(()=>{},()=>.5);
+launch.selectPatrolAircraft('f14');launch.start('patrol');
+const deck=carrierAt(launch);
+for(const z of [1,12,112]){
+  const poly=planform('f14',0).map(([u,w])=>({x:launch.x+10*u,z:deck.z+z+10*w-2}));
+  const clipped=clipDeckShadow(deck,poly);
+  assert.ok(clipped.length>=3&&clipped.some(p=>!poly.includes(p)));
+  for(const p of clipped){
+    const t=p.z-deck.z;
+    assert.ok(t>=-1e-6&&t<=116.000001);
+    assert.ok(Math.abs(p.x-deck.x)<=deckHalfWidth(Math.min(116,Math.max(0,t)))+1e-5);
   }
 }
 const near=stillView({...start('f18').p,alt:1},v,level,{azimuth:.8,elevation:-1.3,zoom:1}).camera;

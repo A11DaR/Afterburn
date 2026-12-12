@@ -131,9 +131,34 @@ function makeCarrier(){
   for(const z of [49,51.2,53.5,64,66.3,68.6]){
     tower(9.17,z,.13,1.0,3.2,3.6,windows);
   }
-  return {hull,deck,island};
+  return {hull,deck,island,top};
 }
 const carrierMesh=makeCarrier();
+
+// The deck is higher than the water. Clip on its convex outline in world
+// space before projecting to prevent a wing shadow stretching down the hull.
+export function clipDeckShadow(ship,polygon){
+  const edges=carrierMesh.top;
+  let [x,,z]=edges.at(-1);
+  for(const [bx,,bz] of edges){
+    if(!polygon.length)break;
+    const dx=bx-x,dz=bz-z;
+    const side=p=>dx*(p.z-ship.z-z)-dz*(p.x-ship.x-x);
+    const inside=[];
+    let a=polygon.at(-1),da=side(a);
+    for(const b of polygon){
+      const db=side(b);
+      if((da<0)!==(db<0)){
+        const t=da/(da-db);
+        inside.push({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
+      }
+      if(db>=0)inside.push(b);
+      a=b;da=db;
+    }
+    x=bx;z=bz;polygon=inside;
+  }
+  return polygon;
+}
 
 export function drawCarrier(c,v,cam,ship,time,opacity=1){
   const {x,z,alt}=ship,distance=Math.hypot(x-cam.x,z+46-cam.z,alt-cam.alt);
