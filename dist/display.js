@@ -1,7 +1,7 @@
-import {drawFallingContact,drawEscape,drawSkinStrike} from './rescue-art.js?v=rescue-53';
+import {drawFallingContact,drawEscape,drawSkinStrike,drawBreakup,escapeView} from './rescue-art.js?v=pilot-54';
 import {flareVolley,drawFlareVolley} from './flare-art.js?v=rescue-53';
 import {axesFor} from './geometry.js?v=camera-4';
-import {FlightTrails} from './flight-trails.js?v=rescue-53';
+import {FlightTrails} from './flight-trails.js?v=pilot-54';
 import {continentalMap,sceneSun,drawAtmosphere,seaHighlights} from './atmosphere.js?v=altitude-48';
 import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=fleet-51';
 import {daylight} from './daylight.js?v=altitude-48';
@@ -9,21 +9,21 @@ import {RenderBudget,canvasSize} from './render-budget.js?v=altitude-48';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=tomcat-50';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=rescue-53';
-import {planform,wheelContacts,drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=rescue-53';
+import {planform,wheelContacts,drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=pilot-54';
 import {genericMissile,launchPhase} from './missile-stores.js?v=rescue-53';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=rescue-53';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=pilot-54';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=altitude-48';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=tomcat-50';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=altitude-48';
-import {viewFor,project,clamp,angleDiff,headingDegrees} from './flight.js?v=rescue-53';
+import {viewFor,project,clamp,angleDiff,headingDegrees} from './flight.js?v=pilot-54';
 import {Scenery} from './scenery.js?v=rescue-53';
 import {Coast} from './coast.js?v=altitude-48';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
 import {chaseView,stillView,cockpitView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=tomcat-50';
-import {drawSupportF35} from './support-f35.js?v=rescue-53';
+import {drawSupportF35} from './support-f35.js?v=pilot-54';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -267,7 +267,7 @@ export class Display {
   event(type,data,game) {
     if(['start','pause','resume','won','lost','rescued','eject','breakup','briefing','lessonRetry','approachRetry'].includes(type))this.dirty=true;
     if(type==='start'||type==='briefing'||type==='lessonRetry'||type==='approachRetry'){
-      this.budget.reset();this.trails.clear();
+      this.budget.reset();this.trails.clear();this.breakup=null;
       this.orbit=this.orbitTarget=this.below=this.belowTarget=0;
       this.fx=[];this.impact=null;this.endAge=0;this.scenery.lastPaint=this.scenery.steep.clock=-Infinity;
       if(this.desert)this.desert.lastPaint=this.desert.steep.clock=-Infinity;
@@ -276,7 +276,7 @@ export class Display {
       return;
     }
     if(type==='lost'){
-      this.endAge=0;
+      this.endAge=0;this.breakup=null;
       if(['terrain','water','deck','gear','alignment','hardLanding','overrun'].includes(data)){
         this.impact={water:data==='water',bits:Array.from({length:33},()=>({
           angle:Math.random()*Math.PI*2,speed:.10+Math.random()*.68,size:.7+Math.random()*2.5
@@ -284,6 +284,7 @@ export class Display {
       }
     }
     if(type==='breakup'||type==='eject'||type==='rescued'){
+      this.breakup=type==='breakup'?data:null;
       this.fx=[];this.trails.clear();this.orbit=this.orbitTarget=this.below=this.belowTarget=0;
       return;
     }
@@ -335,6 +336,7 @@ export class Display {
   draw(game,dt) {
     this.radarContacts.length=0;
     const menu=game.mode==='ready',night=game.nightLighting&&!menu;
+    const breakup=game.mode==='lost'&&this.breakup;
     const escape=game.escape,wreck=game.bombBay?.loss,zone=wreck?.blast??game.bombBay?.latestNuclear;
     this.weather=menu?null:game.weather;
     const ground=Boolean(game.ground)||(menu&&game.missionId==='desert');
@@ -365,8 +367,9 @@ export class Display {
     if(this.external&&!menu&&!wreck&&!photo)this.advanceOrbit(dt);
     if(!menu&&!escape&&!wreck&&!game.wingLoss&&game.mode==='live')this.trails.sample(game);
     let chase=null;
-    if(escape){
-      const settled=clamp(.54+escape.age*.43,0,1);
+    if(escape)chase=escapeView(plane,v,this.reduce,this.mobile);
+    else if(breakup){
+      const settled=clamp(.54+this.endAge*.43,0,1);
       // Keep the canopy and pilot in view, including after an inverted hit.
       const anchor={...plane,modelId:game.modelId,yaw:plane.yaw,pitch:plane.pitch*(1-settled),
         bank:0,pathPitch:0,baseBank:0,rear:false};
@@ -378,7 +381,7 @@ export class Display {
     const pilotSight=!chase&&!menu&&!game.rear&&cam!==plane?chaseSight(game,cam,v):null;
     this.camera=cam;
     if(chase){
-      if(!escape&&!photo&&!menu&&!game.rear&&!this.orbiting&&!game.wingLoss&&!wreck&&!game.rollingOut)chase.sight=chaseSight(game,cam,v);
+      if(!escape&&!breakup&&!photo&&!menu&&!game.rear&&!this.orbiting&&!game.wingLoss&&!wreck&&!game.rollingOut)chase.sight=chaseSight(game,cam,v);
     }
     c.save();
     if(game.bombBay&&!this.reduce&&game.mode==='live'){
@@ -397,11 +400,11 @@ export class Display {
         }else c.translate(x,y);
       }
     }
-    if(game.mode==='live' && !this.reduce && game.damageFlash>.35){
+    if(!escape&&game.mode==='live' && !this.reduce && game.damageFlash>.35){
       const f=(game.damageFlash-.35)*3;
       c.translate(Math.round(Math.sin(game.time*64)*f),Math.round(Math.cos(game.time*54)*f));
     }
-    if(game.mode==='live'&&!this.reduce&&game.stalled&&!game.wingLoss){
+    if(!escape&&game.mode==='live'&&!this.reduce&&game.stalled&&!game.wingLoss){
       c.translate(Math.round(Math.sin(game.time*35)*1.1),Math.round(Math.sin(game.time*43)*1.5));
     }
     // During a paused orbit the simulation clock stays fixed. Refresh both
@@ -445,7 +448,7 @@ export class Display {
     const sun=sceneSun(scene.skyArt,night);
     // Add skylight to keep the wings readable against the sun.
     this.sun={x:sun.x*.72,y:sun.y*.55+.74,z:sun.z*.72};
-    if(chase)chase.jet.viewAxes=contactAxes({...plane,heading:plane.yaw},chase.modelCamera,this.sun);
+    if(chase)chase.jet.viewAxes=contactAxes(chase.subject??{...plane,heading:plane.yaw},chase.modelCamera,this.sun);
     if(!menu)drawAtmosphere(c,v,cam,game,scene,this.clock,night,compact);
     if(game.raid)drawStratosphere(c,v,cam,sortieAltitude(game));
     const recovery=game.recovery;
@@ -458,7 +461,11 @@ export class Display {
       drawNuclearLighting(c,v,cam,zone,this.reduce);
       drawBombWorld(c,v,cam,game,this.reduce);
     }
-    if(ground)drawGroundScene(c,cam,v,game,menu,!!photo||!!escape);
+    if(ground)drawGroundScene(c,cam,v,game,menu,!!photo||!!escape||!!breakup);
+    if(breakup){
+      drawBreakup(c,v,chase.jet,game,breakup,this.endAge,night,compact,this.reduce);
+      c.restore();return;
+    }
     if(escape){
       drawWeatherParticles(c,cam,v,game.weather,false,profile.props,this.reduce);
       drawEscape(c,v,chase.jet,game,night,compact,this.reduce);

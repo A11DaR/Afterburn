@@ -80,7 +80,7 @@ assert.ok(game.yaw<priorHeading && game.pitch<.025 && game.bank<0);
 reset();const lateral=game.x;assert.equal(game.startRoll(-1),true);stepFor(.52);
 assert.ok(Math.abs(game.bank)>2.9);assert.equal(game.startRoll(-1),false);
 stepFor(.65);assert.ok(game.x<lateral-.5);assert.equal(game.roll,null);assert.ok(Math.abs(game.bank)<.01);
-reset();attack();stepFor(3.7);assert.equal(game.hull,0);assert.equal(game.escape.cause,'missile');
+reset();attack();stepFor(3.7);assert.equal(game.hull,0);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'missile');assert.equal(game.eject(),false);
 const impact=events.find(e=>e.name==='damage').data;
 assert.equal(Math.abs(impact.side),1);assert.equal(impact.amount,100);assert.equal(impact.fatal,true);
 reset();game.hull=20;attack();stepFor(6.7);
@@ -180,7 +180,7 @@ for(const profile of ['classic','arcade']){
   assert.ok(game.extinguishEngine());stepFor(1.1);assert.equal(game.engineState,'off');
 }
 reset();game.profile='classic';game.alt=400;game.fireWait=120;game.igniteEngine();game.hull=2;
-stepFor(2.6);assert.equal(game.escape.cause,'fire');stepFor(3);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'fire');
+stepFor(2.6);assert.equal(game.escape,null);assert.equal(game.eject(),false);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'fire');
 reset();assert.equal(game.engineState,'running');assert.equal(game.engineClock,0);
 assert.equal(warning('pull-up').ru.speech,'Тяни вверх! Тяни вверх!');
 assert.equal(warning('aoa').ru.speech,'Критический угол атаки!');

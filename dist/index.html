@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=rescue-53">
+<link rel="stylesheet" href="style.css?v=pilot-54">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -50,10 +50,9 @@
       <canvas id="world" tabindex="0" aria-label="MiG-25 cockpit view" aria-describedby="flight-help"></canvas>
       <div id="escape-hud" hidden>
         <strong role="status" id="escape-state"></strong>
-        <button type="button" id="escape-now" aria-keyshortcuts="Y"><kbd>Y</kbd> <b></b> <output></output></button>
       </div>
       <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
-      <span id="flight-help" class="sr-only" data-ru="Y — катапультироваться. После попадания ракеты есть 3 секунды на спасение. В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. 4 включает вид снизу. I открывает фоторежим. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. ЛКМ или E — пулемёт, ПКМ или R — ракета, нажатие колёсика или F — ловушки. Ctrl + три клика ЛКМ по цели ставят радарную отметку AIM-120. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">Press Y to eject. You have three seconds after a missile hit. For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Press 4 for the underside view. I opens photo mode. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. Left click or E fires the gun, right click or R fires a missile, and middle click or F deploys flares. Ctrl + three left clicks on a target marks it for AIM-120 radar lock. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
+      <span id="flight-help" class="sr-only" data-ru="Y — катапультироваться. Спасти пилота можно только до разрушения самолёта. В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. 4 включает вид снизу. I открывает фоторежим. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. ЛКМ или E — пулемёт, ПКМ или R — ракета, нажатие колёсика или F — ловушки. Ctrl + три клика ЛКМ по цели ставят радарную отметку AIM-120. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">Press Y to eject. Eject before the aircraft is destroyed. For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Press 4 for the underside view. I opens photo mode. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. Left click or E fires the gun, right click or R fires a missile, and middle click or F deploys flares. Ctrl + three left clicks on a target marks it for AIM-120 radar lock. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
       <div id="photo-panel" hidden>
         <span id="photo-hint" data-ru="Перетащи кадр, чтобы повернуть камеру">Drag to orbit the aircraft</span>
         <a id="photo-preview" hidden download aria-label="Download PNG" data-ru-label="Скачать PNG"><img alt=""></a>
@@ -273,7 +272,7 @@
         </div>
         <b id="power-value" aria-hidden="true">0%</b>
       </div>
-      <span id="flight-help-touch" class="sr-only" hidden data-ru="Кнопка с парашютом спасает пилота. После попадания ракеты есть 3 секунды на катапультирование. Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Tap the parachute to eject. You have three seconds after a missile hit. Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
+      <span id="flight-help-touch" class="sr-only" hidden data-ru="Кнопка с парашютом спасает пилота. Нажми её до разрушения самолёта. Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Tap the parachute to eject. Eject before the aircraft is destroyed. Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
       <button type="button" id="wing-sweep" class="wing-sweep" data-code="KeyT" aria-keyshortcuts="T" hidden>
         <span id="sweep-label"></span><span id="sweep-status"></span>
@@ -411,6 +410,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=rescue-53"></script>
+<script type="module" src="main.js?v=pilot-54"></script>
 </body>
 </html>

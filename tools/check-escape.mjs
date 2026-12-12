@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {Flight,viewFor} from '../dist/flight.js';
 import {flyOpponent,rotatePatrolPass,newPatrolContact} from '../dist/opponents.js';
 import {flareVolley,drawFlareVolley} from '../dist/flare-art.js';
-import {drawEscape,drawFallingContact} from '../dist/rescue-art.js';
+import {bailout} from '../dist/ejection.js';
+import {drawEscape,drawFallingContact,drawBreakup,escapeView} from '../dist/rescue-art.js';
 import {missileStations} from '../dist/missile-stores.js';
-import {mountedMissilePoint} from '../dist/intercept-art.js';
+import {contactAxes,mountedMissilePoint} from '../dist/intercept-art.js';
 import {chaseView} from '../dist/chase-camera.js';
 
 const v=viewFor(900,480),idle=new Set(),events=[];
@@ -19,28 +20,33 @@ for(const id of ['patrol','intercept']){
 }
 for(const id of ['dogfight','night','desert']){
   launch(id);assert.equal(p.canEject,true);hit();hit();
-  assert.equal(p.hull,0);assert.equal(count('breakup'),1);
-  assert.equal(count('lost'),0);assert.equal(p.escape.seatAge,null);
-  tick(119);p.pause();const at=p.escape.age;tick(360);assert.equal(p.escape.age,at);
-  assert.equal(p.eject(),false);p.resume();tick(240);
-  assert.equal(p.missile(v),false);assert.equal(p.deployFlares(),false);
-  assert.ok(p.eject());assert.ok(!p.eject());hit();
-  tick(130);assert.equal(count('chute'),1);assert.equal(count('lost'),0);
-  p.pause();tick(700);assert.equal(p.mode,'paused');p.resume();tick(242);
-  assert.equal(p.mode,'rescued');assert.equal(p.deathCause,'');
-  assert.equal(count('eject'),1);assert.equal(count('rescued'),1);
-  assert.equal(count('lost')+count('won'),0);
+  assert.equal(p.hull,0);assert.equal(count('breakup'),1);assert.equal(count('lost'),1);
+  assert.equal(p.escape,null);assert.equal(p.mode,'lost');assert.equal(p.deathCause,'missile');
+  for(let i=0;i<400;i++){assert.equal(p.eject(),false);tick(1);}
+  assert.equal(count('rescued'),0);
   launch(id);assert.deepEqual(p.scars,[0,0]);assert.equal(p.escape,null);assert.equal(p.hull,100);
-  hit();tick(359);assert.equal(p.mode,'live');tick(1);assert.equal(p.mode,'lost');
-  assert.equal(p.deathCause,'missile');assert.equal(count('lost'),1);assert.equal(p.eject(),false);
+  hit(99,'airGun');assert.equal(p.hull,1);
+  // The first action wins even if both actions occur between frames.
+  assert.equal(p.eject(),true);assert.equal(p.eject(),false);hit();
+  assert.equal(p.missile(v),false);assert.equal(p.deployFlares(),false);
+  tick(119);p.pause();const at=p.escape.age;tick(360);assert.equal(p.escape.age,at);
+  assert.equal(p.eject(),false);p.resume();tick(245);assert.equal(count('chute'),0);
+  tick(10);assert.equal(count('chute'),1);assert.equal(count('lost'),0);
+  p.pause();tick(700);assert.equal(p.mode,'paused');p.resume();tick(Math.round(bailout.safe*120)-374);
+  assert.equal(p.mode,'rescued');assert.equal(p.deathCause,'');
+  const sequence=['eject','seatLaunch','seatRelease','pilotChute','chuteFill','chute','rescued'];
+  assert.deepEqual(events.map(e=>e.type).filter(t=>sequence.includes(t)),sequence);
+  assert.equal(count('lost')+count('won'),0);
 }
-launch('night');assert.ok(p.eject());tick(372);assert.equal(p.mode,'rescued');
+launch('night');assert.ok(p.eject());tick(720);assert.equal(p.mode,'rescued');
 assert.equal(p.hull,100);assert.equal(count('breakup'),0);
+launch();p.wingLoss={side:1,age:0};assert.equal(p.eject(),false);
+launch();p.hull=0;assert.equal(p.eject(),false);
 launch();p.receiveHit({training:true},100,'missile');assert.equal(p.hull,100);
 hit(25,'airGun');assert.equal(p.hull,75);assert.deepEqual(p.scars,[0,25]);
 hit(60,'tracers');assert.equal(p.hull,15);assert.ok(!p.escape);
-hit(25,'airGun');assert.equal(p.escape.cause,'airGun');assert.equal(p.hull,0);
-assert.equal(p.eject(),true);tick(372);assert.equal(p.mode,'rescued');
+hit(25,'airGun');assert.equal(p.deathCause,'airGun');assert.equal(p.hull,0);
+assert.equal(p.eject(),false);assert.equal(p.mode,'lost');
 
 launch();const rival=p.bots[0];rival.range=220;
 p.inSight=()=>rival;
@@ -62,7 +68,7 @@ globalThis.OffscreenCanvas=class{
 };
 let draws=0;
 function finite(...xs){for(const x of xs)if(typeof x==='number')assert.ok(Number.isFinite(x));draws++;}
-const c=new Proxy({canvas:{width:v.w,height:v.h},globalAlpha:1,createRadialGradient(...xs){finite(...xs);return {addColorStop(){}};}},{get:(obj,key)=>obj[key]??finite});
+const c=new Proxy({canvas:{width:v.w,height:v.h},globalAlpha:1,createLinearGradient(...xs){finite(...xs);return {addColorStop(){}};},createRadialGradient(...xs){finite(...xs);return {addColorStop(){}};}},{get:(obj,key)=>obj[key]??finite});
 const jet={x:450,y:260,span:150,wingFlex:.083,viewAxes:[[1,0,0,.5],[0,-.9,.3,.5],[0,-.3,-.9,.2]]};
 for(const [id,slots] of Object.entries(missileStations)){
   for(let i=0;i<slots.length;i+=2){
@@ -82,9 +88,22 @@ assert.equal(saved,plume.pairs[0].x);assert.notEqual(plume.pairs.at(-1).x,saved)
 drawFlareVolley(c,v,cam,plume,false,false,true,true);
 for(const age of [.1,.42,1.1,2.9])drawFallingContact(c,cam,v,{anchor:wreck,age,ttl:3.15,seed:8},p.heightAt,false,false);
 hit();
-for(const age of [.03,.25,.62,1.2,1.9,2.99]){
-  p.escape.age=age;drawEscape(c,v,jet,p,false,false,false);
-  p.escape.seatAge=age;drawEscape(c,v,jet,p,true,true,true);p.escape.seatAge=null;
+for(const age of [.03,.25,.62,1.2,1.59]){
+  drawBreakup(c,v,jet,p,{side:1,cause:'missile'},age,false,false,false);
+}
+globalThis.document={createElement:()=>({getContext:()=>c})};
+for(const id of Object.keys(missileStations).filter(id=>id!=='escort')){
+  p.briefing();assert.ok(p.selectReconAircraft(id));launch('night');
+  p.bank=Math.PI*.88;p.pitch=.84;
+  assert.ok(p.eject());
+  for(const t of [0,.22,.6,1.26,1.93,2.37,2.84,3.36,5.83]){
+    p.escape.age=t;
+    const view=escapeView(p,v,false,false);
+    view.jet.viewAxes=contactAxes(view.subject,view.modelCamera);
+    drawEscape(c,v,view.jet,p,false,false,false);
+    drawEscape(c,v,view.jet,p,true,true,true);
+  }
+  tick(4);assert.equal(p.mode,'rescued');
 }
 assert.ok(draws>100);
-console.log('Escape window, pause, neutral outcomes, AI, gun damage, store symmetry, debris and flare animation OK');
+console.log('Pre-loss ejection, immediate loss, pause, cue timing, AI, damage, all pilot and aircraft poses OK');

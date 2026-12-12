@@ -840,7 +840,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const split=opts.breakup??0,splitTime=Math.min(1.16,split)*(opts.reduced?.56:1);
   const twist=Math.sin(splitTime*4.7),flat=Math.cos(splitTime*4.7);
   const wear=part=>opts.scars?.[part>0?1:0]??0;
-  const hide=part=>(Math.abs(part)===SCUFF&&wear(part)<1)||(Math.abs(part)===TEAR&&wear(part)<28)||
+  const hide=part=>(opts.glassOnly&&part!==CANOPY)||(Math.abs(part)===SCUFF&&wear(part)<1)||(Math.abs(part)===TEAR&&wear(part)<28)||
     (Math.abs(part)===AILERON&&wear(part)>=49)||(opts.ejected&&part===CANOPY)||
     (split>0&&part>=PYLON&&part<BAY_LEFT)||
     (split>1.16&&(wingPart(Math.abs(part))||Math.abs(part)===STABILATOR||part===TAIL||part===ELEVATOR))||
@@ -1062,6 +1062,15 @@ export function drawCockpitAft(ctx,v,aircraftId,night=false,elevatorAngle=0,wing
   ctx.restore();
 }
 
+// Project the seat through the same axes as the aircraft. This also sets
+// the pivot for the separately drawn glass when it tumbles away.
+export function cockpitPoint(id,axes){
+  const m=mesh(id),d=m.design,[,up,forward]=axes;
+  const [rear,front,,height]=d.canopy??[.67,1.05,.1,.09];
+  const h=(d.canopySill??.136)+height*.34;
+  const z=lerp(rear,front,['f14','su30'].includes(id)?.66:.53)*m.length;
+  return {x:(up[0]*h+forward[0]*z)*.5,y:(up[1]*h+forward[1]*z)*.5};
+}
 export function drawInterceptorJet(ctx,opts,aircraftId){
   const aspect=(opts.rear?Math.PI:0)+(opts.slip||0),elevation=.50-.21*(opts.gear||0);
   paint(ctx,mesh(Object.hasOwn(designs,aircraftId)?aircraftId:'f18'),opts.x,opts.y,opts.span,aspect,elevation,0,opts);

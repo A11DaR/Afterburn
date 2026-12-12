@@ -1,5 +1,8 @@
+import {chaseView} from './chase-camera.js?v=tomcat-50';
+import {bailout} from './ejection.js?v=pilot-54';
+import {drawPilot} from './pilot-art.js?v=pilot-54';
 import {clamp,project} from './geometry.js?v=camera-4';
-import {drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=rescue-53';
+import {cockpitPoint,drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=pilot-54';
 import {drawMissileBurst} from './impact-art.js';
 
 const sat=x=>clamp(x,0,1);
@@ -93,101 +96,141 @@ export function drawFallingContact(c,cam,v,fx,ground,compact,reduced){
   }
 }
 
-// Units in this routine scale with the pilot. The lines pull taut before
-// the canopy fills. Its outer panels lag the centre and swing in the wind.
-function pilot(c,t,open,scale,reduced){
-  c.save();c.scale(scale,scale);
-  const block=(x,y,w,h,colour)=>{c.fillStyle=colour;c.fillRect(x,y,w,h);};
-  const sway=reduced?0:Math.sin(5*t)*.08*open;
-  c.rotate(sway);
-  const lift=ease((t-.68)/.4);
-  if(lift>0){
-    const width=2+45*open,top=-8-34*lift-22*open;
-    const height=5+22*open;
-    const bottom=u=>top+height+(1-u*u)*1.8;
-    for(let j=-4;j<=4;j++)line(c,j*width/4,bottom(j/4),Math.sign(j)*3,-3,'#2d3741',.78);
-    for(let j=-4;j<4;j++){
-      const l=j/4,r=(j+1)/4,m=(l+r)/2;
-      const arc=u=>top+height*(1-Math.sqrt(1-u*u));
-      const x=l*width,y=r*width,b=bottom(l),d=bottom(r);
-      c.beginPath();c.moveTo(x,b);c.lineTo(x,arc(l));c.quadraticCurveTo(m*width,2*arc(m)-(arc(r)+arc(l))*.5-1.6,y,arc(r));
-      c.lineTo(y,d);c.quadraticCurveTo(m*width,(b+d)*.5-4*open,x,b);
-      const dark=(j<0?-j:j+1)%2;
-      c.fillStyle=dark?(j<0?'#fff3ca':'#dddbbc'):(j<0?'#ff8247':'#d65435');
-      c.fill();c.strokeStyle='#6e4539';c.lineWidth=.56;c.stroke();
-      if(open>.2)line(c,x,arc(l),x,b-1,dark?'#bc9873':'#9c4539',.65);
-    }
-  }
-  // Upright seat and separation.
-  const away=ease((t-.46)/.68);
-  if(away<1){
-    c.save();c.translate(away*36,away*84);c.rotate(away*2.4);c.globalAlpha*=1-away;
-    block(-6,-8,12,17,'#202932');block(-5,-6,10,10,'#667981');block(-7,5,14,4,'#46535a');
-    if(t<.43){
-      const h=19*(1-t/.43);
-      face(c,'#ff8535',-4,9,0,9+h,4,9);block(-2,9,4,h*.60,'#fff5ac');
-    }
-    c.restore();
-  }
-  const kick=reduced?0:Math.sin(t*8)*open*1.6;
-  line(c,-1,5,-3+kick,12,'#182830',3.7);line(c,2,5,4+kick,11,'#223039',3.7);
-  for(const s of [-1,1]){
-    line(c,s*2,-2,s*5,-1-5*open,'#182a31',3);block(s*5-1,-3-5*open,2,2,'#392f29');
-  }
-  block(-4,-5,8,12,'#172830');block(-3,-5,6,10,'#586855');
-  block(-3,-3,1,7,'#d3bb78');block(2,-3,1,7,'#d3bb78');block(-3,4,6,1,'#ae8456');
-  block(-3.6,-10,7.2,6,'#212d34');block(-3,-11,6,2,'#f8f2d3');block(-4,-10,8,2,'#dfdabc');
-  block(-2,-8,5,2,'#2b474e');block(-1,-8,3,.85,'#9bd8d6');
-  c.restore();
-}
 
-export function drawEscape(c,v,jet,p,night,compact,reduced){
-  const e=p.escape,t=e.age,a=e.seatAge,evac=a!=null,hand=e.side||1;
-  const size=Math.min(v.h*.43,v.w*.34),broken=e.destroyed;
+export function drawBreakup(c,v,jet,p,impact,t,night,compact,reduced){
+  const hand=impact.side||1,size=Math.min(v.h*.43,v.w*.34);
   const x=v.cx,y=v.h*.55;
   const at=u=>({x:x+hand*size*(.21*u+.082*u*u),y:y+size*(.045*u+.35*u*u)});
   const pos=at(t),span=size/(1+t*.46);
-  const scale=clamp(v.h/270,.8,3.9);
-  c.save();
-  if(broken||p.engineFire||p.wingLoss)smoke(c,at,t,size*.91,compact);
+  smoke(c,at,t,size*.91,compact);
   if(pos.y<v.h+span*1.7){
-    c.save();c.translate(pos.x,pos.y);c.rotate(hand*t*(reduced?.19:broken?1.82:.65));
-    drawInterceptorJet(c,{...jet,x:0,y:0,span,scars:p.scars,wingSweep:p.wingSweep,gear:p.gearPose,
-      wingLoss:p.wingLoss,breakup:broken?t:0,ejected:evac,rounds:p.rockets,showMounts:!broken,
-      powered:!broken&&p.enginePowered,night,compact,reduced,time:t,throttle:p.throttle},p.modelId);
+    c.save();c.translate(pos.x,pos.y);c.rotate(hand*t*(reduced?.19:1.82));
+    drawInterceptorJet(c,{...jet,x:0,y:0,span,scars:p.scars,wingSweep:p.wingSweep,
+      gear:p.gearPose,breakup:t,powered:false,night,compact,reduced,time:t},p.modelId);
     c.restore();
   }
-  if(broken){
-    drawMissileBurst(c,x,y,size*(e.cause==='missile'?.79:.58),t/1.68,17,reduced);
-    embers(c,x,y,size,t,hand,compact);
-    // The separated cockpit section remains under the rescue camera.
-    if(!evac&&t>.32){
-      c.save();c.globalAlpha*=ease((t-.32)/.42);c.translate(x,y);c.rotate(.14*hand*t);
-      face(c,'#242c35',-size*.069,0,-size*.04,-size*.061,size*.038,-size*.068,size*.065,0,0,size*.044);
-      face(c,'#8eb4b7',-size*.046,0,-size*.034,-size*.055,size*.027,-size*.05,size*.04,0);
-      c.restore();
+  drawMissileBurst(c,x,y,size*(impact.cause==='missile'?.79:.58),t/1.68,17,reduced);
+  embers(c,x,y,size,t,hand,compact);
+}
+
+const mix=(a,b,t)=>a+(b-a)*t;
+const phase=(age,start,end)=>ease((age-start)/(end-start));
+
+// The rescue camera pans up with the seat and levels out as the lines tighten.
+// It has its own subject so it never steers or moves the actual flight.
+export function escapeView(p,v,reduced,mobile){
+  const e=p.escape,t=e.age,k=reduced?.23:1;
+  const aim=phase(t,.12,1.23),drift=phase(t,1.1,bailout.safe);
+  const rise=k*(9*aim-3*drift),travel=k*e.pace*13*(1-Math.exp(-t*.75));
+  const x=p.x+Math.sin(p.yaw)*travel,z=p.z+Math.cos(p.yaw)*travel;
+  const alt=Math.max(p.alt+rise,p.cameraHeightAt(x,z)+3);
+  const pitch=k*(.115*aim-.146*phase(t,1.45,3.83)+.044*Math.sin(t*1.62)*drift);
+  const anchor={x,z,alt,yaw:p.yaw,pitch,pathPitch:pitch,bank:0,baseBank:0,speed:p.speed,modelId:p.modelId};
+  const chase=chaseView(anchor,v,p.cameraHeightAt,true,0,1.01+k*(.22*aim+.24*drift),0,mobile);
+  chase.subject={x,z,alt,heading:p.yaw,pitch:clamp(e.pitch,-.43,.43)-.18*aim,
+    bank:e.roll+.39*e.side*aim};
+  return chase;
+}
+
+function puff(c,x,y,r,opacity,night){
+  c.save();c.globalAlpha*=opacity;
+  c.fillStyle=night?'#726d87':'#a4a3ab';
+  c.fillRect(x-r*.86,y-r*.68,1.72*r,r*1.39);
+  c.fillRect(x-r*.61,y-r*.9,1.22*r,r*1.78);
+  c.fillStyle=night?'#aaa4b6':'#eeeae0';
+  c.fillRect(x-r*.69,y-r*.68,1.09*r,.56*r);
+  c.fillRect(x-r*.4,y-r*.82,.87*r,r*.27);
+  c.restore();
+}
+
+function releaseGlass(c,p,jet,socket,ax,ay,span,night,compact,reduced){
+  const t=p.escape.age;
+  if(t>1.69)return;
+  const kick=1-Math.exp(-t*4.1);
+  const x=ax-span*(.42*t+.34*t*t),y=ay+span*(-.63*kick+.37*t*t);
+  const size=span/(1+t*.46);
+  c.save();c.globalAlpha*=sat((1.69-t)*2.6);
+  c.translate(x,y);c.rotate(-t*(reduced?1.2:4.47));
+  if(p.modelId==='bomber'){
+    const a=size*.062;
+    face(c,'#263e4d',-a,-a*.46,a,-a*.46,a*.85,a*.4,-a,a*.3);
+    face(c,'#a5bac1',-a,-a*.46,a,-a*.46,a*.76,.08*a,-a,.01*a);
+  }else{
+    // Reuse only the detached mesh section. Its pivot follows the actual
+    // cockpit, including the long canopies and swept-wing aircraft.
+    drawInterceptorJet(c,{...jet,x:-socket.x*size,y:-socket.y*size,span:size,
+      powered:false,glassOnly:true,night,compact,reduced},p.modelId);
+    if(!reduced&&t<1.15){
+      const glint=Math.pow(Math.max(0,Math.cos(t*12-2.8)),6);
+      c.globalAlpha*=glint;
+      line(c,-size*.061,-size*.017,size*.028,-size*.025,'#def8ff',1.4);
+      line(c,-size*.018,-size*.035,-size*.018,0,'#fffef2',1);
     }
   }
-  if(evac){
-    if(a<1.34){
-      c.save();c.translate(x-hand*size*(.065+a*.92),y+size*(a*a*.81-.75*a));c.rotate(hand*6*a);
-      const w=size*.071;
-      face(c,'#252f3a',-w,0,-w*.65,-w*.76,w*.61,-w*.58,w,0,w*.84,w*.16,-w*.91,w*.16);
-      face(c,'#9ac5c8',-w*.89,-1,-w*.55,-w*.68,w*.51,-w*.54,w*.8,-1);
-      c.restore();
-    }
-    const open=ease((a-1.02)/.49),wind=clamp((p.weather?.windX??0)*.014,-.05,.05);
-    const px=x+v.w*(wind*a*.53+(reduced?0:.013*Math.sin(3.2*a)*open));
-    const py=y+v.h*(-.255*(1-Math.exp(-5*a))+.259*ease((a-.48)/1.22)+.046*open*(a-1.4));
-    c.translate(px,py);
-    if(!reduced&&a<.49){
-      for(let i=0;i<10;i++){
-        const k=random(i)*a;
-        c.fillStyle=i%2?'#ffab4b':'#fff5c3';
-        c.fillRect(k*(i%2?1:-1)*size*.16,scale*11+k*size*.58,2,3);
-      }
-    }
-    pilot(c,a,open,scale*(.86+.15*open),reduced);
+  c.restore();
+}
+function launchCloud(c,index,h,t,origin,pilot,night,compact,reduced){
+  const dt=t-bailout.launch;
+  if(dt<-.2||dt>1.85)return;
+  const n=compact||reduced?12:27;
+  for(let i=0;i<n;i++){
+    const s=i/(n-1),a=dt+.15-s*.54;
+    if(a<0||a>1.36)continue;
+    const w=random(index+i),l=random(i+6),col=.7+random(i+22)*.3;
+    const x=mix(origin.x,pilot.x,ease(s))+(w-.5)*h*(.039+.13*a)-a*h*.073;
+    const y=mix(origin.y,pilot.y,Math.pow(s,1.46))+(l-.5)*h*(.08+.07*a)+h*(.05+a*.081);
+    puff(c,x,y,h*(.007+.036*a+.016*w),(.97-s*.53)*(1-a/1.36)*col,night);
   }
+  if(!reduced&&dt<.55)for(let i=0;i<22;i++){
+    const a=dt+.15-.24*random(i);if(a<0)continue;
+    const dx=(random(i+14)-.53)*.53*h,dy=(random(i*2.3)-.29)*.32*h;
+    const x=origin.x+a*dx,y=origin.y+a*(dy+.51*h*a);
+    c.save();c.globalAlpha*=sat((.54-a)*3.2);
+    line(c,x,y,x+.044*dx,y+.04*(dy+a*h),i%2?'#ffd675':'#fff5bf',1.34);c.restore();
+  }
+}
+export function drawEscape(c,v,jet,p,night,compact,reduced){
+  const e=p.escape,t=e.age,elapsed=Math.max(0,t-bailout.launch),k=reduced?.32:1;
+  const h=Math.min(v.h,v.w*1.12),span=Math.min(v.w*.54,h*.77);
+  const socket=cockpitPoint(p.modelId,jet.viewAxes);
+  const start={x:v.cx+Math.min(span*.21,v.w*.09),y:v.h*.534};
+  const rise=1-Math.exp(-elapsed*4.4);
+  const seatOut=phase(t,bailout.detach,1.99);
+  const full=phase(t,bailout.inflate,bailout.open);
+  const drift=phase(t,2.65,bailout.safe);
+  const follow=phase(t,.39,1.55);
+  const zoom=phase(t,.37,1.43);
+  const crosswind=e.wind*.077*drift;
+  // Absorb the opening shock at the end of the line stretch, then damp it.
+  const u=Math.max(0,t-2.68),snap=Math.sin(9*u)*Math.exp(-u*2.7);
+  const offset=.021*k*Math.sin(t*2.56+e.seed)*full;
+  const px=mix(start.x,v.cx,follow)+h*(crosswind+offset-.041*rise*(1-follow));
+  const py=start.y+h*(-.218*rise+.269*phase(t,.7,2.39)+.055*full+.06*drift-k*.046*snap);
+  const pilotSize=h*(.00218+.00273*zoom-.00177*phase(t,1.71,2.94)-.00026*drift);
+  const away=Math.max(0,t-.24);
+  const path=age=>{
+    const a=Math.max(0,age-.24);
+    return {x:start.x+span*(a*a*.196*e.pace+a*.048),y:start.y+span*(a*.069+.163*a*a)};
+  };
+  const origin=path(t),bank=away*away*(e.burning?.52:.254)*k;
+  const size=span/(1+away*away*.41);
+  c.save();
+  if(away<3.46){
+    if(e.burning||p.hull<50)smoke(c,path,t,size*.53,compact);
+    c.save();c.translate(origin.x,origin.y);c.rotate(bank);
+    c.globalAlpha*=sat((3.46-away)*1.9);
+    drawInterceptorJet(c,{...jet,x:-socket.x*size,y:-socket.y*size,span:size,scars:p.scars,wingSweep:p.wingSweep,
+      gear:p.gearPose,ejected:true,rounds:p.rockets,showMounts:true,powered:p.enginePowered,night,compact,
+      onFire:e.burning,reduced,throttle:p.throttle,time:p.time+t,dayLights:true,flapAngle:p.flapAngle},p.modelId);
+    // Dark well stays on the abandoned aircraft.
+    const a=size*.054;
+    face(c,'#162631',-a*1.6,.11*a,-a*.88,-.4*a,a,-a*.25,a*1.34,.15*a,.22*a,.4*a);
+    line(c,-a*1.45,a*.09,a*1.35,a*.19,night?'#637283':'#aebcbb',1.35);
+    c.restore();
+  }
+  launchCloud(c,e.seed,h,t,origin,{x:px,y:py},night,compact,reduced);
+  const pose=clamp(Math.sin(e.roll),-1,1)*.33*(1-seatOut);
+  drawPilot(c,px,py,pilotSize,e,pose,night,compact,reduced);
+  releaseGlass(c,p,jet,socket,start.x,start.y,span,night,compact,reduced);
   c.restore();
 }

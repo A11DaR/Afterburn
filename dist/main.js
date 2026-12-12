@@ -1,14 +1,15 @@
+import {bailout} from './ejection.js?v=pilot-54';
 import {PHYSICS_TICK,simulationTicks} from './simulation.js?v=altitude-48';
 import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=rescue-53';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=tomcat-50';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES,sweepDegrees,cycleWingSweep,sweepLocked} from './patrol-airframes.js?v=tomcat-50';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=rescue-53';
-import {drawAircraftCard} from './intercept-art.js?v=rescue-53';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=rescue-53';
+import {drawAircraftCard} from './intercept-art.js?v=pilot-54';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=pilot-54';
 import {loadArt} from './scenery.js?v=rescue-53';
-import {Display} from './display.js?v=rescue-53';
-import {Radio} from './audio.js?v=rescue-53';
+import {Display} from './display.js?v=pilot-54';
+import {Radio} from './audio.js?v=pilot-54';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
@@ -17,9 +18,9 @@ import {WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=rescue-53';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=rescue-53';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
-import {HangarScene} from './hangar-scene.js?v=rescue-53';
+import {HangarScene} from './hangar-scene.js?v=pilot-54';
 import {bindPhotoMode} from './photo-mode.js?v=rescue-53';
-import {bindHangar} from './hangar.js?v=rescue-53';
+import {bindHangar} from './hangar.js?v=pilot-54';
 import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=rescue-53';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
@@ -604,8 +605,8 @@ function paintCobra(flying){
     game.time<game.cobraReadyAt?tr('ВОССТАНОВЛЕНИЕ','RECOVERING'):
     game.limiterOff?tr('ОГР. УА ВЫКЛ','AOA LIMITER OFF'):tr('ОГР. УА ВКЛ','AOA LIMITER ON'));
 }
-const ejectKey=el('eject'),emergency=el('escape-hud'),bailOut=el('escape-now');
-for(const b of [ejectKey,bailOut])b.addEventListener('click',()=>{
+const ejectKey=el('eject'),emergency=el('escape-hud');
+ejectKey.addEventListener('click',()=>{
   if(game.eject())ui.world.focus({preventScroll:true});
 });
 function paintEscape(){
@@ -617,19 +618,13 @@ function paintEscape(){
   if(ejectKey.title!==hint){
     ejectKey.title=hint;ejectKey.setAttribute('aria-label',hint);
     setText(ejectKey.querySelector('span'),tr('Катапульта · Y','Eject · Y'));
-    setText(bailOut.querySelector('b'),label);
   }
   if(!active)return;
-  const critical=e.seatAge==null;
-  bailOut.hidden=!critical;
-  emergency.classList.toggle('critical',critical);
-  setText(el('escape-state'),critical?tr('САМОЛЁТ РАЗРУШЕН','AIRCRAFT DESTROYED'):
-    e.seatAge<1.06?tr('КАТАПУЛЬТИРОВАНИЕ','EJECTING'):tr('ПАРАШЮТ РАСКРЫТ','CHUTE DEPLOYED'));
-  if(critical){
-    const left=Math.max(0,e.window-e.age);
-    setText(bailOut.querySelector('output'),decimal(Math.ceil(left*10)/10)+tr(' с',' s'));
-    bailOut.style.setProperty('--time',100*left/e.window+'%');
-  }
+  const t=e.age;
+  setText(el('escape-state'),t<bailout.detach?tr('КАТАПУЛЬТИРОВАНИЕ','EJECTING'):
+    t<bailout.lines?tr('ОТДЕЛЕНИЕ КРЕСЛА','SEAT SEPARATION'):
+    t<bailout.open?tr('РАСКРЫТИЕ ПАРАШЮТА','CHUTE DEPLOYING'):
+    tr('КУПОЛ РАСКРЫТ','UNDER CANOPY'));
 }
 function refreshReadouts(){
   paintEscape();
@@ -882,9 +877,9 @@ function lossDetails(){
     const side=w.side<0?tr('левое','left'):tr('правое','right');
     return tr('При '+decimal(w.load)+' g оторвалось '+side+' крыло.','The '+side+' wing broke at '+decimal(w.load)+' g.')+' '+tr(...tips.wing);
   }
-  if(game.escape?.destroyed){
-    const hint=touchMode.matches?tr('В следующий раз нажми кнопку с парашютом или аварийную кнопку за 3 секунды.','Tap the parachute in flight or use the emergency button within 3 seconds.'):
-      tr('После разрушения есть 3 секунды, чтобы нажать Y и спасти пилота.','Press Y within 3 seconds of breakup to save your pilot.');
+  if(['missile','airGun','tracers','fire','shell'].includes(cause)){
+    const hint=touchMode.matches?tr('Чтобы спасти пилота, нажми кнопку с парашютом до разрушения самолёта.','Tap the parachute before the aircraft breaks up.'):
+      tr('Чтобы спасти пилота, нажми Y до разрушения самолёта.','Press Y before the aircraft breaks up to save the pilot.');
     return [lossCopy[cause]&&tr(...lossCopy[cause]),hint].filter(Boolean).join(' ');
   }
   const details=lossCopy[cause],tip=tips[cause];
@@ -1035,12 +1030,12 @@ function screen(){
 function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
   if(type==='start'||type==='lessonRetry'||type==='approachRetry')initializeThrottle();
-  if(['won','lost','rescued','breakup','eject','returnToBase'].includes(type)){supportRun=null;game.supportJet=null;}
+  if(['won','lost','rescued','eject','returnToBase'].includes(type)){supportRun=null;game.supportJet=null;}
   if(type==='kill'&&!game.lesson&&data?.weapon!=='support')supportCash+=25;
   if(type==='start')radio.setMusicTrack(game.night?'night':game.ground?'strike':'flight');
   display?.event(type,data,game);
   if(type!=='sonicBoom'||data.self||data.audible)radio.event(type==='gun'&&game.strikeFrame?game.modelId+'Gun':type,data);
-  if(['briefing','start','pause','resume','won','lost','rescued','breakup','eject','lessonRetry','returnToBase','approachRetry'].includes(type)){
+  if(['briefing','start','pause','resume','won','lost','rescued','eject','lessonRetry','returnToBase','approachRetry'].includes(type)){
     clearLampTest();clearKeys();clearNotice();screen();physicsCredit=0;lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
@@ -1124,7 +1119,7 @@ function onEvent(type,data) {
   if(type==='miss')info(['Промах · цель ушла','Missed · target evaded'],1.15);
   if(type==='botFlare')info(['Противник сбросил ловушки','Enemy dropped flares'],1.25);
   if(type==='warning')clearNotice();
-  if(!['gun','airGun','hit','boost','brake','trackBeat','denied','radiationTick'].includes(type))refreshReadouts();
+  if(!['breakup','gun','airGun','hit','boost','brake','trackBeat','denied','radiationTick'].includes(type))refreshReadouts();
 }
 function startOrResume(){
   if(hangar.open||needsLandscape())return;

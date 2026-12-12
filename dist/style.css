@@ -1060,23 +1060,10 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 @media(max-width:480px){.mast:has(#eject:not([hidden])) .wordmark{display:none}}
 .viewport.evacuating>:not(#world,#escape-hud){visibility:hidden!important}
 #escape-hud{
-  position:absolute;z-index:30;bottom:9%;left:50%;transform:translateX(-50%);
+  position:absolute;z-index:30;bottom:5.5%;left:50%;transform:translateX(-50%);
   text-align:center;white-space:nowrap;display:grid;justify-items:center;gap:5px;
   font:700 clamp(13px,1.8vw,20px)/1.18 var(--mono);color:#b9f5e0;pointer-events:none;
 }
 #escape-state{padding:7px 14px;letter-spacing:.08em;background:#0a1b20df;border-left:3px solid}
-#escape-hud.critical{color:#ffcf9a}
-#escape-hud.critical #escape-state{background:#28181cef;border-color:#ff6e45}
-#escape-now{
-  display:flex;align-items:center;justify-content:center;position:relative;
-  padding:12px 17px 16px;gap:12px;min-height:50px;pointer-events:auto;
-  font:inherit;letter-spacing:.025em;color:#fff9e4;touch-action:manipulation;
-  background:#ac3727;border:2px solid #ffb475;box-shadow:0 3px 0 #40181a99;
-}
-#escape-now:hover,#escape-now:focus-visible{background:#c64431}
-#escape-now kbd{font:inherit;padding:2px 6px;background:#fff1c7;color:#612314}
-.touch-mode #escape-now kbd{display:none}
-#escape-now output{min-width:5ch;color:#ffedc0;font-variant-numeric:tabular-nums}
-#escape-now::before{content:"";position:absolute;left:0;bottom:0;height:5px;width:var(--time);background:#ffe698}
-#eject[hidden],#escape-hud[hidden],#escape-now[hidden]{display:none}
+#eject[hidden],#escape-hud[hidden]{display:none}
 @media(max-height:460px){#escape-hud{bottom:4%}#escape-state{padding:4px 8px}}

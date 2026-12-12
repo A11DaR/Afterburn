@@ -191,6 +191,21 @@ export class Radio {
     o.connect(g);g.connect(bus);o.start(t);o.stop(t+duration+.02);
     o.onended=()=>{o.disconnect();g.disconnect();};
   }
+  airRush(startHz,endHz,seconds,volume){
+    if(!this.enabled||!this.ctx||!this.noise)return;
+    const a=this.ctx,t=a.currentTime,source=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain();
+    source.buffer=this.noise;source.loop=true;filter.type='lowpass';filter.Q.value=.58;
+    filter.frequency.setValueAtTime(startHz,t);
+    filter.frequency.exponentialRampToValueAtTime(endHz,t+seconds);
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(volume,t+.017);
+    gain.gain.exponentialRampToValueAtTime(volume*.42,t+seconds*.51);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+seconds);
+    source.connect(filter);filter.connect(gain);gain.connect(this.effects);
+    this.playingChips.add(source);
+    source.onended=()=>{this.playingChips.delete(source);source.disconnect();filter.disconnect();gain.disconnect();};
+    source.start(t);source.stop(t+seconds+.01);
+  }
   playChip(name) {
     if(!this.enabled||!this.ctx)return;
     const buffer=this.chips.get(name);if(!buffer)return;
@@ -287,12 +302,25 @@ export class Radio {
     if(type==='breakup'){
       if(!['missile','shell'].includes(data.cause))this.playChip('playerMissileImpact');
     }
-    if(type==='breakup'||type==='bailoutAlarm')this.tone(610,.13,.058,0,'triangle',423);
     if(type==='eject'){
-      this.tone(130,.38,.095,0,'sawtooth',810);
-      this.tone(650,.55,.06,.14,'triangle',170);
+      this.stopChips();this.airRush(4300,890,.33,.24);
+      this.tone(820,.073,.041,0,'square',157);this.tone(210,.18,.11,.043,'triangle',82);
     }
-    if(type==='chute')this.tone(152,.34,.14,0,'triangle',50);
+    if(type==='seatLaunch'){
+      this.airRush(3500,200,.96,.43);this.tone(100,.31,.13,0,'triangle',41);
+      this.tone(240,.41,.039,.04,'sawtooth',820);
+    }
+    if(type==='seatRelease'){
+      this.tone(679,.094,.05,0,'square',185);this.tone(470,.13,.04,.077,'triangle',138);
+      this.airRush(1320,380,.48,.18);
+    }
+    if(type==='pilotChute')this.airRush(650,2020,.96,.118);
+    if(type==='chuteFill'){
+      this.airRush(2800,215,.83,.32);this.tone(158,.34,.15,.047,'triangle',49);
+    }
+    if(type==='chute'){
+      this.tone(111,.32,.086,0,'triangle',38);this.airRush(1000,460,2.7,.088);
+    }
     if(type==='rescued')[330,494,660].forEach((n,i)=>this.tone(n,.32,.08,i*.15,'triangle'));
     if(type==='engineCut')this.tone(220,.25,.10,0,'triangle',65);
     if(type==='fireOut'){this.tone(690,.12,.075,0,'triangle',410);this.tone(520,.11,.075,.13,'triangle',330);}

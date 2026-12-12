@@ -1,3 +1,4 @@
+import {beginEscape,moveEscape} from './ejection.js?v=pilot-54';
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=rescue-53';
 import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
@@ -633,8 +634,8 @@ export class Flight {
     if(reason==='cobra')this.emit('dodged',reason);
   }
   get canEject(){
-    return this.mode==='live'&&!this.raid?.onGround&&!this.onCarrier&&!this.rollingOut&&
-      !this.bombBay?.loss&&this.escape?.seatAge==null;
+    return this.mode==='live'&&this.hull>0&&!this.wingLoss&&!this.escape&&
+      !this.raid?.onGround&&!this.onCarrier&&!this.rollingOut&&!this.bombBay?.loss;
   }
   leaveControls(){
     this.resetLock();this.releasePilot();clearEnemyGuns(this);
@@ -643,32 +644,20 @@ export class Flight {
     if(this.ground)this.ground.shots=[];
   }
   breakApart(cause){
-    if(!this.canEject||this.lesson){this.finish(false,cause);return;}
-    this.escape={cause,age:0,seatAge:null,window:3,side:this.lastHitSide||this.lastSide,destroyed:true};
-    this.engineState='off';this.thrust=0;this.burner=0;
-    this.leaveControls();this.emit('breakup',this.escape);
+    if(this.mode!=='live'||this.escape)return;
+    if(this.lesson&&!this.recovery){this.finish(false,cause);return;}
+    const impact={cause,side:this.lastHitSide||this.lastSide};
+    this.hull=0;this.engineState='off';this.thrust=0;this.burner=0;
+    this.leaveControls();
+    // The outcome is final on this tick. Debris belongs to the renderer.
+    this.finish(false,cause);
+    this.emit('breakup',impact);
   }
   eject(){
     if(!this.canEject)return false;
-    this.escape??={cause:'bailout',age:0,side:this.wingLoss?.side??this.lastSide,destroyed:false};
-    this.escape.seatAge=0;
+    this.escape=beginEscape(this);
     this.leaveControls();this.emit('eject',this.escape);
     return true;
-  }
-  advanceEscape(dt){
-    const e=this.escape;
-    const beep=Math.floor(e.age/.55);
-    e.age+=dt;this.damageFlash=Math.max(0,this.damageFlash-dt*2.7);
-    if(e.seatAge==null){
-      if(e.age>=e.window-1e-8)this.finish(false,e.cause);
-      else if(Math.floor(e.age/.55)!==beep)this.emit('bailoutAlarm');
-      return;
-    }
-    e.seatAge+=dt;
-    if(e.seatAge-dt<1.06&&e.seatAge>=1.06)this.emit('chute');
-    if(e.seatAge>=3.1-1e-8){
-      this.mode='rescued';this.deathCause='';this.emit('rescued',e.cause);
-    }
   }
   receiveHit(t,damage,cause){
     if(this.mode!=='live'||this.escape||!this.hull||t.training)return;
@@ -747,7 +736,7 @@ export class Flight {
   }
   step(dt,keys,v){
     if(this.mode!=='live')return;
-    if(this.escape){this.advanceEscape(dt);return;}
+    if(this.escape){moveEscape(this,dt);return;}
     this.time+=dt;this.waveTime+=dt;
     if(this.bombBay?.loss){advanceBombBay(this,dt);return;}
     if(this.wingLoss){this.fallWithoutWing(dt);return;}
