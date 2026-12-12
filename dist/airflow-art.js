@@ -1,4 +1,4 @@
-import {machNumber} from './interceptor-physics.js?v=altitude-48';
+import {machNumber} from './interceptor-physics.js?v=tomcat-50';
 import {axesFor,clamp,project,TAU} from './geometry.js?v=camera-4';
 
 // Game airspeed is in knots. The separate reset threshold prevents repeated

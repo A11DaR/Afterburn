@@ -1,6 +1,6 @@
 import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
 import {fillFace,paintNumber} from './intercept-scenery.js?v=altitude-48';
-import {deckHalfWidth} from './landing.js?v=altitude-48';
+import {deckHalfWidth} from './landing.js?v=tomcat-50';
 import {daylight} from './daylight.js?v=altitude-48';
 import {random32} from './coastal-art.js?v=tomcat-39';
 

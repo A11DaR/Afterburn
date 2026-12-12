@@ -255,6 +255,16 @@ h1{font:700 clamp(38px,min(5.5vw,8.7vh),102px)/1.05 var(--pixel);letter-spacing:
   font:600 clamp(.75rem,.95vw,.92rem)/1.2 var(--mono);font-variant-numeric:tabular-nums}
 .touch-mode .wing-sweep{top:87px;right:7px;padding:3px 5px}
 .wing-sweep[hidden]{display:none}
+#wing-sweep{
+  display:flex;gap:.55em;align-items:center;pointer-events:auto;cursor:pointer;min-height:30px;
+  touch-action:manipulation;white-space:nowrap;box-shadow:0 2px 6px #030e1840;
+  background:linear-gradient(to right,#89e4da var(--sweep,0%),#314a56 var(--sweep,0%)) bottom/100% 2px no-repeat,#10242ddd}
+#wing-sweep[hidden]{display:none}
+#wing-sweep.held,#wing-sweep:not(:disabled):hover{border-color:#f6cb81}
+#wing-sweep:disabled{opacity:.9;cursor:default}
+#sweep-status{color:#ffd39b;border-left:1px solid #6b8286;padding-left:.55em}
+.touch-mode #wing-sweep{min-height:34px}
+.touch-mode #wing-sweep #sweep-status{font-size:.92em}
 .cobra-panel{display:grid;justify-items:end;gap:4px}
 .cobra-panel[data-direct=true]{border-color:#e1a877;color:#ffd29b}
 .cobra-buttons{display:flex;gap:4px;pointer-events:auto}
@@ -394,10 +404,16 @@ body:has(.aircraft-hangar[open]){overflow:hidden}
 .hangar-model::after{
   top:69%;background:repeating-linear-gradient(0deg,transparent 0 23%,#89a7b025 24% 25%,transparent 26% 42%);
 }
-#hangar-model{width:96%;height:96%;position:absolute;cursor:grab;touch-action:pan-y}
+#hangar-model{width:96%;height:96%;position:absolute;cursor:grab;touch-action:none}
 #hangar-model.dragging{cursor:grabbing}
 #hangar-model:focus-visible{outline-offset:-3px}
 .hangar-model-actions{text-align:center}
+#hangar-sweep:not([hidden]){
+  display:flex;align-items:center;justify-content:center;gap:12px;margin:6px auto 0;
+  color:#d5e5e3;font:600 .85rem/1.1 var(--mono);letter-spacing:.03em}
+#hangar-sweep-angle{accent-color:#f6b366;width:min(51%,225px);margin:0;cursor:ew-resize;height:26px}
+#hangar-sweep-value{font-variant-numeric:tabular-nums;min-width:3em;color:#ffcb88}
+#hangar-sweep:not([hidden])+#hangar-drag-hint{display:none}
 .hangar-model-actions [role=group]{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
 .hangar-model-actions p{margin:6px 0 0;color:#bccbd0;font:.81rem/1.25 var(--sans)}
 #hangar-select{

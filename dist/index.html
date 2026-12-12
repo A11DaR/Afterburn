@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=deck-49">
+<link rel="stylesheet" href="style.css?v=tomcat-50">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -87,7 +87,7 @@
         </fieldset>
         <fieldset id="patrol-aircraft-options" class="aircraft-options" hidden><legend data-ru="Палубный истребитель">Carrier fighter</legend>
           <label><input type="radio" name="patrol-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E Super Hornet</b><small data-ru="Быстрый вираж · простая посадка">Quick turns · forgiving landing</small></span></span></label>
-          <label><input type="radio" name="patrol-aircraft" value="f14"><span><canvas data-plane="f14" width="94" height="46" aria-hidden="true"></canvas><span><b>F-14A Tomcat</b><small data-ru="Крыло 20–45° · мощный разгон">20–45° wing sweep · strong acceleration</small></span></span></label>
+          <label><input type="radio" name="patrol-aircraft" value="f14"><span><canvas data-plane="f14" width="94" height="46" aria-hidden="true"></canvas><span><b>F-14A Tomcat</b><small data-ru="Крыло 20–68° · мощный разгон">20–68° wing sweep · strong acceleration</small></span></span></label>
         </fieldset>
         <fieldset id="strike-aircraft-options" class="aircraft-options" hidden><legend data-ru="Штурмовик">Attack aircraft</legend>
           <label><input type="radio" name="strike-aircraft" value="a10" checked><span><canvas data-plane="a10" width="94" height="46" aria-hidden="true"></canvas><span><b>A-10C Thunderbolt II</b><small data-ru="6 × AGM-65 · 676 км/ч">6 × AGM-65 · 676 km/h</small></span></span></label>
@@ -267,7 +267,9 @@
       </div>
       <span id="flight-help-touch" class="sr-only" hidden data-ru="Левый джойстик управляет курсом и высотой. Правый рычаг задаёт тягу и держит положение. Для взлёта подними рычаг, а после разгона потяни джойстик вверх. Удерживай кнопку «Пушка» для очереди. «Ракета» подсвечивается при захвате.">Use the left joystick to turn and pitch. The right throttle holds its position. To take off, raise the throttle, build speed and push the stick up. Hold Gun for a burst. Missile lights up when the target is locked.</span>
       <div id="lock-status" class="sr-only" role="status" aria-live="polite"></div>
-      <output id="wing-sweep" class="wing-sweep" hidden></output>
+      <button type="button" id="wing-sweep" class="wing-sweep" data-code="KeyT" aria-keyshortcuts="T" hidden>
+        <span id="sweep-label"></span><span id="sweep-status"></span>
+      </button>
       <div id="cobra-panel" class="wing-sweep cobra-panel" hidden>
         <output id="cobra-status"></output>
         <div class="cobra-buttons">
@@ -369,8 +371,14 @@
             <div role="group" aria-label="Rotate model" data-ru-label="Повернуть модель">
               <button type="button" id="hangar-rotate-left" aria-label="Rotate left by 45°" data-ru-label="Повернуть влево на 45°">−45°</button>
               <button type="button" id="hangar-reset" data-ru="Сбросить вид">Reset view</button>
+              <button type="button" id="hangar-plan" data-ru="Сверху">Top</button>
               <button type="button" id="hangar-rotate-right" aria-label="Rotate right by 45°" data-ru-label="Повернуть вправо на 45°">+45°</button>
             </div>
+            <label id="hangar-sweep" hidden>
+              <span data-ru="Крыло">Sweep</span>
+              <input id="hangar-sweep-angle" type="range" min="20" max="68" value="20" step="1">
+              <output id="hangar-sweep-value" for="hangar-sweep-angle">20°</output>
+            </label>
             <p id="hangar-drag-hint" data-ru="Потяни модель или используй клавиши ← и →.">Drag the model or use the left and right arrow keys.</p>
           </div>
           <button id="hangar-select" type="button"></button>
@@ -395,6 +403,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=deck-49"></script>
+<script type="module" src="main.js?v=tomcat-50"></script>
 </body>
 </html>

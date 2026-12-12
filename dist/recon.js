@@ -1,10 +1,10 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
-import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
-import {INTERCEPTORS} from './intercept.js?v=altitude-48';
+import {PATROL_AIRFRAMES,scheduledSweep} from './patrol-airframes.js?v=tomcat-50';
+import {INTERCEPTORS} from './intercept.js?v=tomcat-50';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
-import {flightDensity} from './interceptor-physics.js?v=altitude-48';
+import {flightDensity} from './interceptor-physics.js?v=tomcat-50';
 import {FREE_FLIGHT_WEATHER} from './weather.js?v=free-flight-35';
 
 export const RECON_ALTITUDE={min:300,max:10000,step:100};
@@ -21,9 +21,12 @@ const flanker={...DUEL_AIRFRAMES.f18,liftSpeed:395,liftSlope:.314,missileLife:5.
 export const RECON_AIRFRAMES={
   ...DUEL_AIRFRAMES,
   f14:PATROL_AIRFRAMES.f14,
-  su30:{...flanker,name:'Су-30СМ',call:'FLANKER-C',handling:1.10,rollAuthority:1.04,cruise:408},
-  su35:{...flanker,name:'Су-35',call:'FLANKER-E',handling:1.18,rollAuthority:1.16,enginePower:1.16,cruise:444},
-  f35:{...DUEL_AIRFRAMES.f22,name:'F-35I',call:'ADIR',handling:1.05,liftSpeed:390,rollAuthority:1.08,cruise:413},
+  su30:{...flanker,name:'Су-30СМ',call:'FLANKER-C',handling:1.06,rollAuthority:.98,cruise:408,
+    liftSpeed:408,liftSlope:.316,energyDrag:1.09,enginePower:1.105,spool:.91,stall:21.5},
+  su35:{...flanker,name:'Су-35',call:'FLANKER-E',handling:1.16,rollAuthority:1.14,enginePower:1.16,cruise:444,
+    liftSpeed:398,liftSlope:.321,energyDrag:.91,spool:1.12,stall:23.6},
+  f35:{...DUEL_AIRFRAMES.f22,name:'F-35I',call:'ADIR',handling:1.05,liftSpeed:397,rollAuthority:1.03,cruise:413,
+    liftSlope:.309,energyDrag:1.125,enginePower:1.075,spool:.94,stall:21.3},
   ...INTERCEPTORS,
   ...STRIKE_AIRFRAMES,
   bomber:{...flanker,name:'Бомбардировщик',call:'HEAVY',handling:.55,rollAuthority:.57,liftSpeed:365,
@@ -42,6 +45,10 @@ export function beginRecon(p){
   const density=flightDensity(p);
   p.speed=p.airframe?Math.max(frame.climbSpeed,frame.liftSpeed*.91/Math.sqrt(density)):frame.cruise;
   p.aoa=1/(density*(p.speed/frame.liftSpeed)**2*frame.liftSlope);
+  if(frame.swingWing){
+    p.sweepTarget=p.wingSweep=scheduledSweep(p);
+    p.aoa/=1-.29*p.wingSweep;
+  }
   p.throttle=p.airframe?550:407;
   p.rockets=missileStations[id].length;p.rounds=frame.rounds??240;
 }

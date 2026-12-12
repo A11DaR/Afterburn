@@ -104,7 +104,8 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below
   const fraction=clearBoom(plane,dx,dy,dz,boom,heightAt);
   const camera={x:plane.x+dx*fraction,z:plane.z+dz*fraction,alt:plane.alt+dy*fraction,...attitude};
   const modelCamera=fraction>0?camera:{x:plane.x+dx,z:plane.z+dz,alt:plane.alt+dy,...attitude};
-  const span=clamp(Math.min(v.w*.27,v.h*.47),Math.min(100,v.w*.33,v.h*.45),200)*(30/boom);
+  const span=clamp(Math.min(v.w*.27,v.h*.47),Math.min(100,v.w*.33,v.h*.45),200)*(30/boom)*
+    (plane.modelId==='f14'?.91:1);
   return {camera,modelCamera,jet:{x:anchorX,y:anchorY,span,bank:angleDiff(plane.bank,dir*cameraBank),
     attitude:dir*tilt,slip:turnLag,rear}};
 }

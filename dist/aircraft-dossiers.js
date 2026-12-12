@@ -42,8 +42,8 @@ export const AIRCRAFT_DOSSIERS={
     ],
     fact:['Стреловидность крыла в полёте менялась от 20° до 68°. Размах при этом уменьшался примерно с 19,5 до 11,6 метра.',
       'The wings could sweep between 20° and 68° in flight, shrinking their span from roughly 19.5 to 11.6 metres.'],
-    play:['На малой скорости крыло расправляется. При разгоне оно уходит назад. Tomcat хорошо разгоняется, но теряет больше энергии в затяжном вираже.',
-      'The wings spread at low speed and sweep back as the jet accelerates. The Tomcat builds speed quickly and loses more energy through sustained turns.'],
+    play:['Автоматика меняет стреловидность с 20° до 68° в зависимости от числа Маха и угла атаки. Нажми T или индикатор крыла для выбора режима. Доступны автомат, минимум 45° и 68°. На посадке крыло расправляется автоматически.',
+      'Sweep varies from 20° to 68° with Mach and angle of attack. Press T or tap the wing indicator to cycle through auto, a 45° minimum and 68°. The wings spread automatically for landing.'],
     sources:[
       ['https://selfridgeairmuseum.org/wp-content/uploads/2019/11/F-14A-Tomcat.pdf','Музей Selfridge · F-14A','Selfridge Museum · F-14A'],
       ['https://mapsairmuseum.org/wp-content/uploads/2024/02/F-14-Tomcat.pdf#page=14','Музей MAPS · Лётные данные','MAPS Air Museum · Performance'],

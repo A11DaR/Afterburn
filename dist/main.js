@@ -1,26 +1,26 @@
 import {PHYSICS_TICK,simulationTicks} from './simulation.js?v=altitude-48';
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=altitude-48';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=altitude-48';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=tomcat-50';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=tomcat-50';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
-import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-sweep-41';
+import {PATROL_AIRFRAMES,sweepDegrees,cycleWingSweep,sweepLocked} from './patrol-airframes.js?v=tomcat-50';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
-import {drawAircraftCard} from './intercept-art.js?v=altitude-48';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=altitude-48';
-import {loadArt} from './scenery.js?v=altitude-48';
-import {Display} from './display.js?v=deck-49';
+import {drawAircraftCard} from './intercept-art.js?v=tomcat-50';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=tomcat-50';
+import {loadArt} from './scenery.js?v=tomcat-50';
+import {Display} from './display.js?v=tomcat-50';
 import {Radio} from './audio.js?v=sky-fx-45';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=altitude-48';
-import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-combat-46';
+import {WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
+import {LESSONS,LESSONS_EN} from './flight-school.js?v=tomcat-50';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=flight-horizon-47';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
-import {HangarScene} from './hangar-scene.js?v=altitude-48';
+import {HangarScene} from './hangar-scene.js?v=tomcat-50';
 import {bindPhotoMode} from './photo-mode.js?v=altitude-48';
-import {bindHangar} from './hangar.js?v=altitude-48';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=altitude-48';
+import {bindHangar} from './hangar.js?v=tomcat-50';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=tomcat-50';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -612,7 +612,21 @@ function refreshReadouts(){
   paintCobra(flying);
   const sweep=el('wing-sweep');
   sweep.hidden=!flying||!game.equipment?.swingWing;
-  if(!sweep.hidden)setText(sweep,tr('КРЫЛО ','SWEEP ')+sweepDegrees(game.wingSweep)+'°');
+  if(!sweep.hidden){
+    const angle=sweepDegrees(game.wingSweep),blocked=sweepLocked(game);
+    const requested=game.sweepMode===45?'45°+':game.sweepMode===68?'68°':tr('АВТО','AUTO');
+    const status=blocked?tr('АВТО','AUTO'):requested;
+    setText(el('sweep-label'),tr('КРЫЛО ','SWEEP ')+angle+'°');
+    setText(el('sweep-status'),(blocked||mobile?'':'T · ')+status);
+    if(sweep.dataset.angle!==String(angle)){
+      sweep.dataset.angle=String(angle);sweep.style.setProperty('--sweep',((angle-20)*100/48)+'%');
+    }
+    if(sweep.disabled!==blocked||sweep.dataset.lang!==lang){
+      sweep.disabled=blocked;sweep.dataset.lang=lang;
+      sweep.title=blocked?tr('Автоматическое управление при взлёте и посадке','Automatic during takeoff and recovery'):
+        tr('T или нажатие • Авто / минимум 45° / 68°','T or tap • Auto / minimum 45° / 68°');
+    }
+  }
   touchControls.hidden=!mobile||!flying;
   powerLever.hidden=!flying;
   const weather=game.weather;
@@ -1114,6 +1128,7 @@ function press(code){
   if(code==='KeyW')game.tapRestart(performance.now()/1000);
   if(code==='KeyA'||code==='KeyD')game.lastSide=code==='KeyA'?-1:1;
   if(code==='KeyH')game.toggleClimb();
+  if(code==='KeyT')cycleWingSweep(game);
   if(code==='KeyG')game.toggleGear();
   if(code==='KeyL')game.toggleApproach();
   if(code==='KeyJ')game.toggleLimiter();

@@ -1,9 +1,9 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=cobra-combat-46';
+import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=tomcat-50';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=altitude-48';
-export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=altitude-48';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=tomcat-50';
+export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=tomcat-50';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Р-40',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,

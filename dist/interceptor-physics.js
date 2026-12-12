@@ -1,3 +1,4 @@
+import {DYNAMICS} from './airframe-dynamics.js?v=tomcat-50';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {approach,clamp} from './geometry.js?v=camera-4';
 
@@ -47,13 +48,13 @@ export function climbPath(p,altitudeError){
   const rate=clamp(altitudeError*.075,-35,(a.climbLow+(a.climbHigh-a.climbLow)*fraction)*reserve*accelerationBand);
   return Math.asin(clamp(rate/Math.max(1,p.speed*KNOT),-.22,a.climbAngle));
 }
-export function interceptorForces(p,dt,q,density,lever=null){
+export function interceptorForces(p,dt,q,density,lever=null,tune=DYNAMICS[p.modelId]??DYNAMICS.f15c,ground=0,flaps=0,waveDrag=0){
   const a=p.airframe,load=p.gLoad;
   // Profile drag rises with dynamic pressure. Induced drag rises with the square of lift.
   const profile=q*(a.profileDrag+18*p.separation+3*Math.abs(p.slip));
-  const induced=a.inducedDrag*load*load/Math.max(.04,q);
+  const induced=a.inducedDrag*load*load/Math.max(.04,q)*(1-.39*ground)*(1+(tune.induced-1)*clamp((Math.abs(load)-1)*.4,0,1));
   const wave=.00011*Math.max(0,p.speed-(630+310*(1-density))*a.speedScale)**2;
-  const drag=profile+induced+wave+(p.braking?5+9*q:0);
+  const drag=profile+induced+wave+waveDrag+.36*flaps+5*Number(!!p.braking)+9*q*(p.brakePose??0);
   if(!p.enginePowered){p.throttle=0;p.thrust=0;return -drag;}
   if(lever!==null)p.throttle=approach(p.throttle,p.braking?210:210+lever*546,.9,dt);
   else if(p.boost)p.throttle=Math.min(756,p.throttle+95*dt);
@@ -65,6 +66,6 @@ export function interceptorForces(p,dt,q,density,lever=null){
   const floor=a.thrustFloor??.11;
   const lapse=floor+(1-floor)*density**.65;
   const demand=a.maxThrust*lapse*(.13+.55*clamp((p.throttle-210)/546,0,1)+(p.boost?.32:0));
-  p.thrust=approach(p.thrust,demand*(p.engineFire?.48:1),.68,dt);
+  p.thrust=approach(p.thrust,demand*(p.engineFire?.48:1),tune.spool,dt);
   return p.thrust*Math.cos((p.aoa-3.4)*Math.PI/180)-drag;
 }

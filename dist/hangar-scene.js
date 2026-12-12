@@ -1,6 +1,6 @@
-import {drawInterceptContact} from './intercept-art.js?v=altitude-48';
+import {drawInterceptContact} from './intercept-art.js?v=tomcat-50';
 import {clamp} from './geometry.js?v=camera-4';
-import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=tomcat-sweep-41';
+import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=tomcat-50';
 
 const scenes={
   intercept:{sky:['#19283d','#6f596a','#eda372','#edbf90'],sun:[.855,.235,.047,'#ffe0a7'],horizon:.59,
@@ -218,7 +218,7 @@ function paintSurface(c,w,h,mode,scene,time){
 }
 
 function paintAircraft(c,w,h,scene,mode,id,time,reduced,compact){
-  const tight=w/h<1.07,scale=Math.min(w*(compact?.149:.241),h*.46);
+  const tight=w/h<1.07,scale=Math.min(w*(compact?.149:.241),h*.46)*(id==='f14'?.91:1);
   const x=w*(compact?.835:tight?.67:.74),y=h*(compact?.44:tight?.15:.42);
   const attitude=.29+.11*Math.sin(time*.38),aspect=.49+.35*Math.sin(time*.24);
   const night=mode==='night';

@@ -1,5 +1,6 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
+import {DYNAMICS} from './airframe-dynamics.js?v=tomcat-50';
 import {DUEL_OPPONENTS} from './duel-airframes.js?v=cobra-44';
 import {botCobra,COBRA_DURATION,COBRA_PITCH} from './cobra.js?v=cobra-44';
 
@@ -187,19 +188,24 @@ export function flyOpponent(game,b,dt) {
     b.bank=approach(b.bank,0,6,dt);b.pitch=approach(b.pitch,.02,3.2,dt);
     b.lastTurn=0;
   }else if(flight){
+    const model=DYNAMICS[flight.id]??DYNAMICS.su30;
     const airspeed=clamp((b.speed-flight.stall)/22,.16,1.28);
     // Bank must build before the course changes. Loading the wing spends airspeed.
     const wide=b.patrol&&b.state!=='evade',maxBank=wide?.81:1.23;
     const demand=clamp(delta*(wide?1.35:2.15),-maxBank,maxBank);
-    const bankStep=flight.bankRate*(wide?.68:1)*dt;
+    const bankStep=flight.bankRate*model.roll*clamp(.53+.5*airspeed,.55,1)*(wide?.68:1)*dt;
     b.bank+=clamp(demand-b.bank,-bankStep,bankStep);
-    const authority=airspeed*flight.lift;
+    // Slow jets lose turn authority earlier under load. The AI and player
+    // use the same relative roll response and induced-drag coefficients.
+    const load=1/Math.max(.32,Math.cos(b.bank));
+    const authority=airspeed*flight.lift*clamp(1-.24*(load-1)*(1-airspeed),.58,1);
     const maxTurn=Math.min(Math.abs(delta)/dt,wide?.31:Infinity);
     b.lastTurn=clamp(Math.sin(b.bank)*turn*1.35*authority,-maxTurn,maxTurn);
     const climbLimit=clamp(authority*.66,.14,.72);
     const targetPitch=clamp((targetAlt-b.alt)/72,-.56,climbLimit);
-    b.pitch=approach(b.pitch,targetPitch,1.8*flight.lift,dt);
-    const drag=flight.drag*(Math.tan(b.bank)**2*4.5+17*Math.max(0,Math.sin(b.pitch)));
+    b.pitch=approach(b.pitch,targetPitch,1.8*flight.lift*model.pitch,dt);
+    const bankDrag=(load*load-1)*4.5*model.induced/clamp((b.speed/52)**2,.66,1.4);
+    const drag=flight.drag*(bankDrag+17*Math.max(0,Math.sin(b.pitch)));
     const drive=clamp((speed-b.speed)*1.30,-18,flight.accel);
     b.speed=clamp(b.speed+dt*(drive-drag+6*Math.max(0,-Math.sin(b.pitch))),15,100);
   }else{
