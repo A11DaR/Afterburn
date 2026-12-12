@@ -1,5 +1,5 @@
 import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=tomcat-50';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=fleet-51';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=fleet-52';
 import {RECON_AIRFRAMES} from './recon.js?v=tomcat-50';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-50';

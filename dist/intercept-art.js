@@ -1,5 +1,5 @@
-import {fleetModels,fleetOutline} from './fleet-models.js?v=fleet-51';
-import {duct,paintFin,paintWing,airframeFinish} from './fleet-detail.js?v=fleet-51';
+import {fleetModels,fleetOutline} from './fleet-models.js?v=fleet-52';
+import {duct,paintFin,paintWing,airframeFinish} from './fleet-detail.js?v=fleet-52';
 import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=fleet-51';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
@@ -37,28 +37,12 @@ designs.f14={skin:'a8b3b9',light:'e2e4da',shadow:'5c7181',accent:'ed9c42',nose:'
   fin:[.267,.104,-.46,.537,-.84,-1.035,-1.214],finBase:.078,
   motor:[.239,.123,.779,-1.263],motorY:-.051,canopy:[.565,1.34,.108,.132],canopySill:.149,
   gear:{nose:[-.067,.962],main:[-.091,-.192]}};
-designs.f16={skin:'8e9ba1',shadow:'4d6270',light:'c2cccb',accent:'d5a176',nose:'57636c',
-  body:[[1.67,.008,.012,.014],[1.46,.052,.059,.02],[1.18,.096,.116,.059],[.81,.121,.136,.082],
-    [.33,.158,.144,.048],[-.32,.161,.115,.014],[-.81,.133,.090,0],[-1.09,.104,.082,-.01]],
-  wing:[[.126,.70],[.392,.38],[.935,-.17],[.907,-.47],[.16,-.51]],
-  tail:[[.105,-.57],[.31,-.64],[.565,-.96],[.51,-1.12],[.13,-1.07]],
-  fin:[0,0,-.37,.57,-.81,-1.08,-1.03],motor:[0,.154,.79,-1.23],motorY:-.129,canopy:[.35,1.15,.122,.18]};
-designs.f35={skin:'82939f',shadow:'526070',light:'bac7cf',accent:'8ba5ca',nose:'647581',
-  body:[[1.54,.015,.015,.021],[1.29,.074,.062,.024],[.97,.146,.094,.049],[.65,.205,.135,.048],
-    [.31,.278,.164,.014],[-.18,.304,.149,.007],[-.68,.253,.127,.004],[-1.07,.165,.115,.008],[-1.27,.122,.11,-.005]],
-  wing:[[.24,.39],[.55,.17],[.987,-.063],[1,-.357],[.24,-.56]],
-  tail:[[.171,-.656],[.293,-.661],[.703,-.974],[.661,-1.231],[.205,-1.157]],
-  fin:[.188,.55,-.553,.544,-.837,-1.13,-1.225],twinTail:true,
-  motor:[0,.134,.35,-1.31],motorY:-.01,canopy:[.31,1.051,.125,.17],
-  shoulder:[[.62,.120,.052,.212,.10,.304,.014],[.41,.150,.105,.236,.15,.345,.03],
-    [.11,.194,.133,.247,.158,.326,.054],[-.55,.175,.093,.216,.104,.275,.04]]};
-designs.f16.gear={nose:[-.059,.77],main:[-.094,-.12]};
 const bodyLength={f35:1.04,bomber:1.34,f14:1,f16:1.24};
 const burnerTone={mig25:'blue',f15c:'orange',f18:'orange',f14:'orange',f16:'orange',f22:'blue',
   f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
 // Broad paint shapes remain distinct on distant contacts.
 const wingPaint={
-  f14:['849498','b3beb8'],f16:['667c89','98a9ac'],f35:['697b89','a0afb4'],bomber:['788987','b1b3a3']
+  f14:['849498','b3beb8'],bomber:['788987','b1b3a3']
 };
 const glassTints={
   amber:['1e2939','4e4140','885f32','be8039','f2b656','f8d784','d18f43','875637','493742','192b3a'],
@@ -69,7 +53,7 @@ const glassTints={
   gold:['303b4a','546062','96876e','c0ac82','786f63','3b4d56'],
   steel:['2b3f48','41636d','7e9ca0','afc1b4','597e87','334d56']
 };
-const glassTintFor={f15c:'gold',f16:'gold',f22:'gold',f35:'gold',mig25:'steel',a10:'steel',su25:'steel',f14:'steel'};
+const glassTintFor={f15c:'gold',f22:'gold',mig25:'steel',a10:'steel',su25:'steel',f14:'steel'};
 // Attachment points in the rendered meshes, in model units.
 const flankerGun={x:.16,y:.106,z:.68};
 const gunPorts={
@@ -83,7 +67,6 @@ const gunPorts={
 const smoothRound=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),Math.sin(i*Math.PI/6)]);
 const chine=[[1,.04],[.84,.57],[.50,.92],[0,1],[-.50,.92],[-.84,.57],[-1,.04],
   [-.82,-.52],[-.48,-.86],[0,-.91],[.48,-.86],[.82,-.52]];
-const ovalIntake=[[1,.08],[.77,.73],[-.77,.73],[-1,.08],[-.93,-.48],[-.57,-.91],[.57,-.91],[.93,-.48]];
 
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 const pixel=(r,g,b)=>littleEndian?(r|g<<8|b<<16|255<<24)>>>0:(r<<24|g<<16|b<<8|255)>>>0;
@@ -185,7 +168,8 @@ function makeMesh(id,distant=false){
   const panel=(side,outline,y,hex,part=BODY)=>face(outline.map(([x,z])=>[side*x,y,z]),hex,part);
   function plate(side,outline,y,thickness,hex,part=BODY){
     const top=outline.map(([x,z])=>[side*x,y,z]),base=top.map(([x,y,z])=>[x,y-thickness,z]);
-    face(top,hex,part);face(base,design.shadow,part,[0,-1,0]);
+    const underside=design.belly&&(Math.abs(part)===WING||Math.abs(part)===STABILATOR);
+    face(top,hex,part);face(base,underside?design.belly:design.shadow,part,[0,-1,0]);
     for(let i=0;i<top.length;i++){
       const j=(i+1)%top.length;
       face([top[i],top[j],base[j],base[i]],i<2?design.light:design.shadow,part,[side*(outline[i][1]-outline[j][1]),0,0]);
@@ -241,7 +225,7 @@ function makeMesh(id,distant=false){
     }
   }
   function pod(cx,cy,front,back,width,tall,rectangular){
-    const hand=Math.sign(cx),section=rectangular?box:id==='f16'?ovalIntake:round;
+    const hand=Math.sign(cx),section=rectangular?box:round;
     const lipTravel=tomcat?.077:0;
     const mouth=(inset,factor)=>section.map(([x,y])=>[
       cx+x*width*factor,cy+y*tall*factor,front-inset+lipTravel*(y+.35*hand*x)
@@ -363,7 +347,7 @@ function makeMesh(id,distant=false){
   }
   // Slice long dorsal markings at the body rings. One flat polygon would
   // disappear into the curved spine when viewed along the centre line.
-  function dorsal(points,hex){
+  function dorsal(points,hex,lift=0){
     if(!custom)return face(points.map(([fraction,z])=>hullTop(fraction,z)),hex);
     const cuts=points.map(p=>p[1]),front=Math.max(...cuts),back=Math.min(...cuts);
     for(const [z] of design.body)if(z<front&&z>back)cuts.push(z);
@@ -380,7 +364,7 @@ function makeMesh(id,distant=false){
       sides.sort((a,b)=>a(mid)-b(mid));
       for(let j=1;j<sides.length;j+=2){
         const a=sides[j-1],b=sides[j];
-        const top=(u,z)=>{const pt=hullTop(u,z);pt[1]+=.004;return pt;};
+        const top=(u,z)=>{const pt=hullTop(u,z);pt[1]+=.004+lift;return pt;};
         const A=top(a(z0),z0),B=top(b(z0),z0),C=top(b(z1),z1),D=top(a(z1),z1);
         if(Math.abs(B[0]-A[0])<1e-6)face([A,C,D],hex);else face([A,B,C,D],hex);
       }
@@ -393,7 +377,7 @@ function makeMesh(id,distant=false){
       dorsal([[s*.32,z],[s*.79,z-.03],[s*.76,z-.064],[s*.30,z-.043]],(design.paint??wingPaint[id])[0]);
     }
   }
-  const slatted=id==='f18'||isFlanker||id==='f22';
+  const slatted=id==='f18'||isFlanker||id==='f22'||single;
   const leadingFraction=x=>(x-wing[1][0])/(wing[2][0]-wing[1][0]);
   const slatFront=x=>slatted?lerp(wing[1][1],wing[2][1],leadingFraction(x)):.116-.3645*(x-.531);
   const slatHinge=x=>slatted?slatFront(x)-lerp(.061,.035,leadingFraction(x)):slatFront(x)-.055+.022*(x-.531);
@@ -426,6 +410,17 @@ function makeMesh(id,distant=false){
       panel(s,[[a[0],a[1]-.013],[b[0],b[1]-.013],[b[0],b[1]-.034],[a[0],a[1]-.034]],wingY+.001,design.light,s*part);
     }
     const wingPanel=(points,colour,lift=.003)=>panel(s,points.map(wingPlan),wingY+lift,colour,s*WING);
+    if(single&&!distant){
+      // Lower skins stay on the same wing and flex with its upper paint.
+      const below=(patch,colour,offset=.003)=>face(
+        patch.map(wingPlan).map(([x,z])=>[s*x,wingY-wingThickness-offset,z]),colour,s*WING,[0,-1,0]);
+      below([[.031,.021],[.967,.022],[.963,.102],[.045,.11]],design.light);
+      below([[.022,.858],[.951,.85],[.948,.898],[.022,.886]],paintDark);
+      below([[.085,.28],[.232,.145],[.388,.157],[.544,.662],[.231,.747]],paintLight);
+      below([[.372,.159],[.392,.165],[.531,.82],[.508,.821]],design.shadow,.006);
+      below([[.789,.116],[.806,.12],[.811,.814],[.798,.825]],paintDark);
+      below([[.863,.126],[.942,.143],[.928,.815],[.878,.846]],id==='f16'?design.trim:paintLight);
+    }
     if(slatted){
       const start=wing[1][0],end=wing[2][0];
       const edge=distant?[0,1]:[0,.51,.74,1];
@@ -520,36 +515,19 @@ function makeMesh(id,distant=false){
         if(design.fairing)fairing(s,design.fairing,paintDark);
         if(distant&&id==='a10')plate(s,[[.064,-.252],[.235,-.41],[.207,-.737],[.066,-.745]],.134,.056,design.shadow);
         if(design.foreplane)plate(s,design.foreplane,.105,.026,design.skin,s*FOREPLANE);
-      }else if(design.shoulder){
-        fairing(s,design.shoulder,id==='mig25'?'8d9c99':paintDark);
-        if(id==='f35'){
-          const rim=[[.124,.075,.785],[.253,.072,.692],[.285,-.010,.670],
-            [.218,-.103,.727],[.124,-.087,.785]];
-          const inlet=(inset,scale)=>rim.map(([x,y,z])=>[s*lerp(.195,x,scale),y*scale,z-inset]);
-          const lip=inlet(0,1),inside=inlet(.033,.77);
-          for(let i=0;i<lip.length;i++){
-            const j=(i+1)%lip.length;
-            face([lip[i],lip[j],inside[j],inside[i]],design.light,BODY,[s,0,1]);
-          }
-          face(inside,'263742',BODY,[s,0,1]);
-        }
       }
       const [cx,width,frontZ,backZ]=design.motor;
-      if(!single||s===1){
-        const y=design.motorY??(single?-.115:-.033);
-        const tall=width*(id==='f16'?.69:.92);
-        if(custom){
-          duct(design,s,{face,loft},distant);
-          const tipX=halfSpan,tipZ=wing.at(-3)[1];
-          if(!distant)airframeFinish(id,design,s,{face,panel,plate,dorsal,loft,ring,tipX,tipZ,tailHeight,
-            part:{fore:FOREPLANE,tail:TAIL,wing:WING,canopy:CANOPY}});
-        }
-        else pod(s*cx,y,frontZ,backZ,width,tall,!single);
-        if(s>0){
-          loft([ring(cx,y,backZ-.011,.078,.10),ring(cx+.07,.11,backZ-.32,.145,.12),
-            ring(cx+.13,.215,backZ-.78,.042,.034)],'d66a42',ENGINE_FIRE);
-          loft([ring(cx+.065,.12,backZ-.31,.082,.070),ring(cx+.096,.20,backZ-.63,.022,.03)],'ffc172',ENGINE_FIRE);
-        }
+      if(custom){
+        if(!single||s===1)duct(design,s,{face,loft},distant);
+        const tipX=halfSpan,tipZ=wing.at(-3)[1];
+        if(!distant)airframeFinish(id,design,s,{face,panel,plate,dorsal,loft,ring,tipX,tipZ,tailHeight,
+          part:{fore:FOREPLANE,tail:TAIL,wing:WING,canopy:CANOPY}});
+      }else pod(s*cx,design.motorY??-.033,frontZ,backZ,width,width*.92,true);
+      if(s>0){
+        const y=design.motorY??-.033;
+        loft([ring(cx,y,backZ-.011,.078,.10),ring(cx+.07,.11,backZ-.32,.145,.12),
+          ring(cx+.13,.215,backZ-.78,.042,.034)],'d66a42',ENGINE_FIRE);
+        loft([ring(cx+.065,.12,backZ-.31,.082,.070),ring(cx+.096,.20,backZ-.63,.022,.03)],'ffc172',ENGINE_FIRE);
       }
       const [x,cant,rootZ,topY,topFront,topBack,rearZ]=design.fin;
       const finBase=design.finBase??.055;
@@ -573,6 +551,11 @@ function makeMesh(id,distant=false){
       plate(s,tail,tailHeight,.031,design.skin,s*STABILATOR);
       const inside=tail.map(([x,z])=>[lerp(x,.42,.125),lerp(z,design.stabilator,.131)]);
       panel(s,inside,tailHeight+.005,paintDark,s*STABILATOR);
+      if(single&&!distant){
+        face(inside.map(([x,z])=>[s*x,tailHeight-.033,z]),paintDark,s*STABILATOR,[0,-1,0]);
+        face(tail.map(([x,z])=>[s*lerp(x,.412,.23),tailHeight-.036,lerp(z,design.stabilator,.237)]),
+          design.belly,s*STABILATOR,[0,-1,0]);
+      }
       const upper=tailHeight+.008;
       const seam=tail.map(([x,z])=>[lerp(x,.397,.26),lerp(z,design.stabilator,.24)]);
       const fill=id==='f22'?design.skin:id==='mig25'?design.paint[1]:design.skin;
@@ -612,7 +595,7 @@ function makeMesh(id,distant=false){
   }else{
     const [rear,front,width,tall]=design.canopy;
     const floor=design.canopySill??(twinSeat?.135:.139);
-    const shape=id==='f22'?[[1,.24,.14],[.831,.881,.741],[.69,.982,1.07],[.401,1,1.139],
+    const shape=design.canopyProfile??(id==='f22'?[[1,.24,.14],[.831,.881,.741],[.69,.982,1.07],[.401,1,1.139],
       [.167,.848,.96],[.05,.608,.581],[0,.285,.117]]:
       id==='a10'||id==='su25'?[[1,.23,.04],[.846,.76,.834],[.803,.864,.959],[.646,.951,1.075],
       [.347,1,1.053],[.263,.937,.933],[.053,.672,.498],[0,.382,.125]]:
@@ -620,14 +603,14 @@ function makeMesh(id,distant=false){
         [.388,1,1.108],[.208,.92,.985],[.095,.774,.737],[0,.335,.078]]:
       tomcat?[[1,.29,.12],[.878,.715,.76],[.842,.803,.86],[.76,.944,1.01],
       [.529,1,1.05],[.489,1,1.05],[.331,.987,1.12],[.118,.845,.94],[0,.44,.27]]:
-      [[1,.25,.17],[.78,.78,.81],[.71,.89,.92],[.66,.94,.98],[.48,1,1],[.21,.79,.69],[0,.34,.10]];
+      [[1,.25,.17],[.78,.78,.81],[.71,.89,.92],[.66,.94,.98],[.48,1,1],[.21,.79,.69],[0,.34,.10]]);
     const glass=glassTints[design.glass??glassTintFor[id]??'blue'];
     const arc=([t,rx,ry],i)=>{
       const a=i*Math.PI/glass.length;
       return [width*rx*Math.cos(a),floor+tall*ry*Math.sin(a),lerp(rear,front,t)];
     };
     for(let j=1;j<shape.length;j++)for(let i=0;i<glass.length;i++){
-      const frame=tomcat||tandem?j===2||j===5:id==='a10'||id==='su25'?j===2||j===5:id==='f22'?false:id==='f16'?false:j===3;
+      const frame=single?j===design.canopyFrame:tomcat||tandem?j===2||j===5:id==='a10'||id==='su25'?j===2||j===5:id==='f22'?false:j===3;
       face([arc(shape[j-1],i),arc(shape[j-1],i+1),arc(shape[j],i+1),arc(shape[j],i)],
         frame?(custom?design.trim:design.shadow):glass[i],CANOPY,
         [Math.cos((i+.5)*Math.PI/glass.length),Math.sin((i+.5)*Math.PI/glass.length),0]);
@@ -666,6 +649,15 @@ function makeMesh(id,distant=false){
       const part=side<0?BAY_LEFT:BAY_RIGHT;
       const panel=(u,h,z)=>[side*u,h,z];
       loft([-.38,.56].map(z=>[panel(.188,-.147,z),panel(.016,-.147,z),panel(.016,-.163,z),panel(.188,-.163,z)]),design.shadow,part);
+      if(id==='f35'&&!distant){
+        // The exterior panel and seams stay on the door as it rotates.
+        const skin=(shape,depth,colour)=>face(shape.map(([u,z])=>panel(u,depth,z)),colour,part,[0,-1,0]);
+        skin([[.023,.54],[.116,.54],[.18,.471],[.18,-.298],[.111,-.36],[.023,-.36]],-.166,design.belly);
+        for(const z of [.41,-.226]){
+          skin([[.024,z],[.095,z-.059],[.177,z+.006],[.177,z-.016],[.095,z-.081],[.024,z-.022]],-.168,design.paint[1]);
+        }
+        skin([[.12,.133],[.151,.158],[.151,.021],[.12,-.003]],-.17,design.paint[0]);
+      }
       for(const z of [-.30,-.12,.06,.24,.42]){
         face([panel(.032,-.145,z),panel(.17,-.145,z),panel(.17,-.145,z+.014),panel(.032,-.145,z+.014)],design.light,part);
       }
@@ -951,7 +943,14 @@ function flexedTip(model,opts){
 // wings and tail share the same scale and pivots as the rendered mesh.
 export function planform(id,sweep=0){
   const jet=mesh(id),{design,length}=jet,half=[];
-  if(design.inlet)return jet.outline??=fleetOutline(design);
+  if(design.inlet){
+    if(!jet.outline){
+      // The outline shares some vertices with the mesh definition.
+      const outline=fleetOutline(design);
+      jet.outline=length===1?outline:outline.map(([x,z])=>[x,z*length]);
+    }
+    return jet.outline;
+  }
   const pivot=design.sweepPivot,angle=wingRadians(sweep);
   if(pivot){
     for(const [z,x] of design.body)if(z>.86)half.push([x,z*length]);

@@ -1,5 +1,5 @@
 import {axesFor} from './geometry.js?v=camera-4';
-import {FlightTrails} from './flight-trails.js?v=fleet-51';
+import {FlightTrails} from './flight-trails.js?v=fleet-52';
 import {continentalMap,sceneSun,drawAtmosphere,seaHighlights} from './atmosphere.js?v=altitude-48';
 import {nightLandscape,nightGroundLights,drawNightGroundLights,drawNightCockpitLight} from './night-art.js?v=fleet-51';
 import {daylight} from './daylight.js?v=altitude-48';
@@ -7,9 +7,9 @@ import {RenderBudget,canvasSize} from './render-budget.js?v=altitude-48';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=tomcat-50';
 import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=tomcat-50';
-import {planform,wheelContacts,drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=fleet-51';
+import {planform,wheelContacts,drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=fleet-52';
 import {genericMissile,launchPhase} from './missile-stores.js?v=tomcat-39';
-import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=fleet-51';
+import {drawFlyingMissile,drawCloseLaunch,drawAllyLaunch} from './missile-effects.js?v=fleet-52';
 import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48';
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=altitude-48';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=tomcat-50';
@@ -21,7 +21,7 @@ import {WARNINGS,WARNING_UI} from './warnings.js?v=desert-10';
 import {drawWingBreak} from './flight-art.js?v=night-13';
 import {WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
 import {chaseView,stillView,cockpitView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=tomcat-50';
-import {drawSupportF35} from './support-f35.js?v=fleet-51';
+import {drawSupportF35} from './support-f35.js?v=fleet-52';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=free-flight-35';
 import {drawMissileBurst,drawCanopyDamage} from './impact-art.js';
 import {drawWeatherVeil,drawWeatherParticles,weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -590,7 +590,7 @@ export class Display {
     if(p.x<-span||p.x>v.w+span||p.y<-span||p.y>v.h+span)return;
     const bearing=Math.atan2(jet.x-cam.x,jet.z-cam.z),elev=Math.atan2(jet.alt-cam.alt,Math.hypot(jet.x-cam.x,jet.z-cam.z));
     const aspect=angleDiff(jet.heading,bearing),rear=Math.cos(aspect)<0;
-    // Independent depth-tested F-35I mesh; same pixel shading as the player's Hornet.
+    // Use the Adir airframe with the support pilot's own attitude.
     drawSupportF35(c,{x:p.x,y:p.y,span,bank:jet.bank*Math.cos(aspect)-cam.bank,
       attitude:clamp(jet.pitch-elev-.49,-1.2,1.2),slip:rear?angleDiff(aspect,Math.PI):aspect,rear,
       boost:true,throttle:650,time:this.clock,reduced:this.reduce,bay:jet.fire?launchPhase(jet.fire.age,true).door:0});
