@@ -1,5 +1,5 @@
 import {clamp} from './geometry.js?v=camera-4';
-import {daylight} from './daylight.js?v=tomcat-39';
+import {daylight} from './daylight.js?v=altitude-48';
 
 const SIZE=1024,MASK=SIZE-1;
 export const DESERT_STRIP={x:514,z:-214,length:187,width:24,alt:11};

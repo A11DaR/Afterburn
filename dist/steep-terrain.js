@@ -1,3 +1,4 @@
+import {continentalMap} from './atmosphere.js?v=altitude-48';
 import {angleDiff,cameraAxes,clamp,TAU} from './geometry.js?v=camera-4';
 import {WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
 
@@ -102,6 +103,9 @@ export class SteepTerrain{
     const exposure=Math.round((this.exposure?.(cam.alt)??0)*256);
     const mainSky=exposure===256?this.skyHigh:this.sky,crossfade=exposure>0&&exposure<256;
     this.extended=extended;
+    const far=extended?continentalMap():null;
+    const cloudInk=field.art.night?0xff654939:0xffeadfdd;
+    const distantSky=field.art.night?0xff41301b:0xffcbb496;
     const aerial=Math.floor(clamp((cam.alt-110)/200,0,3));
     for(let row=0,k=0;row<h;row++){
       const b=(v.cy-(row+.5)*v.h/h)/v.f;
@@ -110,11 +114,18 @@ export class SteepTerrain{
         const d=traceTerrain(field,cam,dx,dy,dz);
         if(!Number.isFinite(d)){
           // Beyond the local mesh the wide-area coast stays visible through a layer of haze.
-          if(extended&&dy<-.022){
+          if(extended&&dy<-.001){
             const depth=-cam.alt/dy,wx=cam.x+dx*depth,wz=cam.z+dz*depth;
-            const pigment=maps.far[((Math.floor(wz/96)&255)<<8)+(Math.floor(wx/96)&255)];
-            const haze=clamp(Math.round(12+18*Math.exp(dy*2.7)+4*Math.max(0,1-cam.alt/1500)),12,31);
-            this.colors[k]=field.art.fog[haze*96+pigment];
+            const index=((Math.floor(wz/50)&511)<<9)+(Math.floor(wx/50)&511);
+            const haze=clamp(Math.round(9+20*Math.exp(dy*3.7)+4*Math.max(0,1-cam.alt/1500)),9,31);
+            const land=field.art.fog[haze*96+far.land[index]];
+            const cover=far.cloud[((Math.floor((wz-driftZ*9)/63)&511)<<9)+(Math.floor((wx-driftX*9)/63)&511)];
+            const faded=mixSky(land,distantSky,clamp(125+dy*190,0,125)|0);
+            const relief=mixSky(faded,cloudInk,Math.round(cover*.78));
+            const rim=clamp((-dy-.002)*10,0,1)*clamp((depth-1370)/810,0,1);
+            if(rim>=1){this.colors[k]=relief;continue;}
+            const rimSky=mainSky[zero*width+(Math.round(width/8+panoScale*Math.atan2(dx,dz))&(width-1))];
+            this.colors[k]=mixSky(rimSky,relief,Math.round(rim*256));
             continue;
           }
           const sy=Math.round(zero-panoScale*Math.atan2(dy,Math.hypot(dx,dz)));
@@ -145,7 +156,10 @@ export class SteepTerrain{
   }
   draw(c,cam,v,time,extended=false,refresh=true){
     const {profile,art}=this.scene,scale=art.night?profile.nightRelief:profile.relief;
-    const w=Math.ceil(v.w*scale),h=Math.ceil(v.h*scale);
+    // Above the local terrain most rays terminate immediately in the sky or
+    // distant atlas. Spend the saved ray budget on stars and coast detail.
+    const detail=cam.alt>1580?Math.min(.84,scale*2.08):scale;
+    const w=Math.ceil(v.w*detail),h=Math.ceil(v.h*detail);
     const changed=this.extended!==extended||!Number.isFinite(this.clock)||time<this.clock||this.canvas.width!==w||this.canvas.height!==h;
     const turned=Math.abs(angleDiff(cam.yaw,this.yaw))>.18||Math.abs(angleDiff(cam.bank,this.bank))>.15||Math.abs(cam.pitch-this.pitch)>.11;
     if(changed||turned||(refresh&&time-this.clock>=1/profile.refresh))this.paint(cam,v,time,extended,w,h);

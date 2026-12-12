@@ -1,4 +1,4 @@
-import {drawEngineExhaust} from './night-art.js?v=tomcat-39';
+import {drawEngineExhaust} from './night-art.js?v=altitude-48';
 
 // A small, depth-tested pixel sprite from an original faceted airframe. X is starboard,
 // Y is up, and Z points toward the nose. Independent ally airframe.

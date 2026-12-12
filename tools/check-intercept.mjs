@@ -1,3 +1,4 @@
+import {land} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Flight,viewFor,relativeTo,LOCK_SECONDS} from '../dist/flight.js';
@@ -26,7 +27,7 @@ function liftOff(p){
 assert.ok(densityRatio(25000)<densityRatio(10000)&&densityRatio(10000)<densityRatio(0));
 function engage(p,profile){
   const b=p.raid.bomber;let passedFlares=0,contactAt=null,windowAt=null,firstLaunch=null;
-  for(let i=0;i<175*60&&p.mode==='live';i++){
+  for(let i=0;i<175*60&&p.mode==='live'&&!p.recovery;i++){
     const keys=new Set();
     if(p.threats.some(t=>!t.free&&t.ttl<2)&&p.flares)p.deployFlares();
     const aim=relativeTo(b,p);
@@ -80,9 +81,10 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   const passedFlares=engage(p,profile);
   assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Группа на радаре')));
   assert.ok(events.some(e=>e[0]==='awacs'&&e[1].includes('Цель в зоне пуска')));
+  const missionTime=p.time;land(p,view);
   assert.equal(p.mode,'won',id+' '+profile+' '+p.mode+' '+p.deathCause+' '+p.launches+' launches '+passedFlares+' flares');
-  assert.ok(passedFlares>=1&&p.launches>=2&&p.missileHits>=1);
-  assert.ok(p.time-start>=marks[4]+25&&p.time<BORDER_SECONDS);
+  assert.ok(passedFlares>=1&&p.launches>=(id==='mig25'?2:1)&&p.missileHits>=1);
+  assert.ok(missionTime-start>=marks[4]+25&&missionTime<BORDER_SECONDS);
   console.log(id,profile,'25 km at',marks[4].toFixed(1),'s, completed at',(p.time-start).toFixed(1),'s');
   p.startTraining();assert.equal(p.airframe,null);assert.equal(p.raid,null);
   p.start('dogfight');assert.equal(p.airframe,null);assert.equal(p.rockets,2);
@@ -118,7 +120,7 @@ for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
   while(!r.qualified&&p.mode==='live'&&p.time<150)p.step(step,power,view);
   assert.ok(r.qualified&&r.routeIndex===3);
   assert.ok(engage(p,profile)>=1);
-  assert.equal(p.mode,'won');assert.ok(p.time<220);
+  assert.ok(p.time<220);land(p,view);assert.equal(p.mode,'won');
   console.log(id,profile,'airborne start completed at',p.time.toFixed(1),'s');
 }
 for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){

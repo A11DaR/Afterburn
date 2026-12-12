@@ -67,7 +67,7 @@ function followBank(plane,heading,pitch,full,stable,blend,rear,reduced){
   return bank;
 }
 
-export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below=0){
+export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below=0,touch=false){
   const rear=Boolean(plane.rear),dir=rear?-1:1;
   if(rear)orbit=below=0;
   const around=Math.abs(Math.sin(orbit/2)),co=Math.cos(orbit),so=Math.sin(orbit);
@@ -87,7 +87,7 @@ export function chaseView(plane,v,heightAt,reduced=false,bayView=0,orbit=0,below
   const look={x:base.forward.x*co-base.right.x*so,y:base.forward.y*co-base.right.y*so,z:base.forward.z*co-base.right.z*so};
   const right={x:base.right.x*co+base.forward.x*so,y:base.right.y*co+base.forward.y*so,z:base.right.z*co+base.forward.z*so};
   const lag=reduced?0:clamp(pitch-(plane.pathPitch??pitch),-.5,.5)*.13*horizontal;
-  const normalY=.706-.106*around-peek*.135;
+  const normalY=(touch?.608:.706)-(touch?.046:.106)*around-peek*.135;
   const anchorY=v.h*(normalY+(.51-normalY)*below),drop=(anchorY-v.cy)/v.f;
   const loft=.053+lag*dir*co*Math.cos(cameraBank),underbody=-Math.min(Math.atan(v.h*.37/v.f),Math.atan(drop)+.20);
   const normalTilt=loft+(underbody-loft)*peek;
@@ -120,4 +120,21 @@ export function chaseSight(plane,cam,v){
   const bore=at(0,0,depth),gun=at(0,0,depthOf(gunTarget??followed));
   const ring=at(plane.seekX*v.r,plane.seekY*v.r,depth),edge=at(v.r,0,depth);
   return {bore,gun,ring,r:clamp(Math.hypot(edge.x-bore.x,edge.y-bore.y),2,v.r*1.25)};
+}
+
+// A level, world-space orbit. Raising the camera over an obstacle preserves
+// framing by recomputing the sightline, without moving the aircraft itself.
+export function stillView(p,v,heightAt,photo){
+  const heading=p.trackYaw+photo.azimuth;
+  const radius=34/photo.zoom,horizontal=radius*Math.cos(photo.elevation);
+  const dx=-Math.sin(heading)*horizontal,dz=-Math.cos(heading)*horizontal;
+  let dy=radius*Math.sin(photo.elevation);
+  for(let i=1;i<=18;i++){
+    const t=i/18;
+    dy=Math.max(dy,(heightAt(p.x+t*dx,p.z+t*dz)+.7-p.alt)/t);
+  }
+  const pitch=-Math.atan2(dy,horizontal);
+  const camera={x:p.x+dx,z:p.z+dz,alt:p.alt+dy,yaw:heading,pitch,bank:0};
+  const span=Math.min(v.w*.34,v.h*.51)*photo.zoom;
+  return {camera,modelCamera:camera,jet:{x:v.cx,y:v.cy,span,bank:p.bank,attitude:-pitch,slip:0,rear:false}};
 }

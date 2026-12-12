@@ -1,12 +1,13 @@
+import {skyVeil} from './atmosphere.js?v=altitude-48';
 import {TAU,clamp} from './geometry.js?v=camera-4';
 import {random32} from './coastal-art.js?v=tomcat-39';
 
 const WIDTH=2048,HEIGHT=320,ZERO=236,SCALE=WIDTH/TAU;
 const palettes={
-  intercept:{top:[25,39,78],blue:[66,101,151],haze:[223,175,154],sun:[255,224,175],cloud:[230,197,190],azimuth:.52,elev:.18,seed:127},
-  dogfight:{top:[27,48,91],blue:[78,123,166],haze:[194,186,198],sun:[255,222,188],cloud:[231,220,226],azimuth:-.65,elev:.38,seed:271},
-  patrol:{top:[21,46,73],blue:[51,96,127],haze:[235,169,126],sun:[255,230,170],cloud:[238,201,163],azimuth:.41,elev:.10,seed:653},
-  desert:{top:[42,65,94],blue:[88,125,154],haze:[240,184,114],sun:[255,230,171],cloud:[255,222,177],azimuth:.65,elev:.29,seed:849},
+  intercept:{top:[25,39,78],blue:[53,99,153],haze:[253,180,125],sun:[255,224,175],cloud:[230,197,190],azimuth:.31,elev:.176,seed:127},
+  dogfight:{top:[27,48,91],blue:[78,123,166],haze:[194,186,198],sun:[255,222,188],cloud:[231,220,226],azimuth:-.38,elev:.243,seed:271},
+  patrol:{top:[21,46,73],blue:[51,96,127],haze:[235,169,126],sun:[255,230,170],cloud:[238,201,163],azimuth:.265,elev:.114,seed:653},
+  desert:{top:[42,65,94],blue:[88,125,154],haze:[240,184,114],sun:[255,230,171],cloud:[255,222,177],azimuth:.37,elev:.232,seed:849},
   night:{top:[23,63,102],blue:[73,138,169],haze:[195,219,209],sun:[252,237,190],cloud:[247,237,217],azimuth:-.28,elev:.31,seed:353}
 };
 const cache=new Map(),mix=(a,b,t)=>a+(b-a)*t;
@@ -38,10 +39,17 @@ export function daylight(mode){
     const base=profile.haze.map((v,i)=>mix(mix(profile.blue[i],profile.top[i],high),v,haze));
     for(let x=0,i=y*WIDTH;x<WIDTH;x++,i++){
       const {distance,gold,wisps,coverage}=columns[x];
-      const sunRange=distance**2+vertical**2,glow=Math.exp(-sunRange*41)*.27+gold*haze*.117;
+      const sunRange=distance**2+vertical**2,glow=Math.exp(-sunRange*33)*.38+gold*haze*.135;
+      const cirrus=elev>.01&&elev<.65?skyVeil(x,y,profile.seed)*ease((.65-elev)*3.2)*ease(elev*10):0;
       const disc=1-ease((Math.sqrt(sunRange)-.018)/.005);
       const jitter=(random()-.5)*3.8,grain=(jitter+Math.sin((x+17*y)*.154)*1.65)*.0015;
-      let cloud=0,underside=0;
+      let cloud=cirrus*.48,underside=0;
+      if(elev<.105&&elev>-.01){
+        const ridges=.025+.011*Math.sin(x*TAU*13/WIDTH+phase[2])+.006*Math.cos(x*TAU*34/WIDTH)
+          +.003*Math.sin(x*TAU*113/WIDTH+phase[1]);
+        underside=ease((ridges-elev+grain)*180)*.67;
+        cloud=Math.max(cloud,underside*.76);
+      }
       for(let j=0;j<wisps.length;j++){
         const thickness=.010+j*.004;
         const offset=(elev-wisps[j]+grain)/thickness;
@@ -60,6 +68,6 @@ export function daylight(mode){
   }
   c.putImageData(image,0,0);
   const result={horizon,sky:{zero:ZERO,low:pixels},skyColours:[hex(profile.top),hex(profile.haze)],
-    skyTop:packed(...profile.top),skyBottom:packed(...profile.haze),sunAzimuth:profile.azimuth};
+    skyTop:packed(...profile.top),skyBottom:packed(...profile.haze),sunAzimuth:profile.azimuth,sunElevation:profile.elev};
   cache.set(mode,result);return result;
 }

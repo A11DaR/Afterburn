@@ -1,4 +1,4 @@
-import {manageEnergy} from './sortie-pilot.mjs';
+import {manageEnergy,land,launch} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Flight,LOCK_SECONDS,angleDiff,project,relativeTo,viewFor} from '../dist/flight.js';
@@ -21,8 +21,10 @@ function fly(g,seconds,keys=idle){
 }
 const g=new Flight(()=>{},()=>.29);
 assert.equal(g.profile,'arcade');assert.ok(!g.setProfile('other'));
-g.start('patrol');const leader=g.exit.leader;
-assert.ok(!g.inSight(v,true));fly(g,.4,new Set(['KeyE']));assert.equal(leader.hp,100);
+g.start('patrol');assert.ok(g.onCarrier);assert.ok(!g.inSight(v,true));
+fly(g,.4,new Set(['KeyE']));assert.equal(g.rounds,240);launch(g,v);
+assert.equal(g.bots.length,3);const leader=g.bots[0];
+assert.equal(leader.hp,100);assert.equal(leader.model,'su30');
 assert.equal(g.setProfile('classic'),false);
 g.pause();assert.ok(g.setProfile('classic'));g.briefing();assert.ok(g.setProfile('arcade'));
 g.startTraining();const startBank=g.bank;
@@ -117,7 +119,7 @@ for(const defense of ['flare','roll']){
     if(t && t.ttl<1.6 && !usedDefense)usedDefense=defense==='flare'?p.deployFlares():p.startRoll();
     p.step(dt,idle,v);
   }
-  assert.ok(usedDefense);assert.equal(p.mode,'won');assert.equal(p.lesson.avoided,true);
+  assert.ok(usedDefense);land(p,v);assert.equal(p.mode,'won');assert.equal(p.lesson.avoided,true);
   p.start();assert.equal(p.lesson,null);assert.equal(p.missionId,'dogfight');assert.equal(p.kills,0);
 }
 
@@ -144,8 +146,9 @@ for(const plane of frames){
 assert.ok(viper.baseBank>raptor.baseBank&&raptor.baseBank>hornet.baseBank);
 function flyMission(id,seed,aircraft='f18'){
   const p=new Flight(()=>{},()=>seed);p.heightAt=terrain;assert.ok(p.selectDuelAircraft(aircraft));p.start(id);let fired=false;
+  if(p.onCarrier)launch(p,v);
   const pilots=new Set();
-  for(let i=0;i<120*260 && p.mode==='live';i++){
+  for(let i=0;i<120*260 && p.mode==='live'&&!p.recovery;i++){
     const keys=new Set();
     const targets=p.bots.filter(b=>!b.claimed).sort((a,b)=>Math.abs(angleDiff(a.bearing,p.yaw))-Math.abs(angleDiff(b.bearing,p.yaw)));
     const target=(p.exit?.leader&&!p.exit.leader.claimed?p.exit.leader:null)??targets[0];
@@ -167,6 +170,7 @@ function flyMission(id,seed,aircraft='f18'){
     manageEnergy(p,keys);
     p.step(dt,keys,v);
   }
+  land(p,v);
   assert.equal(p.mode,'won',id+' '+aircraft+' '+p.kills+'/'+p.goal+' '+p.deathCause+' at '+p.time.toFixed(1));
   assert.ok(fired&&p.kills===p.goal);
   if(id==='dogfight')assert.deepEqual([...pilots],['Су-27','Су-30СМ','Су-35']);

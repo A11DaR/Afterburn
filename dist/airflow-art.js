@@ -1,9 +1,10 @@
+import {machNumber} from './interceptor-physics.js?v=altitude-48';
 import {axesFor,clamp,project,TAU} from './geometry.js?v=camera-4';
 
 // Game airspeed is in knots. The separate reset threshold prevents repeated
 // booms when the airspeed hovers around the transition.
 export function trackMach(aircraft,knots,metres){
-  aircraft.mach=knots/(661-88*clamp(metres/11000,0,1));
+  aircraft.mach=machNumber(knots,metres);
   if(aircraft.supersonic){
     if(aircraft.mach<.96)aircraft.supersonic=false;
     return false;

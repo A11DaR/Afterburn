@@ -106,12 +106,13 @@ function exhaustTextures(tone){
   plumeCache.set(tone,textures);return textures;
 }
 
-export function drawEngineExhaust(c,at,nozzles,{span,time=0,reduced,powered,boost,throttle=400},tone,towardTail=0){
+export function drawEngineExhaust(c,at,nozzles,{span,time=0,reduced,powered,boost,throttle=400,burner=boost?1:0},tone,towardTail=0){
   if(!powered||span<12)return;
   const power=clamp((throttle-210)/546,0,1),phase=reduced?.5:.5+.31*Math.sin(time*18)+.19*Math.sin(time*31);
-  const hot=boost&&tone,texture=exhaustTextures(hot?tone:'dry');
+  const amount=tone?clamp(burner,0,1):0;
+  const hot=amount>.02,texture=exhaustTextures(hot?tone:'dry');
   const nozzleLight=clamp((towardTail-.18)/.58,0,1);
-  const trail=hot?.88+.38*power+.11*phase:.23+.23*power+.04*phase;
+  const trail=.23+.23*power+.04*phase+amount*(.69+.27*power+.09*phase);
   for(const [x,y,z,radius] of nozzles){
     const start=at(x,y,z);
     const tip=at(x,y+.009,z-trail);
@@ -119,21 +120,22 @@ export function drawEngineExhaust(c,at,nozzles,{span,time=0,reduced,powered,boos
     const width=Math.max(.65,radius*span*.42);
     if(length>=1.5){
       c.save();c.translate(start.x,start.y);c.rotate(Math.atan2(dy,dx));
-      if(!hot)c.globalAlpha*=.51+.29*power;
-      const u=length/144,w=width*(hot?1.12+.16*power+.07*phase:.68+.20*power)/10;
+      c.globalAlpha*=hot?.27+.73*amount:.51+.29*power;
+      const u=length/144,w=width*(.68+.20*power+amount*(.44+.07*phase))/10;
       c.drawImage(texture.plume,-15*u,-30*w,160*u,60*w);
       c.restore();
     }
     if(nozzleLight){
-      const radius=width*(hot?1.52+.19*power+.10*phase:.94+.23*power+.06*phase);
-      c.save();c.globalAlpha*=nozzleLight*(hot?1:.49+.34*power);
+      const radius=width*(.94+.23*power+.06*phase+.61*amount);
+      c.save();c.globalAlpha*=nozzleLight*Math.min(1,.49+.34*power+.42*amount);
       c.drawImage(texture.nozzle,start.x-radius,start.y-radius,radius*2,radius*2);c.restore();
     }
   }
 }
 
-export function drawNightNavigation(c,at,tip,{span,time=0,reduced,wingLoss,powered}){
+export function drawNightNavigation(c,at,tip,{span,time=0,reduced,wingLoss,powered,night=true}){
   if(span<10||!powered)return;
+  c.save();if(!night)c.globalAlpha*=.55;
   const [x,y,z]=tip,r=clamp(span*.045,2.2,7.4),phase=time%1.65;
   const strobe=reduced?.24:phase<.08||phase>.24&&phase<.30?1:0;
   for(const [side,rgb,core] of [[-1,'249,76,101','#ffc0c6'],[1,'88,238,160','#bcffe3']]){
@@ -148,6 +150,7 @@ export function drawNightNavigation(c,at,tip,{span,time=0,reduced,wingLoss,power
   }
   const light=at(0,.20,-.8),beacon=reduced?.35:Math.max(0,1-Math.abs((time+.52)%2.1-.11)*8);
   if(beacon)glow(c,light.x,light.y,r*1.1,'255,91,84',beacon*.64);
+  c.restore();
 }
 
 const cockpitLights=new WeakMap();

@@ -1,24 +1,26 @@
-import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=flight-horizon-47';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
+import {PHYSICS_TICK,simulationTicks} from './simulation.js?v=altitude-48';
+import {INTERCEPTORS,sortieAltitude,sortieClimbRate,localContact,availableTarget} from './intercept.js?v=altitude-48';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=altitude-48';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES,sweepDegrees} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
-import {drawAircraftCard} from './intercept-art.js?v=sky-fx-45';
-import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=flight-horizon-47';
-import {loadArt} from './scenery.js?v=flight-horizon-47';
-import {Display} from './display.js?v=flight-horizon-47';
+import {drawAircraftCard} from './intercept-art.js?v=altitude-48';
+import {Flight,LOCK_SECONDS,headingDegrees,clamp,cobraCanDivert} from './flight.js?v=altitude-48';
+import {loadArt} from './scenery.js?v=altitude-48';
+import {Display} from './display.js?v=altitude-48';
 import {Radio} from './audio.js?v=sky-fx-45';
 import {WARNINGS,WARNING_UI,warningMask} from './warnings.js?v=desert-10';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {paintIcon} from './icons.js';
 import {paintModeTile} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=flight-horizon-47';
+import {WING_LIMIT} from './aerodynamics.js?v=altitude-48';
 import {LESSONS,LESSONS_EN} from './flight-school.js?v=cobra-combat-46';
 import {bindPointControls,bindFlightStick,bindFlightButtons} from './pilot-input.js?v=flight-horizon-47';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
-import {HangarScene} from './hangar-scene.js?v=sky-fx-45';
-import {bindHangar} from './hangar.js?v=flight-horizon-47';
-import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=flight-horizon-47';
+import {HangarScene} from './hangar-scene.js?v=altitude-48';
+import {bindPhotoMode} from './photo-mode.js?v=altitude-48';
+import {bindHangar} from './hangar.js?v=altitude-48';
+import {RECON_AIRFRAMES,RECON_ALTITUDE} from './recon.js?v=altitude-48';
 import {interfaceLanguage,setInterfaceLanguage,staticCopy,tr,decimal,flightName,flightNameEnglish,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {SortieWeather} from './weather.js?v=free-flight-35';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
@@ -38,7 +40,7 @@ const pad=n=>String(n).padStart(2,'0');
 function clock(s){return Math.floor(s/60)+':'+pad(Math.floor(s%60));}
 function setText(node,s){if(node.textContent!==String(s))node.textContent=String(s);}
 let display,loadError=false,noticeLife=0,noticeCopy='',lastFrame=performance.now(),readoutTimer=0;
-let lastDraw=0,nextDraw=0,nightWarmPending=false;
+let lastDraw=0,nextDraw=0,sceneWarmPending=false;
 const game=new Flight(onEvent,Math.random,new SortieWeather()),hangarScene=new HangarScene(el('hangar-art'),touchMode.matches);
 const weatherStatus=el('weather-status'),weatherForecast=el('weather-forecast'),forecastCopy=el('forecast-copy');
 const weatherCopy={gust:['ПОРЫВЫ','GUSTS'],cloud:['ОБЛАКА','CLOUD BANK'],dust:['ПЫЛЬ','DUST FRONT'],
@@ -249,6 +251,7 @@ const orbitNames=[
   ['Спереди','Front'],['Слева спереди','Front left'],['Слева','Left side'],['Слева сзади','Rear left']
 ];
 let external=false;
+bindPhotoMode(ui,game,()=>display,screen);
 try{external=localStorage.getItem('afterburn-view')==='chase';}catch{}
 function paintOrbit(){
   orbitControls.hidden=!external||game.mode!=='live';
@@ -315,7 +318,7 @@ function paintReconSettings(){
 function saveReconSettings(){
   if(!game.setReconSettings({altitude:reconAltitude.valueAsNumber,light:reconLight.value,weather:reconWeather.value}))return;
   try{localStorage.setItem('afterburn-free-flight',JSON.stringify(game.reconSettings));}catch{}
-  paintReconSettings();paintForecast();menuCopy();prepareNightInMenu();
+  paintReconSettings();paintForecast();menuCopy();prepareSceneInMenu();
 }
 reconAltitude.addEventListener('input',saveReconSettings);
 reconLight.addEventListener('change',saveReconSettings);
@@ -369,17 +372,17 @@ const hangar=bindHangar(el('aircraft-hangar'),el('hangar-open'),{
 });
 function paintHangar(now){
   if(hangar.open)return;
-  hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18');
+  hangarScene.draw(now,game.missionId,game[hangarAirframes[game.missionId]]??'f18',game.night&&!game.nightLighting);
 }
-function prepareNightInMenu(){
-  if(!display||!game.nightLighting||nightWarmPending||needsLandscape())return;
-  nightWarmPending=true;
+function prepareSceneInMenu(){
+  if(!display||sceneWarmPending||needsLandscape())return;
+  sceneWarmPending=true;
   const idle=window.requestIdleCallback?.bind(window)??(callback=>setTimeout(callback,32));
   idle(()=>{
-    nightWarmPending=false;
-    if(game.mode!=='ready'||!game.nightLighting||needsLandscape())return;
-    display.prepareNight();
-    if(radio.musicEnabled)radio.music?.bufferFor('night');
+    sceneWarmPending=false;
+    if(game.mode!=='ready'||needsLandscape())return;
+    display.prepareScene(game);
+    if(game.nightLighting&&radio.musicEnabled)radio.music?.bufferFor('night');
   },{timeout:350});
 }
 const interceptStarts=el('intercept-start');
@@ -712,7 +715,8 @@ function refreshReadouts(){
   combatHud.hidden=!live;
   if(live){
     paintThrottle();
-    setText(combatFields.speed,knots(game.speed)+(game.mach>=.92?' · M'+decimal(game.mach,2):''));
+    const trend=Math.abs(game.accel)<4?'':game.accel>0?' ↗':' ↘';
+    setText(combatFields.speed,knots(game.speed)+trend+(game.mach>=.92?' · M'+decimal(game.mach,2):''));
     setText(combatFields.load,decimal(game.gLoad)+' g');
     setText(combatFields.hull,game.hull+'%');
     combatFields.load.classList.toggle('hot',game.highG);
@@ -962,6 +966,7 @@ function screen(){
   }
   const plane=selectedPlane();setText(el('plane-name'),flightName(plane?.name??'F/A-18E'));setText(el('plane-call'),plane?.call??'SUPER HORNET');
   cameraState();
+  el('open-photo').hidden=game.mode!=='paused'||Boolean(game.bombBay?.loss);
   ui.menu.hidden=live;ui.pause.hidden=!live;ui.restart.hidden=game.mode!=='paused';
   ui.lamp.classList.toggle('live',live || game.mode==='won');
   const status=live?(game.bombBay?.loss?tr('Ударная волна','Shock wave'):game.recovery?tr('Возврат на базу','Return to base'):game.lesson?tr('Учебный вылет','Training flight'):tr('В полёте','In flight')):
@@ -975,7 +980,7 @@ function screen(){
     }else if(!display)setText(ui['launch-text'],tr('Загрузка…','Loading…'));
   }
   paintForecast();refreshReadouts();
-  if(game.mode==='ready'&&!needsLandscape()){hangarScene.resize();paintHangar(performance.now());prepareNightInMenu();}
+  if(game.mode==='ready'&&!needsLandscape()){hangarScene.resize();paintHangar(performance.now());prepareSceneInMenu();}
 }
 function onEvent(type,data) {
   if(['start','briefing','lessonRetry'].includes(type))resetSupport();
@@ -986,7 +991,7 @@ function onEvent(type,data) {
   display?.event(type,data);
   if(type!=='sonicBoom'||data.self||data.audible)radio.event(type==='gun'&&game.strikeFrame?game.modelId+'Gun':type,data);
   if(['briefing','start','pause','resume','won','lost','lessonRetry','returnToBase','approachRetry'].includes(type)){
-    clearLampTest();clearKeys();clearNotice();screen();lastFrame=performance.now();
+    clearLampTest();clearKeys();clearNotice();screen();physicsCredit=0;lastFrame=performance.now();
     if(type==='start'&&!game.lesson){
       const pilot=game.bots[0]?.pilot;
       if(game.canToggleLimiter)info(touchMode.matches?['Для «Кобры» сначала выключи ограничитель','Switch the limiter off to unlock Cobra']:
@@ -1135,7 +1140,7 @@ window.addEventListener('keydown',event=>{
   if(event.code==='KeyV'){
     event.preventDefault();if(!event.repeat)switchCamera();return;
   }
-  if(event.code==='Enter' && game.mode!=='live' && !event.target.closest?.('nav,#home-dock,#school,#restart,#briefing,[data-code],#warning-lamps,#warning-language,#recon-options')){
+  if(event.code==='Enter' && game.mode!=='live' && !event.target.closest?.('nav,#home-dock,#school,#open-photo,#restart,#briefing,[data-code],#warning-lamps,#warning-language,#recon-options')){
     event.preventDefault();if(!event.repeat)startOrResume();return;
   }
   if(!keycap(event.code))return;
@@ -1204,7 +1209,7 @@ function syncOrientation(){
     return;
   }
   display?.resize();
-  if(game.mode==='ready'){hangarScene.resize();prepareNightInMenu();}
+  if(game.mode==='ready'){hangarScene.resize();prepareSceneInMenu();}
   lastFrame=performance.now();
 }
 portrait.addEventListener('change',()=>{if(touchMode.matches)syncOrientation();});
@@ -1214,14 +1219,18 @@ new ResizeObserver(()=>{
   display?.resize();
   if(game.mode==='ready'&&!needsLandscape()){hangarScene.resize();paintHangar(performance.now());}
 }).observe(ui.viewport);
+// Keep the aerodynamic step independent of the display cadence, even at 144 Hz.
+let physicsCredit=0;
 function frame(now){
   const elapsed=Math.max(0,(now-lastFrame)/1000),dt=Math.min(elapsed,5/60);lastFrame=now;
   if(!document.hidden && !needsLandscape() && display){
     const started=performance.now();
     if(game.mode==='live'){
-      const n=Math.max(1,Math.ceil(dt*60));
-      for(let k=0;k<n;k++){game.step(dt/n,keys,display.v);stepSupport();}
-    }
+      physicsCredit+=dt;
+      const n=simulationTicks(physicsCredit);
+      physicsCredit-=n*PHYSICS_TICK;
+      for(let k=0;k<n&&game.mode==='live';k++){game.step(PHYSICS_TICK,keys,display.v);stepSupport();}
+    }else physicsCredit=0;
     if(noticeLife>0){noticeLife-=elapsed;if(noticeLife<=0)clearNotice();}
     if(game.mode==='live'){
       readoutTimer-=elapsed;

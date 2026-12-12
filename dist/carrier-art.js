@@ -1,7 +1,7 @@
 import {cameraAxes,clamp,project} from './geometry.js?v=camera-4';
-import {fillFace,paintNumber} from './intercept-scenery.js?v=sky-fx-45';
-import {deckHalfWidth} from './landing.js?v=cobra-44';
-import {daylight} from './daylight.js?v=tomcat-39';
+import {fillFace,paintNumber} from './intercept-scenery.js?v=altitude-48';
+import {deckHalfWidth} from './landing.js?v=altitude-48';
+import {daylight} from './daylight.js?v=altitude-48';
 import {random32} from './coastal-art.js?v=tomcat-39';
 
 export function oceanArt(base){
@@ -161,6 +161,19 @@ export function drawCarrier(c,v,cam,ship,time,opacity=1){
     });
     if(group!==carrierMesh.deck)faces.sort((a,b)=>b.depth-a.depth);
     for(const {colour,vertices} of faces)fillFace(c,v,vertices,colour);
+  }
+  // Catapult steam leaves the deck in short, staggered wisps.
+  if(ship.launchAt!==undefined&&time-ship.launchAt<6&&distance<300){
+    for(let i=0;i<26;i++){
+      const launch=Math.sqrt(i/26)*2.35,t=time-ship.launchAt-launch;
+      if(t<0||t>2.55)continue;
+      const phase=i*2.4,wisp=transform([5+Math.cos(phase)*t*1.4,.14+t*(.47+.34*Math.sin(phase)),12+i*2.56-t*1.2]);
+      if(wisp.d<2)continue;
+      const size=(.38+t*.91)*v.f/wisp.d;
+      const px=v.cx+v.f*wisp.x/wisp.d,py=v.cy-v.f*wisp.y/wisp.d;
+      c.save();c.globalAlpha*=.26*(1-t/2.55);c.fillStyle='#ecf7f6';
+      c.beginPath();c.ellipse(px,py,size*1.4,size*.64,-cam.bank,0,Math.PI*2);c.fill();c.restore();
+    }
   }
   const spin=time*.81,dx=Math.sin(spin)*2.55,dz=Math.cos(spin)*2.55;
   fillFace(c,v,[[13.5-dx,13.42,58-dz],[13.5+dx,13.42,58+dz],[13.5+dx,14.11,58+dz],

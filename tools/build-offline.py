@@ -11,7 +11,7 @@ IMAGES = ["terrain.png", "horizon.png", "bandits.png", "coast.png", "icon.png"]
 FONTS = ["afterburn-grid.ttf", "afterburn-text.woff", "afterburn-text-bold.woff"]
 OFFLINE_POLICY = (
     "default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; "
-    "img-src data:; font-src data:; connect-src data:; base-uri 'none'; form-action 'none'"
+    "img-src data: blob:; font-src data:; connect-src data:; base-uri 'none'; form-action 'none'"
 )
 
 

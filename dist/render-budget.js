@@ -1,8 +1,8 @@
 import {clamp} from './geometry.js?v=camera-4';
 
 export const GRAPHICS_LEVELS=[
-  {terrain:.79,nightTerrain:.70,relief:.25,nightRelief:.215,refresh:32,props:1},
-  {terrain:.74,nightTerrain:.64,relief:.23,nightRelief:.19,refresh:30,props:.88},
+  {terrain:.79,nightTerrain:.70,relief:.32,nightRelief:.285,refresh:32,props:1},
+  {terrain:.74,nightTerrain:.64,relief:.26,nightRelief:.225,refresh:30,props:.88},
   {terrain:.62,nightTerrain:.54,relief:.19,nightRelief:.16,refresh:27,props:.75},
   {terrain:.50,nightTerrain:.46,relief:.16,nightRelief:.135,refresh:24,props:.61}
 ];

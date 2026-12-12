@@ -1,8 +1,8 @@
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=cobra-combat-46';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=flight-horizon-47';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=flight-horizon-47';
-import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=altitude-48';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=altitude-48';
+import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=altitude-48';
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {MISSIONS} from './missions.js?v=tomcat-39';
@@ -12,14 +12,14 @@ import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=w
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
 import {missileStation} from './missile-stores.js?v=tomcat-39';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=tomcat-39';
-import {desertHeight,DESERT_STRIP} from './desert-map.js?v=tomcat-39';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=flight-horizon-47';
+import {desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=altitude-48';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=cobra-44';
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=altitude-48';
 import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=tomcat-39';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=cobra-44';
-import {trackMach} from './airflow-art.js?v=sky-fx-45';
+import {trackMach} from './airflow-art.js?v=altitude-48';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
 export const LOCK_SECONDS=.5;
@@ -111,7 +111,7 @@ export class Flight {
     this.weather?.reset();
     Object.assign(this,{
       raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,patrolPass:null,recovery:null,bombBay:null,
-      gearDown:false,gearPose:0,wingSweep:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
+      gearDown:false,gearPose:0,wingSweep:0,burner:0,wingFlex:0,brakePose:0,accel:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
       pathPitch:.025,trackYaw:0,slip:0,separation:0,aileronRate:0,freeBank:false,thrust:17.65,gLoad:1,peakG:1,visionShade:0,stalled:false,highG:false,wingStress:0,wingLoss:null,exit:null,
@@ -217,7 +217,9 @@ export class Flight {
       }
       this.spawnWave();
     }
-    this.weather?.start(id,this.yaw,restartPlan,id==='night'?this.reconSettings.weather:'forecast',this.alt*METRES_PER_UNIT);
+    // An airborne start can already be supersonic. Emit a boom only on a crossing.
+    trackMach(this,this.speed,sortieAltitude(this));
+    this.weather?.start(id,this.yaw,restartPlan,id==='night'?this.reconSettings.weather:'forecast',sortieAltitude(this));
     this.emit('start');
   }
   startTraining(){
@@ -234,10 +236,10 @@ export class Flight {
     this.rear=this.mode==='live' && !this.wingLoss && Boolean(value);
     if(this.rear){this.resetLock();this.releasePilot();}
   }
-  pause(){
+  pause(keepTrack=false){
     if(this.mode!=='live')return;
     this.restartTapAt=-Infinity;
-    this.mode='paused';this.rear=false;this.releasePilot();this.resetLock();this.emit('pause');
+    this.mode='paused';this.rear=false;this.releasePilot();if(!keepTrack)this.resetLock();this.emit('pause');
   }
   resume(){if(this.mode==='paused'){this.mode='live';this.emit('resume');}}
   spawnWave(){
@@ -341,7 +343,7 @@ export class Flight {
     this.braking=landing?.brake??keys.has('KeyX');
     const lever=landing?.lever??(this.raid?.director?null:this.manualThrottle);
     const leverBoost=lever!==null&&lever>=AFTERBURNER_THRESHOLD&&!this.braking;
-    this.boost=this.engineState==='running'&&(keyboardBoost||climbPower||leverBoost||landing?.boost||this.time<(this.recovery?.catchUntil??0));
+    this.boost=!this.braking&&this.engineState==='running'&&(keyboardBoost||climbPower||leverBoost||landing?.boost||this.time<(this.recovery?.catchUntil??0));
     if(this.boost&&!wasBoosting)this.emit('boost');
     if(this.braking&&!wasBraking)this.emit('brake');
     if(keys.has('KeyQ')&&!aileron&&!this.roll)this.startRoll();
@@ -699,7 +701,15 @@ export class Flight {
     if(this.mode!=='live')return;
     if(this.recovery)updateRecovery(this);
     const before=this.ground||this.bots.length||this.airTracers.length?{x:this.x,z:this.z,alt:this.alt}:null;
+    const oldSpeed=this.speed;
     this.movePlayer(dt,keys);
+    if(dt>0)this.accel=approach(this.accel,(this.speed-oldSpeed)/dt,3.4,dt);
+    const spool=this.equipment?.spool??(this.modelId==='mig25'?.72:1);
+    const burner=this.boost&&this.enginePowered&&!this.wingLoss&&!this.strikeFrame;
+    this.burner=approach(this.burner,burner?1:0,(burner?5:7)*spool,dt);
+    this.brakePose=approach(this.brakePose,this.braking&&!this.rollingOut?1:0,5.4,dt);
+    const flex=clamp((this.gLoad-1)*.014,-.082,.12);
+    this.wingFlex=approach(this.wingFlex,this.wingLoss?0:flex,8,dt);
     if(this.mode!=='live'||this.wingLoss)return;
     if(trackMach(this,this.speed,this.raid?sortieAltitude(this):this.alt*METRES_PER_UNIT)){
       this.emit('sonicBoom',{anchor:{x:this.x,z:this.z,alt:this.alt},heading:this.trackYaw,

@@ -1,6 +1,6 @@
 import {tr,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {angleDiff,clamp,headingDegrees} from './geometry.js?v=camera-4';
-import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=desktop-throttle-26';
+import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=altitude-48';
 
 const screenEnglish={'ОБЗОР':'RADAR','ОРУЖИЕ':'STORES','РЛС':'RADAR','ПОЛЁТ':'FLIGHT'};
 const frames={

@@ -1,4 +1,4 @@
-import {manageEnergy} from './sortie-pilot.mjs';
+import {manageEnergy,land,launch} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Flight,LOCK_SECONDS,TOTAL,angleDiff,project,viewFor,cameraFor} from '../dist/flight.js';
@@ -20,7 +20,12 @@ function track(b,seconds){
   }
 }
 function reset(height=()=>0,mission='patrol'){
-  game.heightAt=height;game.start(mission);events.length=0;
+  game.heightAt=height;
+  // Isolate three-contact unit tests from the new carrier departure.
+  if(mission==='patrol'){
+    game.missionId=mission;game.clear();game.mode='live';game.rockets=4;game.spawnWave();
+  }else game.start(mission);
+  events.length=0;
 }
 function was(name){return events.some(e=>e.name===name);}
 function attack(){
@@ -55,7 +60,7 @@ game.pause();const frozen=game.time;
 stepFor(2);assert.equal(game.time,frozen);
 assert.equal(game.startRoll(),false);assert.equal(game.missile(v),false);game.resume();
 for(const profile of ['arcade','classic']){
-  game.setProfile(profile);reset();
+  game.pause();assert.ok(game.setProfile(profile));reset();
   assert.equal(game.flapAngle,0);
   stepFor(.5,new Set(['KeyX']));
   assert.ok(game.flapAngle>=8 && game.flapAngle<=12.01);
@@ -65,7 +70,7 @@ for(const profile of ['arcade','classic']){
   assert.ok(game.flapAngle<3);
   assert.equal(events.filter(e=>e.name==='flapUp').length,1);
 }
-reset();const cruise=game.speed;
+game.pause();game.setProfile('classic');reset();const cruise=game.speed;
 stepFor(1.5,new Set(['ShiftLeft']));assert.ok(game.speed>cruise+90);
 const fast=game.speed;stepFor(1.7,new Set(['KeyX']));assert.ok(game.speed<fast-80);
 stepFor(2,new Set(['KeyX']));assert.ok(game.speed<300);assert.equal(game.startRoll(1),true);
@@ -91,7 +96,7 @@ stepFor(3.5);assert.equal(game.hull,100);assert.equal(game.flares,5);
 reset();stepFor(.38,new Set(['KeyE']));assert.equal(game.kills,1);assert.ok(game.rounds<240);
 game.rounds=1;stepFor(.12,new Set(['KeyE']));assert.ok(game.reload>0);stepFor(2.8);assert.equal(game.rounds,240);
 
-reset();const second=game.bots[1];
+reset();game.rockets=2;const second=game.bots[1];
 track(second,1.6);assert.equal(game.missile(v),true);const initialHeading=second.heading;
 stepFor(1.12);assert.ok(was('botFlare'));assert.ok(game.bots.includes(second));assert.equal(second.claimed,false);
 assert.equal(second.decoys,0);assert.equal(second.state,'evade');assert.ok(Math.abs(angleDiff(second.heading,initialHeading))>.2);
@@ -100,14 +105,14 @@ Object.assign(crossing,{x:game.x,z:game.z+54,alt:game.alt,heading:1.64,pitch:0,s
 game.missiles.push({target:crossing,x:game.x-18,z:game.z+9,alt:game.alt,heading:0,pitch:0,speed:182,age:.48,life:4.6,history:[],sampleIn:0});
 stepFor(.18);assert.equal(crossing.claimed,false);assert.ok(was('miss'));assert.equal(game.kills,0);
 reset();const b=game.bots[2];
-b.attackWait=0;b.heading=angleDiff(b.bearing+Math.PI,0);assert.ok(Number.isFinite(attackScore(game,b)));
+b.aimTime=.5;b.attackWait=0;b.heading=angleDiff(b.bearing+Math.PI,0);assert.ok(Number.isFinite(attackScore(game,b)));
 b.heading+=Math.PI;assert.equal(attackScore(game,b),-Infinity);
 b.heading-=Math.PI;b.occluded=true;assert.equal(attackScore(game,b),-Infinity);
 
 const ridge=(x,z)=>z>=169&&z<=179?78:0;
 reset(ridge);stepFor(.9);assert.ok(was('ground'));assert.equal(game.bots[0].occluded,true);
 assert.equal(game.lock,0);stepFor(1.2);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'terrain');assert.equal(game.hull,0);
-reset(ridge);stepFor(2.2,new Set(['KeyW']));assert.equal(game.mode,'live');assert.ok(game.alt>80);
+reset(ridge);stepFor(2.35,new Set(['KeyW']));assert.ok(game.z>=169);assert.equal(game.mode,'live');assert.ok(game.alt>80);
 reset();stepFor(4.7,new Set(['KeyS']));assert.equal(game.mode,'lost');assert.equal(game.deathCause,'water');
 
 // Acquire far from the fixed gun sight and retain a moving contact past the search gate.
@@ -191,7 +196,8 @@ game.checkTail(.3);assert.equal(active('six'),false);game.checkTail(.45);assert.
 tail.occluded=true;game.checkTail(.5);assert.equal(active('six'),false);
 tail.occluded=false;tail.heading=Math.PI;game.checkTail(1);assert.equal(active('six'),false);
 reset();game.hull=55;attack();stepFor(3.7);assert.equal(game.hull,32);assert.ok(active('hull'));
-game.between=.001;stepFor(.04);assert.ok(game.hull>32);assert.equal(active('hull'),false);
+// The single-wave patrol now returns to the carrier. Only duel rounds repair damage.
+reset(undefined,'dogfight');game.hull=32;game.bots=[];game.between=.001;stepFor(.04);assert.ok(game.hull>32);assert.equal(active('hull'),false);
 reset();game.rockets=1;stepFor(1.6);assert.equal(game.missile(v),true);assert.ok(active('rockets'));
 stepFor(.15);assert.equal(game.lockId,null);
 game.rounds=49;game.gun(v);assert.ok(active('ammo'));game.rounds=1;stepFor(.12,new Set(['KeyE']));
@@ -294,8 +300,8 @@ stepFor(.9);
 assert.equal(game.wingLoss,null);assert.equal(game.wingStress,0);assert.equal(active('over-g'),false);
 for(const [key,side] of [['KeyA',-1],['KeyD',1]]){
   airframe();
-  stepFor(3.7,new Set(['ShiftLeft']));
-  const keys=new Set(['KeyW',key]);
+  stepFor(5.6,new Set(['ShiftLeft']));
+  const keys=new Set(['ShiftLeft','KeyW',key]);
   for(let i=0;i<240&&!game.wingLoss;i++)stepFor(dt,keys);
   assert.equal(game.wingLoss.side,side);assert.ok(game.wingLoss.load>WING_LIMIT && was('wingBreak'));
   assert.equal(game.deployFlares(),false);assert.equal(game.missile(v),false);assert.equal(game.startRoll(side),false);
@@ -305,14 +311,15 @@ for(const [key,side] of [['KeyA',-1],['KeyD',1]]){
   game.resume();stepFor(1.6);assert.equal(game.mode,'lost');assert.equal(game.deathCause,'wing');
 }
 game.briefing();
-assert.ok(game.selectMission('dogfight'));assert.equal(game.goal,3);
+game.briefing();assert.ok(game.selectMission('dogfight'));assert.equal(game.goal,3);
 game.start();assert.equal(game.rockets,2);assert.equal(game.flares,3);
 assert.equal(game.wingLoss,null);assert.equal(game.wingStress,0);
 assert.equal(game.bots.length,1);assert.equal(game.exit,null);
 assert.equal(game.selectMission('patrol'),false);
 game.pause();game.briefing();assert.ok(game.selectMission('patrol'));game.start();
-assert.equal(game.goal,TOTAL);assert.equal(game.exit.leader,game.bots[0]);
-game.fireWait=300;stepFor(58);
+assert.equal(game.goal,TOTAL);assert.ok(game.onCarrier);launch(game,v);
+assert.deepEqual(game.bots.map(b=>b.model),['su30','su27','su27']);
+reset();assert.equal(game.exit.leader,game.bots[0]);game.fireWait=300;stepFor(58);
 assert.equal(game.mode,'lost');assert.equal(game.deathCause,'escape');
 
 // Follow targets using just the flight controls on a full run. With an optional extracted
@@ -327,9 +334,10 @@ function map(x,z){
   return a*(1-fz)+b*fz;
 }
 function completeSortie(mission){
-  reset(map,mission);
+  game.coastalHeightAt=map;game.heightAt=(x,z)=>game.carrier?0:map(x,z);
+  game.start(mission);if(game.onCarrier)launch(game,v);
   let usedGun=false,shots=0,highestWave=0;
-  for(let i=0;i<120*210 && game.mode==='live';i++){
+  for(let i=0;i<120*210 && game.mode==='live'&&!game.recovery;i++){
     const keys=new Set();
     const b=game.bots.filter(b=>!b.claimed).sort((a,b)=>
       Math.abs(angleDiff(a.bearing,game.yaw))-Math.abs(angleDiff(b.bearing,game.yaw)))[0];
@@ -349,8 +357,9 @@ function completeSortie(mission){
     manageEnergy(game,keys);
     game.step(dt,keys,v);highestWave=Math.max(highestWave,game.wave);
   }
+  land(game,v);
   assert.equal(game.mode,'won',mission+' '+game.kills+'/'+game.goal+' reason '+game.deathCause);
-  assert.equal(game.kills,game.goal);assert.equal(highestWave,2);assert.ok(shots>0&&usedGun);
+  assert.equal(game.kills,game.goal);assert.equal(highestWave,game.mission.stages.length-1);assert.ok(shots>0&&usedGun);
 }
 completeSortie('patrol');
 completeSortie('dogfight');

@@ -1,10 +1,10 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-sweep-41';
-import {INTERCEPTORS} from './intercept.js?v=flight-horizon-47';
+import {INTERCEPTORS} from './intercept.js?v=altitude-48';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=tomcat-39';
 import {missileStations} from './missile-stores.js?v=tomcat-39';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
-import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
+import {flightDensity} from './interceptor-physics.js?v=altitude-48';
 import {FREE_FLIGHT_WEATHER} from './weather.js?v=free-flight-35';
 
 export const RECON_ALTITUDE={min:300,max:10000,step:100};
@@ -39,7 +39,7 @@ export function beginRecon(p){
   const floor=p.heightAt(p.x,p.z);
   p.alt=Math.max(p.reconSettings.altitude/METRES_PER_UNIT,floor+24);p.clearance=p.alt-floor;
   p.pitch=p.pathPitch=0;
-  const density=p.airframe?densityRatio(sortieAltitude(p)):Math.max(.82,1-p.alt*.00019);
+  const density=flightDensity(p);
   p.speed=p.airframe?Math.max(frame.climbSpeed,frame.liftSpeed*.91/Math.sqrt(density)):frame.cruise;
   p.aoa=1/(density*(p.speed/frame.liftSpeed)**2*frame.liftSlope);
   p.throttle=p.airframe?550:407;

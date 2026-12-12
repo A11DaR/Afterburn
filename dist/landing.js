@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp} from './geometry.js?v=camera-4';
-import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=desktop-throttle-26';
+import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=altitude-48';
 
 export const WHEEL_HEIGHT=2.5;
 const BELLY_HEIGHT=1.22;
@@ -34,7 +34,7 @@ export function onDeck(deck,x,z){
 }
 
 export function launchFromCarrier(p,dt,keys){
-  const deck=p.carrier,position=carrierAt(p),power=p.enginePowered?
+  const deck=p.carrier,position=carrierAt(p),power=p.enginePowered&&!keys.has('KeyX')?
     keys.has('ShiftLeft')||keys.has('ShiftRight')?1:p.manualThrottle??0:0;
   p.throttle=approach(p.throttle,210+power*540,4,dt);
   p.boost=power>=.86;p.flapAngle=22;
@@ -307,9 +307,9 @@ export function retryApproach(p){
   const pos=fieldPoint(field,-610);
   Object.assign(p,pos,{mode:'live',alt:Math.max(field.alt+72,p.heightAt(pos.x,pos.z)+36),speed:r.gearSpeed+28,
     yaw:field.heading,trackYaw:field.heading,pitch:0,pathPitch:-.05,bank:0,baseBank:0,yawRate:0,slip:0,aoa:4.4,
-    wingLoss:null,wingStress:0,separation:0,highAoa:false,lowAltitude:false,groundWarning:false,bankWarning:false,
+    wingLoss:null,wingStress:0,separation:0,aileronRate:0,freeBank:false,wingFlex:0,brakePose:0,burner:0,accel:0,highAoa:false,lowAltitude:false,groundWarning:false,bankWarning:false,
     gLoad:1,visionShade:0,stalled:false,damageFlash:0,terrainScrape:null,wingSweep:0,roll:null,deathCause:'',hull:r.checkpointHull,
-    engineState:'running',engineClock:0,throttle:315,boost:false,braking:false,gearDown:true,gearPose:1});
+    engineState:'running',engineClock:0,thrust:9,throttle:315,manualThrottle:null,boost:false,braking:false,gearDown:true,gearPose:1});
   Object.assign(r,{phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0,touchdown:null,wire:false});
   p.clearance=p.alt-p.heightAt(p.x,p.z);
   p.releasePilot();updateRecovery(p);p.emit('approachRetry');

@@ -10,7 +10,7 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=sky-fx-45">
+<link rel="stylesheet" href="style.css?v=altitude-48">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -45,7 +45,19 @@
     <div class="viewport" id="viewport">
       <canvas id="world" tabindex="0" aria-label="MiG-25 cockpit view" aria-describedby="flight-help"></canvas>
       <canvas class="briefing-art" id="hangar-art" width="480" height="280" aria-hidden="true"></canvas>
-      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. 4 включает вид снизу. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. ЛКМ или E — пулемёт, ПКМ или R — ракета, нажатие колёсика или F — ловушки. Ctrl + три клика ЛКМ по цели ставят радарную отметку AIM-120. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Press 4 for the underside view. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. Left click or E fires the gun, right click or R fires a missile, and middle click or F deploys flares. Ctrl + three left clicks on a target marks it for AIM-120 radar lock. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
+      <span id="flight-help" class="sr-only" data-ru="В перехвате удерживай Shift на полосе и нажми W для отрыва. H переключает помощь в наборе 25 км. WASD — манёвр, Shift — разгон, X — тормоз. Рычаг справа удерживает выбранную тягу. V переключает камеру. Во внешней камере 1 и 3 поворачивают её на 45° влево или вправо, 2 возвращает её за самолёт. 4 включает вид снизу. I открывает фоторежим. Удерживай C для обзора назад. Удерживай W или S для петли. Стрелки влево и вправо вращают самолёт по крену. Q — бочка. ЛКМ или E — пулемёт, ПКМ или R — ракета, нажатие колёсика или F — ловушки. Ctrl + три клика ЛКМ по цели ставят радарную отметку AIM-120. При пожаре нажми O, чтобы выключить тягу, затем P для тушения. Дважды нажми W для запуска двигателя.">For a runway takeoff, hold Shift and press W to lift off. H toggles climb assist to 25 km. WASD steers, Shift boosts and X brakes. The throttle lever on the right holds its setting. V switches camera. In third person, 1 and 3 rotate the camera 45 degrees left or right, and 2 returns it behind the aircraft. Press 4 for the underside view. I opens photo mode. Hold C to look back. Hold W or S for a loop. The left and right arrow keys roll the plane. Q performs a barrel roll. Left click or E fires the gun, right click or R fires a missile, and middle click or F deploys flares. Ctrl + three left clicks on a target marks it for AIM-120 radar lock. For an engine fire, press O to cut throttle, then P to extinguish it. Double-tap W to restart.</span>
+      <div id="photo-panel" hidden>
+        <span id="photo-hint" data-ru="Перетащи кадр, чтобы повернуть камеру">Drag to orbit the aircraft</span>
+        <a id="photo-preview" hidden download aria-label="Download PNG" data-ru-label="Скачать PNG"><img alt=""></a>
+        <div class="photo-tools">
+          <label for="photo-zoom" data-ru="Зум">Zoom</label>
+          <input type="range" id="photo-zoom" min="55" max="185" step="1" value="100">
+          <output id="photo-mag" for="photo-zoom">1.00×</output>
+          <button type="button" id="reset-photo" data-ru="Сбросить">Reset</button>
+          <button type="button" id="save-photo" data-ru="Сохранить PNG">Save PNG</button>
+          <button type="button" id="leave-photo" data-ru="Назад">Back</button>
+        </div>
+      </div>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
         <div class="kicker"><span></span><span id="kicker">AMBER STRAIT</span></div>
@@ -166,6 +178,7 @@
         </details>
         <div class="menu-actions"><button class="primary" type="button" id="launch" disabled><canvas data-icon="play" width="12" height="12" aria-hidden="true"></canvas><span id="launch-text">Loading…</span><kbd aria-hidden="true">↵</kbd></button>
           <button type="button" id="school" class="secondary school" disabled data-ru="Лётная школа">Flight School</button>
+          <button type="button" id="open-photo" class="secondary" aria-keyshortcuts="I" hidden><span data-ru="Фоторежим">Photo mode</span><kbd>I</kbd></button>
           <button type="button" id="restart" class="secondary" hidden>Restart</button><button type="button" id="briefing" class="secondary" hidden data-ru="Выбор режима">Mission select</button></div>
       </div>
       <div id="flight-corner" class="flight-corner" hidden>
@@ -382,6 +395,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=flight-horizon-47"></script>
+<script type="module" src="main.js?v=altitude-48"></script>
 </body>
 </html>

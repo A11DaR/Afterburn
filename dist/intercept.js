@@ -2,8 +2,8 @@ import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=c
 import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=cobra-combat-46';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
 
-import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=desktop-throttle-26';
-export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=desktop-throttle-26';
+import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=altitude-48';
+export {sortieAltitude,sortieClimbRate} from './interceptor-physics.js?v=altitude-48';
 
 export const INTERCEPTORS={
   mig25:{name:'МиГ-25',call:'FOXBAT',rockets:4,store:'Р-40',radar:2850,engagementRange:1930,missileSpeed:2.13,missileTurn:.84,missileLife:8.6,
@@ -93,7 +93,7 @@ export function beginIntercept(p){
 export function rollOnRunway(p,dt,keys){
   const r=p.raid,a=p.airframe,thrust=keys.has('ShiftLeft')||keys.has('ShiftRight');
   const lever=p.enginePowered?(p.manualThrottle??0):0;
-  p.braking=keys.has('KeyX');p.boost=p.enginePowered&&(thrust||!p.braking&&lever>=AFTERBURNER_THRESHOLD);
+  p.braking=keys.has('KeyX');p.boost=p.enginePowered&&!p.braking&&(thrust||lever>=AFTERBURNER_THRESHOLD);
   const power=p.braking?0:lever;
   const rollPower=p.boost?1:power**1.3;
   const rolling=p.speed>.01?.65:0;

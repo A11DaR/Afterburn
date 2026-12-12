@@ -1,6 +1,6 @@
 import {tr,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
 import {clamp,project} from './geometry.js?v=camera-4';
-import {desertHeight} from './desert-map.js?v=tomcat-39';
+import {desertHeight} from './desert-map.js?v=altitude-48';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';
 
 const unitPaint={tank:['#5b6251','#aa9d70','#7d7c59'],sam:['#525c50','#969c76','#686f55'],rock:['#865746','#c89364','#a16a4e']};
@@ -116,7 +116,7 @@ function infantry(c,t,cam,v){
     if(h>4)pixel(c,p.x+w*.47,p.y-h*.60,w,h*.12,'#382e27');
   }
 }
-export function drawGroundScene(c,cam,v,game,menu){
+export function drawGroundScene(c,cam,v,game,menu,clean=false){
   const targets=game.ground?.targets??[];
   desertProps??=outposts.map(([x,z,size,height])=>{
     const surface=desertHeight(x,z);return {x,z,size,height,surface,alt:surface+1,heading:.13,kind:'rock'};
@@ -139,7 +139,7 @@ export function drawGroundScene(c,cam,v,game,menu){
       shape(c,[{x:p.x-r,y:p.y},{x:p.x,y:p.y-r},{x:p.x+r,y:p.y},{x:p.x,y:p.y+r}],'#f9c785');
       pixel(c,p.x-1,p.y-1,3,3,'#fff0bb');
     }
-    if(game.rear)continue;
+    if(game.rear||clean)continue;
     const locked=t.id===game.lockId&&game.lock>=game.lockSeconds;
     const aimed=t===cue,ink=locked||aimed?'#dcff9c':t.kind==='sam'?'#f5c596':'#ffdbaf';
     const half=clamp(span*.96,8,42),arm=clamp(half*.30,3,8);

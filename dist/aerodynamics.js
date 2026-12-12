@@ -1,6 +1,7 @@
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
-import {GRAVITY_KNOTS,densityRatio,sortieAltitude,interceptorForces} from './interceptor-physics.js?v=desktop-throttle-26';
+import {GRAVITY_KNOTS,flightDensity,sortieAltitude,machNumber,interceptorForces} from './interceptor-physics.js?v=altitude-48';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
 import {advanceWingSweep} from './patrol-airframes.js?v=tomcat-sweep-41';
 import {COBRA_PITCH} from './cobra.js?v=cobra-44';
 
@@ -70,7 +71,7 @@ function engineThrust(p,dt,lever){
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=0,landing=null){
-  const a=p.airframe,duel=p.strikeFrame??p.duelFrame,gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const a=p.airframe,duel=p.strikeFrame??p.duelFrame??(p.carrier?DUEL_AIRFRAMES.f18:null),gravity=a?GRAVITY_KNOTS:GRAVITY;
   const direct=p.limiterOff,cobra=p.cobraPose??0;
   const command=1-.89*cobra;
   side*=command;elevator*=command;aileron*=command;
@@ -81,9 +82,13 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const stall=((a??duel)?.stall??18)-sweep*2.1;
   const gear=p.gearPose??0;
   const liftSlope=((a??duel)?.liftSlope??LIFT_SLOPE)*(1+.35*gear)*(1-.22*sweep);
-  const density=a?densityRatio(sortieAltitude(p)):clamp(1-p.alt*.00019,.82,1);
+  const density=flightDensity(p);
+  // A mild cushion beneath the wings fades away over roughly one wingspan.
+  const groundEffect=clamp(1-((p.clearance??40)-2.5)/7,0,1)**2*
+    clamp(Math.cos(p.baseBank),0,1)**2*clamp(1-Math.abs(p.pathPitch)*3,0,1);
+  const mach=machNumber(p.speed,sortieAltitude(p));
   const q=density*(p.speed/((a??duel)?.liftSpeed??400))**2;
-  const controlSpeed=a?p.speed*Math.sqrt(density):p.speed;
+  const controlSpeed=p.speed*Math.sqrt(density);
   const control=clamp((controlSpeed-42)/225,.11,1)*(1-.42*p.separation)*handling;
   const {bank,rollPull,rollRate}=rollControls(p,dt,side,aileron,control);
   const {forward,right,up}=axesFor(p.trackYaw,p.pathPitch,bank);
@@ -116,7 +121,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
     if(p.pointerAim&&!direct)targetAlpha=clamp(targetAlpha,-19,20);
     const requested=targetAlpha*q*liftSlope;
     const magnitude=Math.abs(requested);
-    if(requested>7.5||(duel&&requested< -7.5)){
+    if(magnitude>7.5){
       targetAlpha=Math.sign(requested)*(7.5+1.6*(1-Math.exp(-(magnitude-7.5)/1.6)))/(q*liftSlope);
     }
   }
@@ -154,10 +159,15 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   }else{
     const speedDrag=p.strikeFrame?Math.pow(Math.max(0,p.speed/p.strikeFrame.maxKnots-.83),2)*450:
       .0045*Math.max(0,p.speed-(duel?.dragRise??720))**2;
-    const turnDrag=duel?duel.energyDrag*p.gLoad**2/Math.max(.18,q):0;
+    const turnDrag=(duel?.energyDrag??1)*p.gLoad**2/Math.max(.18,q)*(1-.39*groundEffect);
+    // Compressibility adds a hump around transonic speed. Flaps have a drag cost
+    // even after the pilot releases the stick, until the actuators return to trim.
+    const wave=mach>.65?7.2*q/(1+((mach-1.035)/.093)**2):0;
+    const flapDrag=q*4.1*(p.flapAngle/34)**2;
     const profileDrag=q*(16-3.9*sweep+(duel?.energyDrag??1)*.139*p.aoa**2+92*p.separation+7*Math.abs(p.slip));
-    const drag=speedDrag+profileDrag+turnDrag+(p.braking?54*Math.min(1,p.speed/240)+58*q:0);
-    acceleration=engineThrust(p,dt,lever)-drag;
+    const drag=speedDrag+profileDrag+turnDrag+flapDrag+wave+
+      (p.braking?54*Math.min(1,p.speed/240):0)+58*q*(p.brakePose??Number(p.braking));
+    acceleration=engineThrust(p,dt,lever)*(.42+.58*density)-drag;
   }
   // Cobra spends airspeed quickly, with progressively less braking near the recovery speed.
   const cobraDrag=2.65*Math.max(0,p.speed-138)*cobra;
@@ -169,8 +179,12 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const velocity={x:forward.x*axial+up.x*liftStep+sideX*sideStep,
     y:forward.y*axial+up.y*liftStep-gravity*dt,
     z:forward.z*axial+up.z*liftStep+sideZ*sideStep};
-  const speed=Math.hypot(velocity.x,velocity.y,velocity.z);
-  const course=speed>1e-8?unit(velocity):forward;
+  // Lift and coordinated yaw turn the velocity vector without doing work.
+  // Integrate gravity using the mean vertical velocity. Taking the raw length
+  // after a perpendicular impulse used to create energy at low frame rates.
+  const work=gravity*dt*(forward.y*axial+velocity.y);
+  const speed=Math.sqrt(Math.max(0,axial*axial-work));
+  const course=Math.hypot(velocity.x,velocity.y,velocity.z)>1e-8?unit(velocity):forward;
   const nextUp=unit(cross(course,right)),nextRight=cross(nextUp,course);
   const path=anglesFor(course,nextRight,p.trackYaw);
   // Suppress the coordinate heading flip at vertical in turn-rate consumers.
@@ -184,7 +198,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const bodyRight=unit(cross(cross(nose,nextRight),nose));
   const attitude=anglesFor(nose,bodyRight,p.yaw);
   p.pitch=attitude.pitch;p.yaw=attitude.yaw;p.bank=attitude.bank;
-  const indicated=a?p.speed*Math.sqrt(density):p.speed;
+  const indicated=p.speed*Math.sqrt(density);
   const cleanLimit=a?a.rotate*(p.lowSpeed?1.02:.93):
     p.strikeFrame?p.strikeFrame.rotate*(p.lowSpeed?1.08:.95):p.lowSpeed?292:265;
   const configuredStall=((a??duel)?.liftSpeed??400)/Math.sqrt(liftSlope*(stall-1.6));

@@ -196,12 +196,15 @@ export class Coast {
   surface(c,cam,v,clock,night=false,detail=1,game=null){
     const draw=[],view=axes(cam);
     const zones=nearbyBlastZones(game?.bombBay,cam.x,cam.z);
+    const strip=game?.recovery?.field??game?.raid?.strip;
+    const start=strip?.fieldZ??strip?.z;
     const small=night?this.nightSmallArt:this.smallArt,coast=night?this.nightCoastArt:this.art.coast;
     const opacity=c.globalAlpha*(night?.74:1),rangeScale=detail*(night?.88:1);
     const add=(prop,x,z,range)=>{
       const dx=x-cam.x,dz=z-cam.z,sea=prop.kind===9,alt=prop.alt+(sea ? .24 : .1);
       const depth=depthAt(view,dx,alt-cam.alt,dz);
       if(depth<2.8||depth>range||dx*dx+dz*dz>range*range)return;
+      if(strip&&Math.abs(x-strip.x)<strip.width*1.06&&z>start-16&&z<start+strip.length+16)return;
       if(!sea&&prop.kind!==1&&zones.some(zone=>sweptBlastGround(zone,x,z)))return;
       const scale=v.f/depth;
       const size=prop.size*scale;if(size<(sea?4:2))return;

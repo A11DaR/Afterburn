@@ -1,3 +1,4 @@
+import {land} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {Flight,viewFor} from '../dist/flight.js';
 import {advanceAirframe} from '../dist/aerodynamics.js';
@@ -45,6 +46,10 @@ advanceGroundRaid(p,dt,still);
 assert.ok(p.ground.shots.some(s=>s.kind==='tracer'));
 const shell=p.ground.shots.find(s=>s.kind==='shell');
 assert.ok(shell&&alerts.some(([type])=>type==='groundShell'));
+// Heavy contacts are staggered. Wait out the first shell's cooldown.
+assert.equal(p.threats.length,0);
+p.time=p.ground.nextHeavyAt;
+advanceGroundRaid(p,dt,still);
 const sam=p.threats.find(t=>t.kind==='sam');
 assert.ok(sam&&!sam.free);
 const velocity=[shell.dx,shell.dy,shell.dz];
@@ -121,7 +126,7 @@ assert.equal(alerts.filter(([type])=>type==='damage').at(-1)[1].cause,'shell');
 
 for(const id of ['a10','su25']){
   const p=sortie(id),keys=new Set();
-  for(let frame=0;frame<7200&&p.mode==='live';frame++){
+  for(let frame=0;frame<7200&&p.mode==='live'&&!p.recovery;frame++){
     const next=p.ground.targets.filter(t=>!t.claimed).map(target=>({...relativeTo(target,p),target})).sort((a,b)=>a.range-b.range)[0];
     keys.clear();
     if(next){
@@ -136,6 +141,7 @@ for(const id of ['a10','su25']){
     if(p.threats.some(t=>!t.free&&t.ttl<1.9)&&p.flares)p.deployFlares();
     p.step(dt,keys,view);
   }
+  land(p,view);
   assert.equal(p.mode,'won',id+' must finish with both weapons enabled');
   assert.equal(p.kills,p.goal);
   assert.ok(p.missileHits>0&&p.gunHits>0);

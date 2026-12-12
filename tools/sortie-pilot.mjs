@@ -13,3 +13,17 @@ export function manageEnergy(plane,keys){
     if(plane.aoa<18&&plane.gLoad<8.8)keys.add('KeyW');
   }
 }
+
+// Victory requires a completed landing. Fly the return using the same switch as the UI.
+export function land(plane,view){
+  if(plane.mode!=='live'||!plane.recovery)return;
+  if(!plane.recovery.assisted)plane.toggleApproach();
+  const idle=new Set();
+  for(let i=0;i<60*540&&plane.mode==='live';i++)plane.step(1/60,idle,view);
+}
+export function launch(plane,view){
+  const power=new Set(['ShiftLeft']),idle=new Set();
+  for(let i=0;i<60*24&&plane.mode==='live'&&!plane.bots.length;i++){
+    plane.step(1/60,plane.onCarrier?power:idle,view);
+  }
+}

@@ -1,8 +1,8 @@
-import {levelAirfield} from './intercept.js?v=flight-horizon-47';
-import {SteepTerrain} from './steep-terrain.js?v=sky-fx-45';
+import {levelAirfield} from './intercept.js?v=altitude-48';
+import {SteepTerrain} from './steep-terrain.js?v=altitude-48';
 import {angleDiff,clamp,TAU} from './geometry.js?v=camera-4';
 import {surfacePaint,weatherField,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
-import {GRAPHICS_LEVELS} from './render-budget.js?v=sky-fx-45';
+import {GRAPHICS_LEVELS} from './render-budget.js?v=altitude-48';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const MAP=1024, MASK=MAP-1;
@@ -105,24 +105,33 @@ export class Scenery {
     const horizon=cy+v.f*Math.tan(cam.pitch),nightSky=this.skyArt.sky,c=this.wc;
     const exposure=nightSky?.exposure?.(cam.alt)??0;
     const sky=exposure===1?nightSky.upper:this.skyArt.horizon,panoScale=sky.width/TAU;
-    const scale=v.f/panoScale,imageWidth=sky.width*scale;
-    let skyLeft=cx-(sky.width/8+cam.yaw*panoScale)*scale;
-    skyLeft=((skyLeft%imageWidth)+imageWidth)%imageWidth-imageWidth;
-    const skyTop=Math.round(horizon-(nightSky?.zero??471)*scale),skyHeight=Math.ceil(sky.height*scale);
+    const tilt=Math.tan(cam.pitch);
     const [zenith,low]=this.skyArt.skyColours??['#2d3850','#a48b95'];
     c.fillStyle=zenith;c.fillRect(0,0,w,h);
     c.fillStyle=low;c.fillRect(0,Math.round(horizon),w,h);
-    for(let x=skyLeft;x<w;x+=imageWidth) {
-      const from=Math.max(0,Math.floor(x)),to=Math.min(w,Math.ceil(x+imageWidth));
-      if(to<=from)continue;
-      const start=(from-x)/scale,width=to-from;
-      c.drawImage(sky,start,0,width/scale,sky.height,from,skyTop,width,skyHeight);
-      if(exposure>0&&exposure<1){
-        c.globalAlpha=exposure;
-        c.drawImage(nightSky.upper,start,0,width/scale,sky.height,from,skyTop,width,skyHeight);
-        c.globalAlpha=1;
+    // Perspective-correct panorama strips keep the sun and stars fixed to
+    // their bearings when a roll switches over to the full ray renderer.
+    const pScale=panoScale/v.f;
+    const centre=sky.width/8+cam.yaw*panoScale;
+    const drawSky=(layer,alpha)=>{
+      c.globalAlpha=alpha;
+      for(let x=0;x<w;x+=24){
+        const end=Math.min(x+24,w),u=(x-cx)/v.f,q=(end-cx)/v.f;
+        const a=centre+Math.atan(u)*panoScale,b=centre+Math.atan(q)*panoScale;
+        const sx=(a%sky.width+sky.width)%sky.width,sw=b-a;
+        const stretch=1/pScale;
+        const top=horizon-(nightSky?.zero??471)*stretch;
+        const y=Math.round(top),sh=Math.ceil(sky.height*stretch);
+        if(sx+sw<=sky.width)c.drawImage(layer,sx,0,sw,sky.height,x,y,end-x,sh);
+        else{
+          const cut=Math.round(x+(end-x)*(sky.width-sx)/sw);
+          if(cut>x)c.drawImage(layer,sx,0,sky.width-sx,sky.height,x,y,cut-x,sh);
+          if(end>cut)c.drawImage(layer,0,0,sw+sx-sky.width,sky.height,cut,y,end-cut,sh);
+        }
       }
-    }
+    };
+    drawSky(sky,1);
+    if(exposure>0&&exposure<1){drawSky(nightSky.upper,exposure);c.globalAlpha=1;}
     if(cam.alt>160&&!this.art.night){
       c.fillStyle='rgba(55,77,115,'+Math.min(.115,(cam.alt-160)*.00025)+')';c.fillRect(0,0,w,h);
     }
@@ -155,7 +164,8 @@ export class Scenery {
           const lower=heights[forward+col]+(heights[forward+right]-heights[forward+col])*fx;
           level=top+(lower-top)*fz;
         }
-        let y=(horizon+(cam.alt-level)*projected)|0;
+        const offset=(cam.alt-level)*projected;
+        let y=(horizon+offset*(1+tilt*tilt)/Math.max(.12,1-offset*tilt/v.f))|0;
         if(y>=old)continue;
         if(y<0)y=0;
         let colour=map[(((iz&MASK)>>shift)<<rowShift)+(col>>shift)];

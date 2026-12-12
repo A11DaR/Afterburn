@@ -1,3 +1,4 @@
+import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {approach,clamp} from './geometry.js?v=camera-4';
 
 // True airspeed is stored in knots; the shared movement integrator advances V / 9 map units/s.
@@ -5,7 +6,8 @@ export const KNOT=1852/3600;
 export const METRES_PER_MAP_UNIT=9*KNOT;
 export const GRAVITY_KNOTS=9.80665/KNOT;
 export function sortieAltitude(p){
-  return Math.max(0,(p.alt-(p.raid?.groundEye??0))*METRES_PER_MAP_UNIT);
+  // The coastal map and the intercept corridor use different world scales.
+  return Math.max(0,p.raid?(p.alt-p.raid.groundEye)*METRES_PER_MAP_UNIT:p.alt*METRES_PER_UNIT);
 }
 export function sortieClimbRate(p){
   return p.speed*KNOT*Math.sin(p.pathPitch);
@@ -16,6 +18,17 @@ export function densityRatio(h){
   if(h<11000)return (1-2.25577e-5*h)**4.25588;
   return .29708*Math.exp(-(h-11000)/6600);
 }
+// Short-range modes compress the atmosphere to keep every aircraft flyable
+// across the entire free-flight altitude selector. The climb corridor is uncompressed.
+export function flightDensity(p){
+  const rho=densityRatio(sortieAltitude(p));
+  return p.airframe?rho:Math.max(.46,rho**.70);
+}
+
+export function machNumber(knots,metres){
+  return knots/(661-88*clamp(metres/11000,0,1));
+}
+
 export function climbAirspeed(p,h){
   // Build airspeed gradually as the wing needs more true airspeed in thin air.
   return p.airframe.climbSpeed+Math.min(h,25000)*p.airframe.speedGain;
