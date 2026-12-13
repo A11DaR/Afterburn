@@ -1,17 +1,17 @@
 import {clamp,direction,project,relativeTo} from './geometry.js?v=camera-4';
 import {sweptDistance} from './projectile-path.js?v=air-guns-29';
-import {missileStations} from './missile-stores.js?v=rescue-53';
+import {missileStations} from './missile-stores.js?v=felon-65';
 import {makeWing,advanceWing,hitWing} from './ground-wing.js?v=ui-12';
 
 export const STRIKE_AIRFRAMES={
   a10:{name:'A-10C',call:'THUNDERBOLT II',maxKnots:365,cruise:263,rotate:147,liftSpeed:287,liftSlope:.319,
     handling:.88,rollAuthority:.83,stall:19.7,energyDrag:1.22,enginePower:.95,spool:.76,
     recoil:.34,gunInterval:.078,gunDamage:34,rounds:360,flares:7,armor:.79,
-    rockets:missileStations.a10.length,store:'AGM-65',lockSeconds:.58,missileDamage:148,missileLife:6.8},
+    rockets:missileStations.a10.length,store:'AGM-65',missileDamage:148},
   su25:{name:'Су-25',call:'FROGFOOT',maxKnots:540,cruise:337,rotate:172,liftSpeed:343,liftSlope:.300,
     handling:1.04,rollAuthority:1.04,stall:17.8,energyDrag:1.04,enginePower:1.18,spool:1.07,
     recoil:.060,gunInterval:.105,gunDamage:26,rounds:260,flares:6,armor:.94,
-    rockets:missileStations.su25.length,store:'Х-25МЛ',lockSeconds:.70,missileDamage:158,missileLife:6.5}
+    rockets:missileStations.su25.length,store:'Х-25МЛ',missileDamage:158}
 };
 
 const sectors=[

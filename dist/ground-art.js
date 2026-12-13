@@ -1,4 +1,4 @@
-import {tr,flightName,PIXEL_FONT} from './interface.js?v=free-flight-35';
+import {tr,flightName,PIXEL_FONT} from './interface.js?v=felon-65';
 import {clamp,project} from './geometry.js?v=camera-4';
 import {desertHeight} from './desert-map.js?v=altitude-48';
 import {weatherVisibility} from './weather-art.js?v=free-flight-35';

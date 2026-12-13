@@ -1,28 +1,31 @@
+import {setup,arrange,tickOps} from './operations.js?v=ops-69';
 import {beginEscape,moveEscape} from './ejection.js?v=pilot-54';
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=rescue-53';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=tomcat-50';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=rescue-53';
-import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=tomcat-50';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
-import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-50';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=aces-66';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=damage-68';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=damage-68';
+import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=damage-68';
+import {DUEL_AIRFRAMES,RIVALS} from './duel-airframes.js?v=aces-66';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=damage-68';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=flight-horizon-47';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=rescue-53';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=aces-66';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
-import {missileStation} from './missile-stores.js?v=rescue-53';
-import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=rescue-53';
+import {cardFor,loadRack,takeStation,selectNext,shotDelay} from './arcade-stores.js?v=felon-65';
+import {missileStation} from './missile-stores.js?v=felon-65';
+import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=felon-65';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=rescue-53';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=damage-68';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
-  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=tomcat-50';
-import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=rescue-53';
+  updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=sound-70';
+import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=ops-69';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
-import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=cobra-44';
-import {trackMach} from './airflow-art.js?v=tomcat-50';
+import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=felon-65';
+import {trackMach} from './airflow-art.js?v=damage-68';
 export {clamp,angleDiff,project,viewFor,cameraFor,relativeTo,headingDegrees} from './geometry.js?v=camera-4';
 
+const RIVAL_MISSION={...MISSIONS.dogfight,stages:[1]};
 export const LOCK_SECONDS=.5;
 const PLAYER_MISSILE_SPEED=.8;
 export const WAVES=MISSIONS.patrol.stages;
@@ -55,22 +58,30 @@ export class Flight {
       const deck=carrierAt(this);
       return onDeck(deck,x,z)?deck.alt:this.heightAt(x,z);
     };
-    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelAircraft='f18';
+    this.missionId='intercept';this.interceptAircraft='mig25';this.interceptStart='runway';this.duelStyle='series';this.rivalChoice=null;this.duelAircraft='f18';
     this.patrolAircraft='f18';this.strikeAircraft='a10';this.nightAircraft='f18';
     this.reconSettings=reconSetup();this.controlTuning=controlTuning();
     this.profile='arcade';this.mode='ready';this.clear();
   }
-  get mission(){return MISSIONS[this.missionId];}
+  get rival(){return !this.op&& this.missionId==='dogfight'&&this.duelStyle==='rival'?this.rivalChoice??(this.duelAircraft==='su57'?'f22':'su57'):null;}
+  get mission(){return this.rival?RIVAL_MISSION:MISSIONS[this.missionId];}
   get duelFrame(){return this.duelAirframe??null;}
   get night(){return this.missionId==='night'&&!this.lesson;}
   get nightLighting(){return this.night&&this.reconSettings.light==='night';}
   get modelId(){return this.lesson?'f18':this.night?this.nightAircraft:this.carrier?this.patrolAircraft:
     this.ground?this.strikeAircraft:this.airframe?this.interceptAircraft:this.duelFrame?this.duelAircraft:'f18';}
   get equipment(){return this.strikeFrame??this.airframe??this.duelFrame;}
-  get missileName(){return missileStation(this.modelId,this.rockets)?.type.name??this.equipment?.store??'AIM-9X';}
+  get station(){return this.rack?this.rack[0]:missileStation(this.modelId,this.rockets);}
+  get missileName(){return this.station?.type.name??this.equipment?.store??'AIM-9X';}
+  get shotCard(){return cardFor(this.station?.type);}
+  get arcadeReach(){
+    const c=this.shotCard;
+    return this.raid?Math.min(this.airframe.engagementRange,c.reach*(c.style==='close'?1.68:3.53)):c.reach;
+  }
+  cycleStore(){return selectNext(this);}
   get canTapRadar(){
     return this.mode==='live'&&!this.escape&&!this.night&&!this.ground&&!this.rear&&!this.wingLoss&&!this.recovery&&
-      !this.raid?.onGround&&!this.onCarrier&&missileStation(this.modelId,this.rockets)?.type.radarTap===true;
+      !this.raid?.onGround&&!this.onCarrier&&this.station?.type.radarTap===true;
   }
   get radarMark(){
     const mark=this.radarTaps;
@@ -78,15 +89,39 @@ export class Flight {
       !this.bots.includes(mark.target)||!this.isRadarContact(mark.target))return null;
     return mark;
   }
-  get lockSeconds(){return this.equipment?.lockSeconds??LOCK_SECONDS;}
+  get lockSeconds(){return this.lesson||!this.station?LOCK_SECONDS:this.shotCard.lock;}
   get goal(){return this.mission.stages.reduce((sum,n)=>sum+n,0);}
   get searchRadius(){return this.profile==='arcade'?2.95:ASSIST_RADIUS;}
   get rollCue(){return advisedRoll(this);}
   get onCarrier(){return this.carrier?.state==='parked'||this.carrier?.state==='catapult';}
   get rollingOut(){return this.recovery?.phase==='rollout';}
   get engineFire(){return this.engineState==='fire'||this.engineState==='isolated';}
-  get enginePowered(){return this.engineState==='running'||this.engineState==='fire';}
-  get canToggleLimiter(){return this.mode==='live'&&!this.escape&&this.modelId==='su27'&&!this.recovery&&!this.wingLoss;}
+  get singleMotor(){return ['f16','f35'].includes(this.modelId);}
+  get powerFactor(){
+    const [l,r]=this.systems.engines;
+    return this.singleMotor?Math.min(1,l/50):l&&r?1: (l||r) ? .79 : 0;
+  }
+  get enginePowered(){return this.systems.fuel>0&&this.powerFactor>0&&(this.engineState==='running'||this.engineState==='fire');}
+  get canDivert(){
+    return this.mode==='live'&&!this.escape&&!this.wingLoss&&!this.lesson&&!this.recovery&&!this.raid?.onGround&&
+      (!this.carrier||this.carrier.state==='contact')&&this.hull>0&&this.hull<100;
+  }
+  emergencyReturn(){
+    if(!this.canDivert)return false;
+    if(this.raid)this.raid.fast=false;
+    clearEnemyGuns(this);beginRecovery(this,FIELD,DESERT_STRIP,true);
+    return true;
+  }
+  damageSystems(side,amount){
+    const s=this.systems,i=side>0?1:0;
+    this.scars[i]+=amount;
+    const local=this.scars[i],total=this.scars[0]+this.scars[1];
+    if(this.singleMotor)s.engines[0]=Math.max(0,100-Math.round(total*1.13));
+    else s.engines[i]=Math.max(0,100-Math.floor(2.1*local));
+    s.leaks[i]=local>=16?Math.min(.44,.12+local*.004):0;
+    s.fin=Math.max(...this.scars)>=52;s.bus=total>=60?2:total>=29?1:0;
+  }
+  get canToggleLimiter(){return this.mode==='live'&&!this.escape&&(this.modelId==='su27'||this.modelId==='su57')&&!this.raid&&!this.recovery&&!this.wingLoss;}
   get cobraActive(){return this.time-this.cobraAt<COBRA_DURATION;}
   get cobraPose(){return this.cobraActive?cobraStrength(this.time-this.cobraAt):0;}
   get indicatedAoa(){return this.aoa+this.cobraPose*COBRA_PITCH*180/Math.PI;}
@@ -111,7 +146,7 @@ export class Flight {
     this.releasePilot();
     this.weather?.reset();
     Object.assign(this,{
-      escape:null,scars:[0,0],raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,patrolPass:null,recovery:null,bombBay:null,
+      op:null,rack:null,rackMask:null,nextShotAt:0,vector:null,escape:null,scars:[0,0],systems:{engines:[100,100],fuel:100,leaks:[0,0],bus:0,fin:false},raid:null,airframe:null,duelAirframe:null,ground:null,strikeFrame:null,lesson:null,carrier:null,patrolPass:null,recovery:null,bombBay:null,
       gearDown:false,gearPose:0,wingSweep:0,sweepTarget:0,sweepRate:0,sweepMode:0,slatAngle:0,coordinatedRate:0,burner:0,wingFlex:0,brakePose:0,accel:0,wetness:0,roundsFired:0,gunHits:0,launches:0,missileHits:0,
       wave:0,kills:0,hull:100,rockets:this.mission.rockets,rounds:240,flares:this.mission.flares,time:0,waveTime:0,
       x:550,z:95,alt:this.missionId==='dogfight'?112:55,yaw:0,pitch:.025,bank:0,baseBank:0,yawRate:0,
@@ -134,12 +169,18 @@ export class Flight {
     this.interceptAircraft=id;return true;
   }
   selectInterceptStart(id){
-    if(this.mode!=='ready'||(id!=='runway'&&id!=='air'))return false;
+    if(this.mode!=='ready'||(id!=='runway'&&id!=='air'&&id!=='merge'))return false;
     this.interceptStart=id;return true;
   }
   selectDuelAircraft(id){
     if(this.mode!=='ready'||!Object.hasOwn(DUEL_AIRFRAMES,id))return false;
     this.duelAircraft=id;return true;
+  }
+  selectRival(id){
+    if(this.mode!=='ready'||(id!=='series'&&!Object.hasOwn(RIVALS,id)))return false;
+    this.duelStyle=id==='series'?'series':'rival';
+    this.rivalChoice=id==='series'?null:id;
+    return true;
   }
   selectPatrolAircraft(id){
     if(this.mode!=='ready'||!Object.hasOwn(PATROL_AIRFRAMES,id))return false;
@@ -191,13 +232,15 @@ export class Flight {
     if(this.mode==='live')return;
     this.mode='ready';this.clear();this.emit('briefing');
   }
-  start(id=this.missionId) {
+  start(id=this.missionId,kind=this.op?.kind) {
+    if(kind)id='dogfight';
     if(!Object.hasOwn(MISSIONS,id))return false;
     const restartPlan=this.mode==='paused'&&id===this.missionId?this.weather?.plan:null;
     this.missionId=id;
     this.clear();this.alt=Math.max(this.alt,this.heightAt(this.x,this.z)+40);
     this.clearance=this.alt-this.cameraHeightAt(this.x,this.z);
     this.mode='live';
+    if(kind)setup(this,kind);
     if(id==='intercept')beginIntercept(this);
     else if(id==='desert')beginGroundRaid(this);
     else if(id==='night'){
@@ -216,8 +259,10 @@ export class Flight {
         this.duelAirframe=DUEL_AIRFRAMES[this.duelAircraft];
         this.rockets=this.duelAirframe.rockets;this.flares=this.duelAirframe.flares;
       }
-      this.spawnWave();
+      if(kind!=='race'&&kind!=='sos')this.spawnWave();
+      else this.rockets=this.rounds=0;
     }
+    loadRack(this);
     // An airborne start can already be supersonic. Emit a boom only on a crossing.
     trackMach(this,this.speed,sortieAltitude(this));
     this.weather?.start(id,this.yaw,restartPlan,id==='night'?this.reconSettings.weather:'forecast',sortieAltitude(this));
@@ -246,9 +291,12 @@ export class Flight {
   spawnWave(){
     const duel=this.missionId==='dogfight';
     clearEnemyGuns(this);
-    this.waveTime=0;this.between=0;this.fireWait=this.carrier?4.5:duel?3.9-this.wave*.55:6.8-this.wave*.65;
+    this.waveTime=0;this.between=0;this.fireWait=this.carrier?4.5:6.8-this.wave*.65;
     this.rearPressure=0;this.sixWarning=false;this.resetLock();
-    this.bots=Array.from({length:this.mission.stages[this.wave]},(_,i)=>this.carrier?newPatrolContact(this,i):newOpponent(this,i));
+    const count=this.op?.size||(this.op?.kind==='endless'?Math.min(4,1+Math.floor((this.op.round-1)/3)):this.mission.stages[this.wave]);
+    this.bots=Array.from({length:count},(_,i)=>this.carrier?newPatrolContact(this,i):newOpponent(this,i));
+    if(this.op)arrange(this);
+    if(duel)this.fireWait=this.bots[0].pilot.attackDelay;
     const leader=this.bots.find(b=>b.runner);
     if(leader){
       const leg=1820-this.wave*150,course=leader.heading;
@@ -287,13 +335,16 @@ export class Flight {
     this.emit('fireOut');return true;
   }
   tapRestart(now=this.time){
-    if(this.mode!=='live'||this.escape||this.wingLoss||this.engineState!=='off')return false;
+    if(this.mode!=='live'||this.escape||this.wingLoss||this.engineState!=='off'||!this.powerFactor||!this.systems.fuel)return false;
     const interval=now-this.restartTapAt;
     if(interval<0||interval>.5){this.restartTapAt=now;return false;}
     this.restartTapAt=-Infinity;this.engineState='starting';this.engineClock=0;
     this.emit('engineStart');return true;
   }
   advanceEngine(dt){
+    const s=this.systems;
+    s.fuel=Math.max(0,s.fuel-dt*(s.leaks[0]+s.leaks[1]));
+    if(!s.fuel||!this.powerFactor){this.engineState='off';this.thrust=0;this.boost=false;return;}
     if(this.engineState==='starting'){
       this.engineClock+=dt;
       if(this.engineClock>=1){
@@ -352,8 +403,8 @@ export class Flight {
       !this.raid?.director&&!this.pointerAim&&!manualPitch&&Math.abs(this.keyPull)<.10&&Math.abs(this.touchStick?.y??0)<.04;
     const [left,right]=this.scars,wear=Math.min(1,(left+right)/100);
     // Gradually reduce response. Keep the landing assist available on a damaged jet.
-    const authority=1-.27*wear;
-    if(!landing)side=side*authority+(right-left)*.0012;
+    const authority=1-.27*wear-(Math.max(left,right)>=49?.21:0);
+    if(!landing)side=side*authority*(this.systems.fin?.78:1)+(right-left)*.0012+(this.systems.fin?.042*Math.sin(this.time*2):0);
     advanceAirframe(this,dt,side,vertical*(1-.15*wear),aileron*this.controlTuning.roll*authority,lever!==null&&keyboardBoost?1:lever,
       levelFlight?this.levelAssist:0,pathControl);
     if(!this.flapsExtended&&this.flapAngle>=8){this.flapsExtended=true;this.emit('flapDown');}
@@ -427,7 +478,7 @@ export class Flight {
       if(!p.visible || p.range>range || distance>radius)continue;
       const sight={bot:b,dx,dy,distance};
       if(following)tracked=sight;
-      if(!forGun&&b.role==='bomber'&&distance<1.38)priority=sight;
+      if(!forGun&&b.role==='bomber'&&distance<(this.profile==='arcade'?1.85:1.38))priority=sight;
       if(distance<best){best=distance;result=sight;}
     }
     return priority??tracked??result;
@@ -492,25 +543,28 @@ export class Flight {
     if(!this.rockets){this.emit('denied');this.emit('info',['Ракеты закончились · E — пулемёт','Missiles depleted · E for gun']);return false;}
     if(!this.night&&(!b||(!radarTarget&&(this.lockId!==b.id||this.lock<this.lockSeconds))||this.terrainBetween(this,b))){
       this.emit('denied');
-      const beyond=this.raid&&this.raid.bomber.range>this.airframe.engagementRange;
+      const beyond=this.raid&&this.raid.bomber.range>this.arcadeReach;
       const reason=radarTarget?['Цель закрыта рельефом','Target behind terrain']:
         beyond?['Цель вне зоны пуска · смотри отметку АВАКС','Target out of range · check the AWACS fix']:
           ['Подведи цель к меткам и дождись захвата · '+this.lockSeconds+' с','Keep the target in the ring to lock · '+this.lockSeconds+' s'];
       this.emit('info',reason);
       return false;
     }
-    const remaining=this.night?this.rockets-this.launches%this.rockets:this.rockets;
-    const station=missileStation(this.modelId,remaining);
-    if(this.night&&this.lastLaunch&&this.time-this.lastLaunch.launchedAt<(station?.internal ? .82 : .23))return false;
-    if(!this.night)this.rockets--;
+    if(this.time<this.nextShotAt||!this.station)return false;
+    const card=this.shotCard,station=takeStation(this);
+    this.nextShotAt=this.time+shotDelay(card,station.internal);
     this.launches++;
     if(b)b.claimed=true;
-    const side=this.night?Math.sign(station?.x||1):this.rockets%2?1:-1, cs=Math.cos(this.yaw),sn=Math.sin(this.yaw);
-    const {missileSpeed=1,missileTurn=1,missileLife=4.6}=this.equipment??{};
+    const side=Math.sign(station.x||1),cs=Math.cos(this.yaw),sn=Math.sin(this.yaw);
+    const corridor=this.raid&&!this.recovery;
+    const missileSpeed=this.lesson?1:card.pace*(corridor?1.28:1);
+    const missileTurn=this.lesson?1:card.agility;
+    const missileLife=this.lesson?5.2:card.life*(corridor?1.83:1);
+    const protectedRoll=card.bonus+(radarTarget?.id===b?.id&&radarTarget?.id!=null?.19:0);
     const shot={target:b,x:this.x+side*5*cs+4*sn,z:this.z-side*5*sn+4*cs,alt:this.alt-2,
       heading:this.yaw,pitch:this.pitch-.045,speed:178*PLAYER_MISSILE_SPEED*missileSpeed,topSpeed:218*PLAYER_MISSILE_SPEED*missileSpeed,
       turn:missileTurn,age:0,life:missileLife,radarTrack:Boolean(b&&station?.type.radarTap),
-      free:this.night,history:[],sampleIn:0,station,launchedAt:this.time};
+      free:this.night,history:[],sampleIn:0,station,card,guard:protectedRoll,launchedAt:this.time};
     this.missiles.push(shot);this.lastLaunch=shot;
     if(b&&!this.ground){
       if(b.role==='bomber'){if(b.decoys>0&&!b.defenseWait)b.reactAt=.37;}else if(!b.training)markIncoming(this,b);
@@ -519,7 +573,8 @@ export class Flight {
   }
   shedPursuer(b,decoy=false){
     for(const m of this.missiles){
-      if(m.target!==b||(decoy&&m.radarTrack))continue;
+      if(m.target!==b)continue;
+      if(decoy&&!b.training&&this.random()<(m.guard??0))continue;
       m.free=true;m.life=Math.min(m.life,m.age+1);m.target=null;
     }
     b.claimed=decoy&&this.missiles.some(m=>m.target===b);
@@ -573,7 +628,7 @@ export class Flight {
     const live=[];
     for(const m of this.missiles){
       m.age+=dt;
-      if(m.age>=m.life&&!(m.radarTrack&&m.target&&!m.free)){
+      if(m.age>=m.life){
         if(m.target){m.target.claimed=false;this.emit('miss',m.target);}
         continue;
       }
@@ -585,7 +640,7 @@ export class Flight {
           this.emit('cobraEvade',target);
         }else if(aim.range<(this.ground?7:12)){
           this.missileHits++;
-          if(this.ground){target.claimed=false;strikeTarget(this,target,this.strikeFrame.missileDamage,'missile');}
+          if(this.ground){target.claimed=false;strikeTarget(this,target,m.card?.bonus??this.strikeFrame.missileDamage,'missile');}
           else this.destroy(target,'missile');
           if(this.recovery)return;
           continue;
@@ -593,12 +648,10 @@ export class Flight {
           const yaw=angleDiff(aim.bearing,m.heading),up=aim.elev-m.pitch;
           const crossing=target.state==='evade' && aim.range<96 && Math.abs(target.lastTurn)>.70
             && Math.abs(angleDiff(target.heading,m.heading))>.78 && Math.abs(yaw)>.11;
-          if(m.radarTrack&&m.age>.38){
-            m.heading=aim.bearing;m.pitch=aim.elev;
-          }else if(!m.radarTrack&&m.age>.35&&(Math.abs(yaw)>1.52||crossing)&&this.bots.includes(target)){
+          if(m.age>.35&&(Math.abs(yaw)>1.52||crossing&&(m.turn??1)<1)&&this.bots.includes(target)){
             target.claimed=false;m.free=true;m.target=null;m.life=m.age+.8;this.emit('miss',target);
           }else{
-            const turn=(m.radarTrack?4.2:target.state==='evade'?1.18:2.55)*(m.turn??1);
+            const turn=(target.state==='evade'?1.49:2.55)*(m.turn??1);
             m.heading+=clamp(yaw,-turn*dt,turn*dt);m.pitch+=clamp(up,-turn*dt,turn*dt);
           }
         }
@@ -612,17 +665,20 @@ export class Flight {
       live.push(m);
     }
     this.missiles=live;
+    for(const m of live)if(m.target&&!m.free)m.target.claimed=true;
   }
   launchThreat(b,kind){
     const aim=relativeTo(this,b),duration=clamp(aim.range/77,2.45,4.15)+(this.profile==='arcade'?.65:0);
     const lateral=(b.x-this.x)*Math.cos(this.trackYaw)-(b.z-this.z)*Math.sin(this.trackYaw);
     const rack=missileStation(b.model,b.enemyRockets??(2-(b.shotsFired??0)%2));
     b.shotsFired=(b.shotsFired??0)+1;
+    const card=cardFor(rack?.type),warningTime=b.training?duration:duration*clamp(1.18-.18*card.pace,.92,1.08);
     const t={x:b.x,z:b.z,alt:b.alt,heading:aim.bearing,pitch:aim.elev,speed:98,sourceId:b.id,station:rack,
-      duration,ttl:duration,age:0,evade:0,evadeSide:Math.abs(lateral)>5?-Math.sign(lateral):this.lastSide,kind,
+      duration:warningTime,ttl:warningTime,card,age:0,evade:0,evadeSide:Math.abs(lateral)>5?-Math.sign(lateral):this.lastSide,kind,
       free:false,training:Boolean(b.training),history:[],sampleIn:0};
     this.threats.push(t);if(b.enemyRockets!==undefined)b.enemyRockets--;
-    b.attackWait=(b.patrol?12.5:b.pilot?7.5+b.pilot.attackDelay:10)+this.random()*4;this.emit('warning',b);
+    b.attackWait=b.duelist?b.pilot.reset+this.random()*1.25:(b.patrol?12.5:b.pilot?7.5+b.pilot.attackDelay:10)+this.random()*4;
+    this.emit('warning',b);
     if(this.flareCover>0)this.divert(t,'flare');
     return t;
   }
@@ -666,7 +722,7 @@ export class Flight {
     const lateral=(t.x-this.x)*Math.cos(this.yaw)-(t.z-this.z)*Math.sin(this.yaw);
     this.lastHitSide=Math.sign(lateral)||1;
     const heavy=cause!=='tracers'&&cause!=='airGun';
-    if(!heavy)this.scars[this.lastHitSide>0?1:0]+=before-this.hull;
+    if(this.hull)this.damageSystems(this.lastHitSide,before-this.hull);
     this.damageFlash=heavy?1:Math.max(this.damageFlash,.37);
     if(heavy&&this.hull>0&&this.hull<=55)this.igniteEngine();
     this.emit('damage',{side:this.lastHitSide,amount:before-this.hull,fatal:this.hull===0,cause,
@@ -680,8 +736,8 @@ export class Flight {
     this.fireWait-=dt;
     if(!this.ground&&this.fireWait<=0&&!this.airBurst&&!this.threats.some(t=>!t.free)){
       let shooter=null,best=-Infinity;
-      for(const b of this.bots){const score=attackScore(this,b);if(score>best){best=score;shooter=b;}}
-      if(shooter){this.fireWait=(shooter.patrol?11:6.6-this.wave*.65)+this.random()*2;this.launchThreat(shooter);}
+      for(const b of this.bots){if(b.paired)continue;const score=attackScore(this,b);if(score>best){best=score;shooter=b;}}
+      if(shooter){this.fireWait=shooter.duelist?shooter.pilot.reset:(shooter.patrol?11:6.6-this.wave*.65)+this.random()*2;this.launchThreat(shooter);}
     }
     const active=[];
     for(const t of this.threats){
@@ -717,7 +773,7 @@ export class Flight {
     this.threats=active;
   }
   finish(won,cause=''){
-    if(won&&!this.night){
+    if(won&&!this.night&&!((this.op?.size||this.op?.kind==='race')&&!this.recovery)){
       if(!this.recovery){clearEnemyGuns(this);beginRecovery(this,FIELD,DESERT_STRIP);return;}
       if(this.recovery.phase!=='complete')return;
     }
@@ -749,7 +805,7 @@ export class Flight {
     this.advanceEngine(dt);
     if(this.mode!=='live'||this.escape)return;
     if(this.recovery)updateRecovery(this);
-    const before=this.ground||this.bots.length||this.airTracers.length?{x:this.x,z:this.z,alt:this.alt}:null;
+    const before=this.op||this.ground||this.bots.length||this.airTracers.length?{x:this.x,z:this.z,alt:this.alt}:null;
     const oldSpeed=this.speed;
     this.movePlayer(dt,keys);
     if(dt>0)this.accel=approach(this.accel,(this.speed-oldSpeed)/dt,3.4,dt);
@@ -767,6 +823,10 @@ export class Flight {
     if(this.recovery){
       updateRecovery(this);this.damageFlash=Math.max(0,this.damageFlash-dt*1.5);return;
     }
+    if(this.op){
+      tickOps(this,dt,before);
+      if(this.mode!=='live'||this.recovery||['race','sos'].includes(this.op.kind))return;
+    }
     if(this.carrier&&this.carrier.state!=='contact'){
       if(this.carrier.state==='departed'&&this.time>=this.carrier.patrolAt){
         this.carrier.state='contact';this.spawnWave();this.emit('patrolContact');
@@ -775,7 +835,7 @@ export class Flight {
     if(this.carrier)rotatePatrolPass(this);
     if(this.lesson)moveDrone(this,dt);
     else if(this.raid){advanceIntercept(this,dt);if(this.mode!=='live')return;}
-    else for(const b of this.bots)flyOpponent(this,b,dt);
+    else for(const b of this.bots)if(!b.paired)flyOpponent(this,b,dt);
     for(const b of this.bots){
       const metres=this.raid?sortieAltitude({alt:b.alt,raid:this.raid}):b.alt*METRES_PER_UNIT;
       if(trackMach(b,b.speed*9,metres)){
@@ -808,10 +868,16 @@ export class Flight {
     if(this.between>0){
       this.between-=dt;
       if(this.between<=0){
-        if(this.wave===this.mission.stages.length-1)this.finish(true);
+        if(this.op?.kind==='endless'){
+          const n=++this.op.round;this.wave=Math.min(2,Math.floor((n-1)/2));
+          this.hull=Math.min(100,this.hull+Math.max(10,36-n));this.scars=[0,0];
+          this.systems={engines:[100,100],fuel:100,leaks:[0,0],bus:0,fin:false};
+          this.engineState='running';this.rockets=this.duelFrame.rockets;this.flares=this.duelFrame.flares;
+          this.rounds=240;this.reload=0;loadRack(this);this.spawnWave();this.emit('wave');
+        }else if(this.op?.size||this.wave===this.mission.stages.length-1)this.finish(true);
         else{
           const duel=this.missionId==='dogfight';
-          this.wave++;this.rockets=duel?Math.max(3,this.duelFrame.rockets):Math.min(6,this.rockets+4);
+          this.wave++;this.rockets=duel?this.duelFrame.rockets:Math.min(6,this.rockets+4);loadRack(this);
           this.flares=duel?this.duelFrame.flares:Math.min(6,this.flares+3);
           this.rounds=240;this.reload=0;this.hull=Math.min(100,this.hull+15);this.spawnWave();this.emit('wave');
         }

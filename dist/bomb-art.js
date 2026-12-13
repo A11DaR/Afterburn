@@ -1,5 +1,5 @@
 import {clamp,project,TAU} from './geometry.js?v=camera-4';
-import {drawMissileBurst} from './impact-art.js';
+import {drawMissileBurst} from './impact-art.js?v=embers-67';
 
 function drawFallingBomb(c,v,cam,bomb){
   const p=project(bomb,cam,v);

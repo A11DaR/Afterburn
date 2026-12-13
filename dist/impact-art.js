@@ -1,5 +1,5 @@
 // The little cel drawings use the same integer pixels as the aircraft art.
-function cel(rows, inks) {
+export function cel(rows, inks) {
   const runs = [];
   for (let y = 0; y < rows.length; y++) {
     const row = rows[y];
@@ -12,7 +12,7 @@ function cel(rows, inks) {
   return { w: Math.max(...rows.map(row => row.length)), h: rows.length, runs, bitmap: null };
 }
 
-function stamp(ctx, sprite, x, y, width, height) {
+export function stamp(ctx, sprite, x, y, width, height) {
   const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
   const l = Math.round(x - w / 2), top = Math.round(y - h / 2);
   if (!sprite.bitmap) {

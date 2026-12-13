@@ -1,6 +1,6 @@
-import {drawInterceptContact} from './intercept-art.js?v=pilot-54';
+import {drawInterceptContact} from './intercept-art.js?v=damage-68';
 import {clamp} from './geometry.js?v=camera-4';
-import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=tomcat-50';
+import {TOMCAT_MAX_SWEEP} from './patrol-airframes.js?v=damage-68';
 
 const scenes={
   intercept:{sky:['#19283d','#6f596a','#eda372','#edbf90'],sun:[.855,.235,.047,'#ffe0a7'],horizon:.59,
@@ -217,20 +217,20 @@ function paintSurface(c,w,h,mode,scene,time){
   }
 }
 
-function paintAircraft(c,w,h,scene,mode,id,time,reduced,compact){
-  const tight=w/h<1.07,scale=Math.min(w*(compact?.149:.241),h*.46)*(id==='f14'?.91:1);
-  const x=w*(compact?.835:tight?.67:.74),y=h*(compact?.44:tight?.15:.42);
-  const attitude=.29+.11*Math.sin(time*.38),aspect=.49+.35*Math.sin(time*.24);
+function paintAircraft(c,w,h,scene,mode,id,time,reduced,compact,rival){
+  const tight=w/h<1.07,scale=Math.min(w*(compact?.32:.39),h*.61)*(id==='f14'?.91:1);
+  const x=w*(tight?.52:compact?.64:.585),y=h*(tight?.39:.388);
+  const attitude=.29+.095*Math.sin(time*.38),aspect=.73+.26*Math.sin(time*.24);
   const night=mode==='night';
-  const wing=mode==='dogfight'?'su35':mode==='desert'?'su25':mode==='patrol'?'f18':null;
+  const wing=mode==='dogfight'?(rival??'su27'):mode==='desert'?'su25':mode==='patrol'?'f18':null;
   if(wing){
     const pace=mode==='dogfight'?1:.43,delta=Math.sin(time*.39*pace);
-    drawInterceptContact(c,x+w*(compact?.067+delta*.021:.105+delta*.042),y-h*.143+Math.cos(time*.38)*h*.032,scale*.46,
+    drawInterceptContact(c,x+w*(compact?.18+delta*.021:.19+delta*.042),y-h*.163+Math.cos(time*.38)*h*.032,scale*.36,
       mode==='dogfight'?-1.80+delta*.20:aspect+.08,-.11,wing,.22,{time,reduced,powered:true});
   }
   drawInterceptContact(c,x+Math.sin(time*.43)*w*(compact?.012:.023),y+Math.sin(time*.32)*h*.028,scale,aspect,
     .22*Math.sin(time*.45),id,attitude,{time,reduced,night,dayLights:!night,powered:true,boost:night||mode==='intercept',throttle:593,
-      wingFlex:.031+.016*Math.sin(time*.63),aileronAngle:7*Math.cos(time*.45),elevatorAngle:5*Math.sin(time*.39),
+      vector:id==='su57'&&!reduced?{pitch:.14*Math.sin(time*.94),yaw:.12*Math.cos(time*.84),roll:.075*Math.sin(time*1.2)}:null,wingFlex:.031+.016*Math.sin(time*.63),aileronAngle:7*Math.cos(time*.45),elevatorAngle:5*Math.sin(time*.39),
       gear:0,wingSweep:TOMCAT_MAX_SWEEP*(reduced?.32:.50+.43*Math.sin(time*.53))});
 }
 
@@ -242,12 +242,12 @@ export class HangarScene{
   resize(){
     const {clientWidth,clientHeight}=this.canvas;
     if(!clientWidth||!clientHeight)return;
-    const w=this.mobile?clamp(Math.round(clientWidth*.42),176,428):clamp(Math.round(clientWidth*.55),238,740);
+    const w=this.mobile?clamp(Math.round(clientWidth*.62),210,512):clamp(Math.round(clientWidth*.72),280,880);
     const h=Math.round(w*clientHeight/clientWidth);
     if(w===this.canvas.width&&h===this.canvas.height)return;
     this.canvas.width=w;this.canvas.height=h;this.sky=null;this.previous=null;this.last=-Infinity;
   }
-  draw(now,mode,id,day=false){
+  draw(now,mode,id,day=false,rival=null){
     if(day)mode='coast';
     const {canvas,c}=this,scene=scenes[mode];
     if(!scene)return;
@@ -259,8 +259,8 @@ export class HangarScene{
         this.previous=texture(w,h);this.previous.getContext('2d').drawImage(canvas,0,0);this.changedAt=now;
       }
       this.mode=mode;this.clouds=makeClouds(w,h,scene);this.sky=makeSky(w,h,scene,mode);this.ridges=makeRidges(w,h,scene,mode);
-    }else if(this.id===id&&reduced===this.reduced&&(reduced||now-this.last<1000/(this.mobile?18:25)))return;
-    this.id=id;this.reduced=reduced;this.last=now;
+    }else if(this.id===id&&this.rival===rival&&reduced===this.reduced&&(reduced||now-this.last<1000/(this.mobile?18:25)))return;
+    this.id=id;this.rival=rival;this.reduced=reduced;this.last=now;
     const time=reduced?0:now/1000;
     c.imageSmoothingEnabled=false;c.drawImage(this.sky,0,0);
     paintClouds(c,w,this.clouds,time);
@@ -268,7 +268,7 @@ export class HangarScene{
       c.drawImage(layer,Math.round(-extra+Math.sin(time*.16+i*.4)*extra*(.10+i*.14)),0);
     }
     paintSurface(c,w,h,mode,scene,time);
-    paintAircraft(c,w,h,scene,mode,id,time,reduced,this.mobile&&w/h>1.33);
+    paintAircraft(c,w,h,scene,mode,id,time,reduced,this.mobile&&w/h>1.33,rival);
     if(this.previous){
       const fade=clamp(1-(now-this.changedAt)/510,0,1);
       if(fade&&!reduced){c.globalAlpha=fade*fade;c.drawImage(this.previous,0,0);c.globalAlpha=1;}

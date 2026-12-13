@@ -1,4 +1,4 @@
-import {DYNAMICS} from './airframe-dynamics.js?v=tomcat-50';
+import {DYNAMICS} from './airframe-dynamics.js?v=felon-65';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {approach,clamp} from './geometry.js?v=camera-4';
 
@@ -66,6 +66,6 @@ export function interceptorForces(p,dt,q,density,lever=null,tune=DYNAMICS[p.mode
   const floor=a.thrustFloor??.11;
   const lapse=floor+(1-floor)*density**.65;
   const demand=a.maxThrust*lapse*(.13+.55*clamp((p.throttle-210)/546,0,1)+(p.boost?.32:0));
-  p.thrust=approach(p.thrust,demand*(p.engineFire?.48:1),tune.spool,dt);
+  p.thrust=approach(p.thrust,demand*(p.powerFactor??1)*(p.engineFire?.48:1),tune.spool,dt);
   return p.thrust*Math.cos((p.aoa-3.4)*Math.PI/180)-drag;
 }

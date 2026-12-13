@@ -1,9 +1,9 @@
 import {chaseView} from './chase-camera.js?v=tomcat-50';
 import {bailout} from './ejection.js?v=pilot-54';
-import {drawPilot} from './pilot-art.js?v=pilot-54';
+import {drawPilot,orbitAt} from './pilot-art.js?v=damage-68';
 import {clamp,project} from './geometry.js?v=camera-4';
-import {cockpitPoint,drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=pilot-54';
-import {drawMissileBurst} from './impact-art.js';
+import {previewAxes,cockpitPoint,drawInterceptorJet,drawInterceptContact,contactAxes} from './intercept-art.js?v=damage-68';
+import {drawMissileBurst} from './impact-art.js?v=embers-67';
 
 const sat=x=>clamp(x,0,1);
 const ease=x=>{const a=sat(x);return a*a*(3-2*a);};
@@ -54,27 +54,10 @@ function smoke(c,at,age,scale,compact){
   c.restore();
 }
 
-export function drawSkinStrike(c,v,jet,fx,reduced){
-  const side=fx.side,t=fx.age/fx.ttl;
-  const [xAxis,,forward]=jet?.viewAxes??[];
-  const x=jet?jet.x+jet.span*(side*.33*xAxis[0]-.1*forward[0]):v.cx+side*v.w*.38;
-  const y=jet?jet.y+jet.span*(side*.33*xAxis[1]-.1*forward[1]):v.h*.60;
-  const size=jet?.span??v.h*.43;
-  c.save();c.globalAlpha*=1-t;
-  if(fx.torn&&jet)chip(c,x+side*t*size*.39,y+t*t*size*.65,size*.103,side*t*5);
-  for(let i=0;i<(reduced?3:8);i++){
-    const t0=Math.max(0,t-.22),speed=(.07+.21*random(i))*size;
-    const dx=side*(.83-random(i+fx.seed)),dy=random(i+3)-.34;
-    line(c,x+speed*t0*dx,y+speed*t0*(dy+.41*t0),x+speed*t*dx,y+speed*t*(dy+.41*t),
-      i%2?'#fff2b4':'#ff9132',i%2?1:1.65);
-  }
-  c.restore();
-}
-
 // Debris keeps the original contact's position and orientation, independently
 // of the game object removed from the opponent list on the impact tick.
 export function drawFallingContact(c,cam,v,fx,ground,compact,reduced){
-  const b=fx.anchor,t=fx.age,side=b.side||1;
+  const b=fx.anchor,t=Math.max(0,fx.age-(fx.delay??0)),side=b.side||1;
   const sn=Math.sin(b.heading),cs=Math.cos(b.heading);
   const travel=u=>b.speed*(1-Math.exp(-u*.76))/.76;
   const location=u=>({x:b.x+sn*travel(u),z:b.z+cs*travel(u),
@@ -83,14 +66,14 @@ export function drawFallingContact(c,cam,v,fx,ground,compact,reduced){
   const size=clamp(v.f*(b.model==='bomber'?57:28)*(b.scale??1)/Math.max(12,p.range),7,226);
   const radius=clamp(v.f*(b.weapon==='gun'?13:20)/Math.max(12,impact.range),12,98);
   if(p.depth>3&&wreck.alt>=ground(wreck.x,wreck.z)&&p.x>-250&&p.x<v.w+250){
-    c.save();c.globalAlpha*=sat((fx.ttl-t)*1.8);
-    smoke(c,u=>project(location(u),cam,v),t,size,compact);
+    c.save();c.globalAlpha*=sat((fx.ttl-fx.age)*1.8);
+    if(t>0)smoke(c,u=>project(location(u),cam,v),t,size,compact);
     const pose={...wreck,heading:b.heading+side*t*.15,bank:b.bank+t*side*(reduced?.42:1.86),pitch:b.pitch-.67*t};
     drawInterceptContact(c,p.x,p.y,size,0,0,b.model,0,{viewAxes:contactAxes(pose,cam),
       powered:false,scars:b.scars,breakup:t*(b.weapon==='gun'?.79:1.25),compact:true,reduced});
     c.restore();
   }
-  if(impact.depth>1){
+  if(impact.depth>1&&fx.age>=(fx.delay??0)){
     drawMissileBurst(c,impact.x,impact.y,radius,t/1.67,fx.seed,reduced);
     embers(c,impact.x,impact.y,radius,t,side,compact);
   }
@@ -124,9 +107,9 @@ export function escapeView(p,v,reduced,mobile){
   const rise=k*(9*aim-3*drift),travel=k*e.pace*13*(1-Math.exp(-t*.75));
   const x=p.x+Math.sin(p.yaw)*travel,z=p.z+Math.cos(p.yaw)*travel;
   const alt=Math.max(p.alt+rise,p.cameraHeightAt(x,z)+3);
-  const pitch=k*(.115*aim-.146*phase(t,1.45,3.83)+.044*Math.sin(t*1.62)*drift);
+  const pitch=k*(.165*aim-.156*phase(t,1.45,3.83)+.048*Math.sin(t*1.62)*drift);
   const anchor={x,z,alt,yaw:p.yaw,pitch,pathPitch:pitch,bank:0,baseBank:0,speed:p.speed,modelId:p.modelId};
-  const chase=chaseView(anchor,v,p.cameraHeightAt,true,0,1.01+k*(.22*aim+.24*drift),0,mobile);
+  const chase=chaseView(anchor,v,p.cameraHeightAt,true,0,orbitAt(e,reduced),0,mobile);
   chase.subject={x,z,alt,heading:p.yaw,pitch:clamp(e.pitch,-.43,.43)-.18*aim,
     bank:e.roll+.39*e.side*aim};
   return chase;
@@ -150,7 +133,7 @@ function releaseGlass(c,p,jet,socket,ax,ay,span,night,compact,reduced){
   const x=ax-span*(.42*t+.34*t*t),y=ay+span*(-.63*kick+.37*t*t);
   const size=span/(1+t*.46);
   c.save();c.globalAlpha*=sat((1.69-t)*2.6);
-  c.translate(x,y);c.rotate(-t*(reduced?1.2:4.47));
+  c.translate(x,y);
   if(p.modelId==='bomber'){
     const a=size*.062;
     face(c,'#263e4d',-a,-a*.46,a,-a*.46,a*.85,a*.4,-a,a*.3);
@@ -158,8 +141,12 @@ function releaseGlass(c,p,jet,socket,ax,ay,span,night,compact,reduced){
   }else{
     // Reuse only the detached mesh section. Its pivot follows the actual
     // cockpit, including the long canopies and swept-wing aircraft.
-    drawInterceptorJet(c,{...jet,x:-socket.x*size,y:-socket.y*size,span:size,
-      powered:false,glassOnly:true,night,compact,reduced},p.modelId);
+    const spin=t*(reduced?.48:3.9),blend=phase(t,0,.24);
+    const rotated=previewAxes(orbitAt(p.escape,reduced)+spin*.73,.24-spin,-spin*.47,{});
+    const axes=jet.viewAxes.map((v,i)=>v.map((n,j)=>mix(n,rotated[i][j],blend)));
+    const pivot=cockpitPoint(p.modelId,axes);
+    drawInterceptorJet(c,{...jet,viewAxes:axes,x:-pivot.x*size,y:-pivot.y*size,span:size,
+      powered:false,pixel:true,glassOnly:true,night,compact,reduced},p.modelId);
     if(!reduced&&t<1.15){
       const glint=Math.pow(Math.max(0,Math.cos(t*12-2.8)),6);
       c.globalAlpha*=glint;
@@ -195,18 +182,20 @@ export function drawEscape(c,v,jet,p,night,compact,reduced){
   const socket=cockpitPoint(p.modelId,jet.viewAxes);
   const start={x:v.cx+Math.min(span*.21,v.w*.09),y:v.h*.534};
   const rise=1-Math.exp(-elapsed*4.4);
-  const seatOut=phase(t,bailout.detach,1.99);
+
   const full=phase(t,bailout.inflate,bailout.open);
   const drift=phase(t,2.65,bailout.safe);
   const follow=phase(t,.39,1.55);
-  const zoom=phase(t,.37,1.43);
+  const zoom=phase(t,.29,1.13);
   const crosswind=e.wind*.077*drift;
   // Absorb the opening shock at the end of the line stretch, then damp it.
   const u=Math.max(0,t-2.68),snap=Math.sin(9*u)*Math.exp(-u*2.7);
   const offset=.021*k*Math.sin(t*2.56+e.seed)*full;
-  const px=mix(start.x,v.cx,follow)+h*(crosswind+offset-.041*rise*(1-follow));
-  const py=start.y+h*(-.218*rise+.269*phase(t,.7,2.39)+.055*full+.06*drift-k*.046*snap);
-  const pilotSize=h*(.00218+.00273*zoom-.00177*phase(t,1.71,2.94)-.00026*drift);
+  // Leave room on the left for the debrief when the sequence ends.
+  const reframe=phase(t,3.6,bailout.safe)*Math.min(v.w*.17,Math.max(0,v.w*.46-h*.39));
+  const px=mix(start.x,v.cx,follow)+reframe+h*(crosswind+offset-.041*rise*(1-follow));
+  const py=start.y+h*(-.159*rise+.115*phase(t,.45,1.28)+.188*phase(t,1.56,2.69)+.075*phase(t,1.48,1.88)*(1-phase(t,2,2.50))+.039*full+.023*drift-k*.034*snap);
+  const pilotSize=h*(.063+.253*zoom-.179*phase(t,1.39,2.65)-.009*drift);
   const away=Math.max(0,t-.24);
   const path=age=>{
     const a=Math.max(0,age-.24);
@@ -220,7 +209,7 @@ export function drawEscape(c,v,jet,p,night,compact,reduced){
     c.save();c.translate(origin.x,origin.y);c.rotate(bank);
     c.globalAlpha*=sat((3.46-away)*1.9);
     drawInterceptorJet(c,{...jet,x:-socket.x*size,y:-socket.y*size,span:size,scars:p.scars,wingSweep:p.wingSweep,
-      gear:p.gearPose,ejected:true,rounds:p.rockets,showMounts:true,powered:p.enginePowered,night,compact,
+      gear:p.gearPose,ejected:true,pixel:true,vector:p.vector,rackMask:p.rackMask,rounds:p.rockets,showMounts:true,powered:p.enginePowered,night,compact,
       onFire:e.burning,reduced,throttle:p.throttle,time:p.time+t,dayLights:true,flapAngle:p.flapAngle},p.modelId);
     // Dark well stays on the abandoned aircraft.
     const a=size*.054;
@@ -229,8 +218,7 @@ export function drawEscape(c,v,jet,p,night,compact,reduced){
     c.restore();
   }
   launchCloud(c,e.seed,h,t,origin,{x:px,y:py},night,compact,reduced);
-  const pose=clamp(Math.sin(e.roll),-1,1)*.33*(1-seatOut);
-  drawPilot(c,px,py,pilotSize,e,pose,night,compact,reduced);
+  drawPilot(c,v,px,py,pilotSize,e,night,compact,reduced);
   releaseGlass(c,p,jet,socket,start.x,start.y,span,night,compact,reduced);
   c.restore();
 }

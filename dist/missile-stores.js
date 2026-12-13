@@ -1,4 +1,4 @@
-import {fleetModels} from './fleet-models.js?v=fleet-52';
+import {fleetModels} from './fleet-models.js?v=felon-65';
 import {clamp} from './geometry.js?v=camera-4';
 
 // Game-model dimensions. Fin outlines run from the engine (0) to the nose (1).
@@ -30,7 +30,8 @@ export const missileStations={
   f16:[...pair(aim9m,.93,.014,-.28),...pair(aim9m,.59,-.069,-.067)],
   f15c:[...pair(aim120,.52,-.073,.047),...pair(aim120,.24,-.143,.35),...pair(aim120,.25,-.158,-.42)],
   mig25:[...pair(r40,.52,-.043,.10),...pair(r40,.80,-.057,-.17)],
-  f22:[...pair(aim120,.081,-.124,.10),...pair(aim120,.15,-.124,.08),...pair(aim120,.028,-.124,.12)],
+  su57:[...pair(r73,.126,-.131,.09),...pair(r77,.079,-.134,.065),...pair(r77,.025,-.135,.074)],
+  f22:[...pair(aim9x,.081,-.124,.10),...pair(aim120,.15,-.124,.08),...pair(aim120,.028,-.124,.12)],
   f35:[...pair(aim120,.13,-.161,.095),...pair(aim120,.042,-.164,.23)],
   a10:[...pair(agm65,.70,-.13,.03),...pair(agm65,.51,-.103,.035),...pair(agm65,.91,-.103,.035)],
   su25:[...pair(kh25,.55,-.121,.018),...pair(kh25,.78,-.102,-.052)],
@@ -43,7 +44,7 @@ export const missileStations={
 // remodel cannot leave floating props. Keep the fixed centre and bay slots.
 function fitArt(id,m,i){
   const air=fleetModels[id],centre=id==='f14'||id==='bomber'||id==='f15c'&&i>=2;
-  const internal=id==='f22'||id==='f35',tip=(id==='f18'||id==='f16')&&i<2;
+  const internal=id==='f22'||id==='f35'||id==='su57',tip=(id==='f18'||id==='f16')&&i<2;
   if(internal)return;
   if(!centre&&air){
     const edge=air.wing,half=Math.max(...edge.map(p=>p[0]));
@@ -83,7 +84,7 @@ export function missileStation(model,count){
   const stations=missileStations[model];
   if(!stations||!count)return null;
   const slot=Math.min(stations.length,count)-1;
-  return {...stations[slot],slot,internal:model==='f22'||model==='f35'};
+  return {...stations[slot],slot,internal:model==='f22'||model==='f35'||model==='su57'};
 }
 
 const smooth=t=>{const x=clamp(t,0,1);return x*x*(3-2*x);};

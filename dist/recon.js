@@ -1,10 +1,10 @@
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
-import {PATROL_AIRFRAMES,scheduledSweep} from './patrol-airframes.js?v=tomcat-50';
-import {INTERCEPTORS} from './intercept.js?v=rescue-53';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=rescue-53';
-import {missileStations} from './missile-stores.js?v=rescue-53';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=aces-66';
+import {PATROL_AIRFRAMES,scheduledSweep} from './patrol-airframes.js?v=damage-68';
+import {INTERCEPTORS} from './intercept.js?v=damage-68';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=felon-65';
+import {missileStations} from './missile-stores.js?v=felon-65';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
-import {flightDensity} from './interceptor-physics.js?v=tomcat-50';
+import {flightDensity} from './interceptor-physics.js?v=damage-68';
 import {FREE_FLIGHT_WEATHER} from './weather.js?v=free-flight-35';
 
 export const RECON_ALTITUDE={min:300,max:10000,step:100};
@@ -27,7 +27,7 @@ export const RECON_AIRFRAMES={
     liftSpeed:398,liftSlope:.321,energyDrag:.91,spool:1.12,stall:23.6},
   f35:{...DUEL_AIRFRAMES.f22,name:'F-35I',call:'ADIR',handling:1.05,liftSpeed:397,rollAuthority:1.03,cruise:413,
     liftSlope:.309,energyDrag:1.125,enginePower:1.075,spool:.94,stall:21.3},
-  ...INTERCEPTORS,
+  mig25:INTERCEPTORS.mig25,f15c:INTERCEPTORS.f15c,
   ...STRIKE_AIRFRAMES,
   bomber:{...flanker,name:'Бомбардировщик',call:'HEAVY',handling:.55,rollAuthority:.57,liftSpeed:365,
     liftSlope:.291,stall:17,energyDrag:1.26,enginePower:.95,spool:.64,cruise:337}
@@ -35,7 +35,7 @@ export const RECON_AIRFRAMES={
 
 export function beginRecon(p){
   const id=p.nightAircraft,frame=RECON_AIRFRAMES[id];
-  p.airframe=INTERCEPTORS[id]??null;
+  p.airframe=DUEL_AIRFRAMES[id]?null:INTERCEPTORS[id]??null;
   p.strikeFrame=STRIKE_AIRFRAMES[id]??null;
   if(!p.airframe&&!p.strikeFrame)p.duelAirframe=frame;
   p.x=550;p.z=95;

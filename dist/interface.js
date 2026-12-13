@@ -11,7 +11,7 @@ export const tr=(ru,en)=>language==='en'?en:ru;
 export const decimal=(number,places=1)=>number.toFixed(places).replace('.',tr(',','.'));
 
 const aviationNames={
-  'МиГ-25':'MiG-25','Су-25':'Su-25','Су-27':'Su-27','Су-30СМ':'Su-30SM','Су-35':'Su-35',
+  'МиГ-25':'MiG-25','Су-25':'Su-25','Су-27':'Su-27','Су-30СМ':'Su-30SM','Су-35':'Su-35','Су-57':'Su-57',
   'Р-40':'R-40','Р-27':'R-27','Р-73':'R-73','Р-77-1':'R-77-1','Х-25МЛ':'Kh-25ML',
   'Южный пост':'South Outpost','Каменный проход':'Stone Pass','Сухое русло':'Dry Riverbed',
   'ПЕХОТА':'INFANTRY','ТАНК':'TANK','РАКЕТНАЯ УСТАНОВКА':'MISSILE SITE',

@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp} from './geometry.js?v=camera-4';
-import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=tomcat-50';
+import {densityRatio,sortieAltitude} from './interceptor-physics.js?v=damage-68';
 
 export const WHEEL_HEIGHT=2.5;
 const BELLY_HEIGHT=1.22;
@@ -84,10 +84,10 @@ function touchdownSpeed(p){
   return p.equipment?.approachSpeed??clamp((p.equipment?.liftSpeed??385)*.55,158,217);
 }
 
-export function beginRecovery(p,coast,desert){
+export function beginRecovery(p,coast,desert,emergency=false){
   const field=p.carrier?null:p.ground?runwayField(p,desert,false):runwayField(p,p.raid?.strip??coast,Boolean(p.raid));
-  p.recovery={field,phase:'inbound',join:false,assisted:false,gearSpeed:touchdownSpeed(p),
-    checkpointHull:p.hull,powerBias:0,catchUntil:0,rollSpeed:0,touchdown:null,wire:false};
+  p.recovery={field,emergency,phase:'inbound',join:false,assisted:false,gearSpeed:touchdownSpeed(p),
+    checkpointFuel:p.systems?.fuel,checkpointHull:p.hull,powerBias:0,catchUntil:0,rollSpeed:0,touchdown:null,wire:false};
   if(p.raid){p.raid.director=false;p.raid.onGround=false;p.raid.fix=null;}
   p.bots=[];p.exit=null;p.threats=[];p.missiles=[];p.between=0;p.sixWarning=false;p.rearPressure=0;
   p.limiterOff=false;p.cobraAt=-Infinity;
@@ -149,7 +149,7 @@ export function updateRecovery(p){
 
 export function toggleGear(p){
   if(p.mode!=='live'||p.wingLoss||!p.recovery||p.recovery.phase==='rollout')return false;
-  p.gearDown=!p.gearDown;
+  p.gearDown=!p.gearDown;p.recovery.manualUp=!p.gearDown;
   p.emit(p.gearDown?'gearDown':'gearUp');
   return true;
 }
@@ -200,7 +200,7 @@ export function approachControls(p,dt){
     Math.max(p.airframe&&height>365?cruise:r.gearSpeed+30,approachSpeed+(cruise-approachSpeed)*blend);
   const error=targetSpeed-p.speed;
   r.powerBias=clamp(r.powerBias+error*dt*.0006,-.36,.41);
-  if(!p.gearDown&&!catchUp&&final&&height<145&&p.speed<=r.gearSpeed+55)toggleGear(p);
+  if(!p.gearDown&&!r.manualUp&&!catchUp&&final&&height<145&&p.speed<=r.gearSpeed+55)toggleGear(p);
   const trim=p.airframe ? .04 : .17;
   const lever=clamp(trim+error*.021+r.powerBias,0,.77);
   return {steering,desiredRate,lever,brake:error<(p.braking?-12:-28),boost:catchUp};
@@ -240,7 +240,7 @@ export function touchLandingSurface(p,x,z,velocity,deck){
     p.emit('goAround',late?'late':wide?'wide':'fast');
     return true;
   }
-  const damage=Math.round(!gear?24+17*load:collapsed?16+29*(load-1.48):Math.max(0,load-1.09)*28);
+  const damage=Math.round(!gear?(r.emergency?10+14*load:24+17*load):collapsed?16+29*(load-1.48):Math.max(0,load-1.09)*28);
   const compression=clamp(.26+load*.58,.28,1);
   const side=Math.sign(p.bank)||Math.sign(crossSpeed)||1;
   r.touchdown={load,age:0,stroke,compression,peakCompression:compression,collapsed,fold:0,side,
@@ -310,7 +310,8 @@ export function retryApproach(p){
     wingLoss:null,wingStress:0,separation:0,aileronRate:0,coordinatedRate:0,freeBank:false,wingFlex:0,brakePose:0,burner:0,accel:0,highAoa:false,lowAltitude:false,groundWarning:false,bankWarning:false,
     gLoad:1,visionShade:0,stalled:false,damageFlash:0,terrainScrape:null,wingSweep:0,sweepMode:0,sweepTarget:0,sweepRate:0,slatAngle:0,roll:null,deathCause:'',hull:r.checkpointHull,
     engineState:'running',engineClock:0,thrust:9,throttle:315,manualThrottle:null,boost:false,braking:false,gearDown:true,gearPose:1});
-  Object.assign(r,{phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0,touchdown:null,wire:false});
+  if(p.systems)p.systems.fuel=r.checkpointFuel??100;
+  Object.assign(r,{manualUp:false,phase:'inbound',join:true,catchUntil:0,powerBias:0,rollSpeed:0,touchdown:null,wire:false});
   p.clearance=p.alt-p.heightAt(p.x,p.z);
   p.releasePilot();updateRecovery(p);p.emit('approachRetry');
   return true;

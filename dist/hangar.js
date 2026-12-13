@@ -1,15 +1,16 @@
-import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=tomcat-50';
-import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=pilot-54';
-import {RECON_AIRFRAMES} from './recon.js?v=rescue-53';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=cobra-44';
-import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=tomcat-50';
-import {INTERCEPTORS} from './intercept.js?v=rescue-53';
-import {STRIKE_AIRFRAMES} from './ground-raid.js?v=rescue-53';
-import {missileStations} from './missile-stores.js?v=rescue-53';
-import {Flight} from './flight.js?v=pilot-54';
+import {AIRCRAFT_DOSSIERS} from './aircraft-dossiers.js?v=felon-65';
+import {drawAircraftCard,drawInterceptContact} from './intercept-art.js?v=damage-68';
+import {RECON_AIRFRAMES} from './recon.js?v=damage-68';
+import {DUEL_AIRFRAMES} from './duel-airframes.js?v=aces-66';
+import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=damage-68';
+import {INTERCEPTORS} from './intercept.js?v=damage-68';
+import {STRIKE_AIRFRAMES} from './ground-raid.js?v=felon-65';
+import {CARDS,shotDelay} from './arcade-stores.js?v=felon-65';
+import {missileStations,missileStation} from './missile-stores.js?v=felon-65';
+import {Flight} from './flight.js?v=sound-70';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {angleDiff} from './geometry.js?v=camera-4';
-import {tr,flightName,interfaceLanguage} from './interface.js?v=free-flight-35';
+import {tr,flightName,interfaceLanguage} from './interface.js?v=felon-65';
 
 const ids=Object.keys(AIRCRAFT_DOSSIERS);
 const modeName=mode=>flightName(MISSIONS[mode].name);
@@ -100,6 +101,17 @@ function showGame(panel,id,record){
     [tr('Угол сваливания','Stall angle'),number(profile.stall)+'°'],
     [tr('Скорость на старте ночью','Night starting airspeed'),number(profile.cruise??profile.climbSpeed)+tr(' уз',' kt')]
   ],'hangar-readings'));
+  const internal=missileStation(id,1)?.internal;
+  const stores=[...new Set(missileStations[id].map(m=>m.type.name))];
+  panel.append(node('h4',tr('Роли ракет в игре','Missile roles in game')));
+  panel.append(readings(stores.map(name=>{
+    const card=CARDS[name],secs=n=>number(n)+tr(' с',' s');
+    const delay=tr('Пауза ','Delay ')+secs(shotDelay(card,internal));
+    const lock=card.style==='training'?'':tr('Захват ','Lock ')+secs(card.lock)+' · ';
+    return [flightName(name),copy(card.role),lock+delay];
+  }),'hangar-readings'));
+  panel.append(node('p',tr('Время и поведение условны. Если на борту несколько типов, нажми M или коснись названия ракеты.',
+    'Arcade timings and effects. With mixed stores, press M or tap the missile name to switch types.'),'hangar-note'));
   for(const mode of hangarModes(id)){
     const data=hangarLoadout(id,mode),night=mode==='night';
     const missiles=[...data.missiles].map(([type,count])=>(night?'':count+' × ')+flightName(type)).join(', ');
@@ -107,7 +119,7 @@ function showGame(panel,id,record){
       [tr('Ракеты','Missiles'),missiles,night?tr('Боезапас пополняется','Unlimited ammunition'):null],
       [tr('Боезапас пушки','Gun ammunition'),night?'∞':number(data.rounds)],
       [tr('Ловушки','Flares'),number(data.flares)],
-      [tr('Время захвата','Lock time'),night?tr('Свободный пуск','Free launch'):number(data.lock)+tr(' с',' s')],
+      [tr('Пуск','Launch'),night?tr('Свободный','Free'):tr('После захвата','After lock')],
       [tr('Радиус радара','Radar radius'),!night&&data.radar?number(data.radar)+tr(' иг. ед.',' game units'):null]
     ],'hangar-readings'));
   }

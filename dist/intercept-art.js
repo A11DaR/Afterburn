@@ -1,8 +1,8 @@
-import {fleetModels,fleetOutline} from './fleet-models.js?v=fleet-52';
-import {duct,paintFin,paintWing,airframeFinish} from './fleet-detail.js?v=fleet-52';
+import {fleetModels,fleetOutline} from './fleet-models.js?v=felon-65';
+import {duct,paintFin,paintWing,airframeFinish} from './fleet-detail.js?v=felon-65';
 import {drawEngineExhaust,drawNightNavigation} from './night-art.js?v=fleet-51';
 import {axesFor,cameraAxes,cross,dot,unit} from './geometry.js?v=camera-4';
-import {missileStations} from './missile-stores.js?v=rescue-53';
+import {missileStations} from './missile-stores.js?v=felon-65';
 import {missileFacets} from './missile-art.js?v=missiles-9';
 
 // Original low-poly sprites. X runs outwards along the right wing, Y up, Z forward.
@@ -39,7 +39,7 @@ designs.f14={skin:'a8b3b9',light:'e2e4da',shadow:'5c7181',accent:'ed9c42',nose:'
   gear:{nose:[-.067,.962],main:[-.091,-.192]}};
 const bodyLength={f35:1.04,bomber:1.34,f14:1,f16:1.24};
 const burnerTone={mig25:'blue',f15c:'orange',f18:'orange',f14:'orange',f16:'orange',f22:'blue',
-  f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
+  su57:'blue',f35:'blue',su27:'orange',su30:'blue',su35:'blue',escort:'blue'};
 // Broad paint shapes remain distinct on distant contacts.
 const wingPaint={
   f14:['849498','b3beb8'],bomber:['788987','b1b3a3']
@@ -60,7 +60,7 @@ const gunPorts={
   f18:{x:0,y:.144,z:1.13},f14:{x:-.080,y:.043,z:1.17},f16:{x:-.128,y:.106,z:.87},
   f22:{x:.221,y:.125,z:.56},f35:{x:-.216,y:.111,z:.64},
   f15c:{x:.155,y:.105,z:.69},mig25:{x:0,y:-.034,z:1.42},
-  su27:flankerGun,su30:flankerGun,su35:flankerGun,
+  su27:flankerGun,su30:flankerGun,su35:flankerGun,su57:flankerGun,
   a10:{x:.037,y:-.062,z:1.247},su25:{x:-.041,y:-.062,z:1.321},
   bomber:{x:0,y:-.078,z:1.105}
 };
@@ -323,7 +323,7 @@ function makeMesh(id,distant=false){
     }
   }
 
-  const hullSection=id==='f22'||id==='f35'?chine:smoothRound;
+  const hullSection=id==='f22'||id==='f35'||id==='su57'?chine:smoothRound;
   const hull=design.body.map(([z,rx,ry,y])=>ring(0,y,z,rx,ry,hullSection));
   const radomeRings=design.radomeRings??3;
   loft(hull.slice(0,radomeRings),design.nose);loft(hull.slice(radomeRings-1),design.skin);
@@ -377,7 +377,7 @@ function makeMesh(id,distant=false){
       dorsal([[s*.32,z],[s*.79,z-.03],[s*.76,z-.064],[s*.30,z-.043]],(design.paint??wingPaint[id])[0]);
     }
   }
-  const slatted=id==='f18'||isFlanker||id==='f22'||single;
+  const slatted=id==='f18'||isFlanker||id==='f22'||id==='su57'||single;
   const leadingFraction=x=>(x-wing[1][0])/(wing[2][0]-wing[1][0]);
   const slatFront=x=>slatted?lerp(wing[1][1],wing[2][1],leadingFraction(x)):.116-.3645*(x-.531);
   const slatHinge=x=>slatted?slatFront(x)-lerp(.061,.035,leadingFraction(x)):slatFront(x)-.055+.022*(x-.531);
@@ -663,7 +663,7 @@ function makeMesh(id,distant=false){
     loft([ring(x,y,z-.001,.022,.022),ring(x,y,z-.033,.030,.029),ring(x,y,z-.181,.034,.029)],'52615d');
     face(ring(x,y,z,.021,.021),'303a3b',BODY,[0,0,1]);
   }
-  if(id==='f22'||id==='f35'){
+  if(id==='f22'||id==='f35'||id==='su57'){
     face([[-.183,-.166,-.38],[.183,-.166,-.38],[.183,-.166,.56],[-.183,-.166,.56]],'19232b',BAY_DARK,[0,-1,0]);
     for(const side of [-1,1]){
       const part=side<0?BAY_LEFT:BAY_RIGHT;
@@ -767,6 +767,7 @@ function triangle(buf,a,b,c,colour){
     }
   }
 }
+export {triangle,palette,previewAxes};
 const edgeInk=palette('344650');
 function bendDegrees(degrees){
   if(Math.abs(degrees)<.06)return null;
@@ -834,6 +835,19 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const cg=Math.cos(retraction),sg=Math.sin(retraction);
   const flicker=!opts.onFire||opts.reduced?0:Math.sin(Math.floor((opts.time||0)*12)*2.1);
   const fireLength=.91+flicker*.087,tailZ=model.design.motor?.[3];
+  // Rotate only the exposed petals about the common collar. Keep the
+  // plume direction and the mesh on precisely the same hinge transform.
+  const vec=model.design.vector&&opts.vector;
+  const hingeZ=tailZ+.211;
+  const steer=(u,h,z)=>{
+    if(!vec||z>hingeZ||Math.abs(u)<.082||Math.abs(u)>.373||h>.108||h<-.193)return [u,h,z];
+    const side=u<0?-1:1,center=side*model.design.motor[0],y=model.design.motorY;
+    const x0=u-center,y0=h-y,z0=z-hingeZ;
+    const pitch=vec.pitch+side*vec.roll,yaw=vec.yaw;
+    const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
+    const back=z0*cp+y0*sp;
+    return [center+x0*cy+back*sy,y+y0*cp-z0*sp,hingeZ+back*cy-x0*sy];
+  };
   const door=(opts.bay??0)*1.37,cd=Math.cos(door),sd=Math.sin(door);
   const obscuredMount=slot=>lost&&Math.sign(model.stations[slot].x)===lost&&Math.abs(model.stations[slot].x)>.3;
   const detaches=part=>lost&&wingPart(part*lost);
@@ -845,7 +859,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
     (split>0&&part>=PYLON&&part<BAY_LEFT)||
     (split>1.16&&(wingPart(Math.abs(part))||Math.abs(part)===STABILATOR||part===TAIL||part===ELEVATOR))||
     (part===ENGINE_FIRE&&!opts.onFire)||(part===HOOK&&!opts.hook)||((part===NOSE_GEAR||part===MAIN_GEAR)&&gear<.01)||
-    (part>=STORE&&part<BAY_LEFT&&(opts.emptySlot===part-STORE||part-STORE>=(opts.rounds??0)||obscuredMount(part-STORE)))||
+    (part>=STORE&&part<BAY_LEFT&&(opts.emptySlot===part-STORE||(opts.rackMask==null?part-STORE>=(opts.rounds??0):!(opts.rackMask&(1<<(part-STORE))))||obscuredMount(part-STORE)))||
     (part>=PYLON&&part<STORE&&(!opts.showMounts||obscuredMount(part-PYLON)))||(part===BAY_DARK&&door<.015)||
     (age>1.3&&detaches(part));
   for(const part of model.parts)hiddenParts[part+PART_LIMIT]=hide(part);
@@ -857,6 +871,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   }
   for(let i=0;i<model.verts.length;i++){
     let [u,h,z,part]=model.verts[i];
+    if(opts.systems?.fin&&part===TAIL&&h>.21)h=.21+(h-.21)*.32+.024*Math.sin(51*z);
     if(hiddenParts[part+PART_LIMIT])continue;
     if(part===BAY_LEFT||part===BAY_RIGHT){
       const side=part===BAY_LEFT?-1:1,d=.188-u*side;
@@ -901,6 +916,7 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
       z=tailZ+offset*fireLength;
       if(!opts.reduced)h+=Math.sin(offset*13+(opts.time||0)*21)*offset*.027;
     }
+    if(vec&&part===BODY&&z<hingeZ)[u,h,z]=steer(u,h,z);
     z*=model.length;
     const px=center+unit*(u*ax[0]+h*ay[0]+z*az[0]),py=center+unit*(u*ax[1]+h*ay[1]+z*az[1]);
     l=Math.min(l,px);r=Math.max(r,px);t=Math.min(t,py);b=Math.max(b,py);
@@ -947,14 +963,28 @@ function paint(ctx,model,x,y,span,aspect,elevation,screenBank,opts={},fit=false)
   const at=(u,h,z)=>({x:x+span*.5*(u*ax[0]+h*ay[0]+z*model.length*az[0]),
     y:y+span*.5*(u*ax[1]+h*ay[1]+z*model.length*az[1])});
   // Let the airframe cover the plume from the nose. From behind, the lit exit sits over the nozzle.
+  const nozzlePoint=vec?(u,h,z)=>at(...steer(u,h,z)):at;
+  const running=opts.systems?model.nozzles.filter(([u])=>opts.systems.engines[u>0?1:0]>0):model.nozzles;
   const effects=opts.powered&&!fit,towardTail=-az[2];
   const exhaustInFront=towardTail>.12;
-  if(effects&&!exhaustInFront)drawEngineExhaust(ctx,at,model.nozzles,{...opts,span},model.burner);
-  ctx.save();ctx.imageSmoothingEnabled=span>=25;
+  if(effects&&!exhaustInFront)drawEngineExhaust(ctx,nozzlePoint,running,{...opts,span},model.burner);
+  ctx.save();ctx.imageSmoothingEnabled=span>=25&&!opts.pixel;
   ctx.drawImage(buf.canvas,l,t,w,h,Math.round(x+ox*factor),Math.round(y+oy*factor),Math.max(1,Math.round(w*factor)),Math.max(1,Math.round(h*factor)));
+  if(opts.systems&&span>60&&ay[2]>0){
+    const px=Math.max(1,Math.round(span/175));
+    for(const side of [-1,1]){
+      const n=Math.min(7,Math.ceil((opts.scars?.[side>0?1:0]||0)/8));
+      for(let j=0;j<n;j++){
+        const pt=at(side*(.072+.04*(j%3)),.098,-.41+j*.115);
+        const X=Math.round(pt.x),Y=Math.round(pt.y);
+        ctx.fillStyle='#a69d89';ctx.fillRect(X-px,Y-px,px*4,px*3);
+        ctx.fillStyle='#201f26';ctx.fillRect(X,Y,px*3,px*2);ctx.fillRect(X+px,Y-px,px,px*4);
+      }
+    }
+  }
   ctx.restore();
   if(effects){
-    if(exhaustInFront)drawEngineExhaust(ctx,at,model.nozzles,{...opts,span},model.burner,towardTail);
+    if(exhaustInFront)drawEngineExhaust(ctx,nozzlePoint,running,{...opts,span},model.burner,towardTail);
     if(opts.night||opts.dayLights){
       drawNightNavigation(ctx,at,flexedTip(model,opts),{...opts,span});
     }

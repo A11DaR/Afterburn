@@ -1,7 +1,7 @@
 import {land} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Flight,viewFor,relativeTo,LOCK_SECONDS} from '../dist/flight.js';
+import {Flight,viewFor,relativeTo} from '../dist/flight.js';
 import {FIELD,BORDER_SECONDS,levelAirfield,sortieAltitude,sortieClimbRate,localContact,availableTarget} from '../dist/intercept.js';
 
 import {KNOT,densityRatio} from '../dist/interceptor-physics.js';
@@ -12,7 +12,7 @@ levelAirfield(terrain);
 const at=(x,z)=>terrain[((Math.floor(z)&1023)<<10)+(Math.floor(x)&1023)];
 const idle=new Set(),power=new Set(['ShiftLeft']),takeoff=new Set(['ShiftLeft','KeyW']);
 const game=(id,profile,emit)=>{
-  const p=new Flight(emit,()=>.32);p.heightAt=at;p.setProfile(profile);p.selectInterceptor(id);p.start('intercept');return p;
+  const p=new Flight(emit,()=>.73);p.heightAt=at;p.setProfile(profile);p.selectInterceptor(id);p.start('intercept');return p;
 };
 function fly(p,seconds,keys=idle,hz=60){
   for(let i=0;i<Math.round(seconds*hz)&&p.mode==='live';i++)p.step(1/hz,keys,view);
@@ -40,7 +40,7 @@ function engage(p,profile){
         if(Math.abs(relativeYaw)>.025)keys.add(relativeYaw>0?'KeyD':'KeyA');
         if(Math.abs(aim.elev-p.pitch)>.02)keys.add(aim.elev>p.pitch?'KeyW':'KeyS');
       }
-      if(p.lockId===b.id&&p.lock===LOCK_SECONDS&&p.missile(view))firstLaunch??=aim.range;
+      if(p.lockId===b.id&&p.lock===p.lockSeconds&&p.missile(view))firstLaunch??=aim.range;
       if(p.speed>730&&aim.range<600)keys.add('KeyX');
     }
     p.step(1/60,keys,view);
@@ -109,7 +109,7 @@ for(const id of ['mig25','f15c']){
   }
   assert.ok(initial-minimum>75&&descended&&!pull.raid.qualified,'full-stick climb must run out of energy or turn back down');
 }
-for(const id of ['mig25','f15c'])for(const profile of ['arcade','classic']){
+for(const id of ['mig25','f15c','f22','su57'])for(const profile of ['arcade','classic']){
   const p=new Flight(()=>{},()=>.32);p.heightAt=at;p.setProfile(profile);p.selectInterceptor(id);
   assert.ok(p.selectInterceptStart('air'));p.start('intercept');
   const r=p.raid;

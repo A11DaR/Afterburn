@@ -1,18 +1,22 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
-import {DYNAMICS} from './airframe-dynamics.js?v=tomcat-50';
-import {DUEL_OPPONENTS} from './duel-airframes.js?v=cobra-44';
-import {botCobra,COBRA_DURATION,COBRA_PITCH} from './cobra.js?v=cobra-44';
+import {DYNAMICS} from './airframe-dynamics.js?v=felon-65';
+import {enterDuel,flyDuel} from './duel-ai.js?v=aces-66';
+import {DUEL_OPPONENTS,RIVALS,SERIES_PILOTS} from './duel-airframes.js?v=aces-66';
+import {botCobra,COBRA_DURATION,COBRA_PITCH} from './cobra.js?v=felon-65';
 
 export function newOpponent(game,slot) {
-  const duel=game.missionId==='dogfight';
+  const duel=game.missionId==='dogfight'&&!game.lesson;
   const arcade=game.profile==='arcade';
-  const angle=game.yaw+(duel?(arcade?[-.14,.46,-.67]:[-.17,.78,-1.03])[game.wave]:[arcade?.145:.001,.56,2.98,-.85,-2.57][slot]);
-  const distance=duel?(arcade?[225,173,145]:[133,112,96])[game.wave]:[arcade?315:225,275,176,308,227][slot];
+  const pilot=duel?(RIVALS[game.rival]??SERIES_PILOTS[game.wave]):null;
+  const side=duel&&game.random()<.5?-1:1;
+  const bearing=duel?side*(pilot.opening+(game.random()-.5)*.18):[arcade?.145:.001,.56,2.98,-.85,-2.57][slot];
+  const angle=game.yaw+bearing;
+  const distance=duel?(arcade?202:185)+game.random()*27:[arcade?315:225,275,176,308,227][slot];
   const x = game.x + Math.sin(angle)*distance, z = game.z + Math.cos(angle)*distance;
-  const heightOffset=duel?[3,10,-6][game.wave]:[2,34,21,48,-12][slot];
+  const heightOffset=duel?side*(pilot.height*.6+game.random()*15):[2,34,21,48,-12][slot];
   const alt=Math.max(game.heightAt(x,z)+22,game.alt+heightOffset+Math.tan(game.pitch)*distance*.8);
-  const heading=duel?angle+Math.PI+(game.wave===1?-.68:.54):game.yaw+[.012,-1.37,.18,1.54,-.4][slot];
+  const heading=duel?angle+Math.PI-side*(.35+game.random()*.36):game.yaw+[.012,-1.37,.18,1.54,-.4][slot];
   const b = {id:game.nextId++,slot,x,z,alt,heading,pitch:slot===0?game.pitch:0,bank:0,
     speed:slot===0?38:51, side:slot%2===0?1:-1, phase:game.random()*TAU,
     state:'approach',timer:slot===0?4.2:1.4+game.random()*1.5, goalHeading:heading,
@@ -21,11 +25,7 @@ export function newOpponent(game,slot) {
     reactAt:null, defenseWait:0, attackWait:2.5+game.random()*3.5,
     lastTurn:0,signal:0,aimTime:0};
   b.runner=!duel&&slot===0;b.duelist=duel;
-  if(duel){
-    b.slot=game.wave;b.state='pursue';b.timer=2.4;b.speed=48+game.wave*4;
-    b.pilot=DUEL_OPPONENTS[game.wave];b.model=b.pilot.id;
-    b.attackWait=b.pilot.attackDelay;b.decoys=b.pilot.decoys;b.enemyRockets=b.pilot.rounds;
-  }
+  if(duel)enterDuel(game,b,pilot,side);
   Object.assign(b,relativeTo(b,game));
   return b;
 }
@@ -88,7 +88,7 @@ function reconsider(game,b){
   const hurt=game.time-(b.hitAt??-Infinity)<.8;
   const slow=b.pilot&&b.speed<b.pilot.stall+6;
   if(!hurt&&!slow||game.time<(b.rethinkAt??0))return;
-  const turn=b.model==='su35'?1.15:b.model==='su30'?.9:.72;
+  const turn=b.model==='su57'?1.22:b.model==='su35'?1.15:b.model==='su30'?.9:.72;
   const duration=slow?2.9:b.hp<=25?3.3:1.55+game.random()*.75;
   b.side=Math.abs(b.bank)>.35?Math.sign(b.bank):game.random()<.5?-1:1;
   b.recoverUntil=game.time+duration;b.rethinkAt=b.recoverUntil+2;
@@ -97,8 +97,7 @@ function reconsider(game,b){
   if(hurt&&b.patrolLead&&game.patrolPass&&game.bots.length>1)game.patrolPass.until=game.time;
 }
 function chooseState(game,b) {
-  const overshoot=b.duelist&&b.range<160&&Math.abs(angleDiff(b.bearing+Math.PI,b.heading))>1.85;
-  if((b.range<(b.pilot?.extendAt??69)||overshoot)&&b.state!=='extend'){
+  if(b.range<(b.pilot?.extendAt??69)&&b.state!=='extend'){
     changeState(b,'extend',(b.pilot?.extendTime??2.2)+game.random(),b.heading+b.side*.35);return;
   }
   if(b.recoverUntil>game.time||b.timer>0 && b.range<515)return;
@@ -145,7 +144,8 @@ export function flyOpponent(game,b,dt) {
       if(b.claimed&&b.decoys>0&&!closingShot(game,b,b.patrol?110:129)){
         b.reactAt=.10;
       }else if(b.claimed){
-        changeState(b,'evade',(b.pilot?.breakTime??1.85)+.55,b.heading+b.side*1.95);
+        if(b.duel&&b.alt-game.heightAt(b.x,b.z)<44)b.duel.vertical=1;
+        changeState(b,'evade',(b.pilot?.breakTime??1.85)+(b.duel?.08:.55),b.heading+b.side*1.95);
         b.defenseWait=3;b.signal=1.15;
         if(b.decoys>0){
           b.decoys--;game.shedPursuer(b,true);game.emit('botFlare',b);
@@ -157,21 +157,21 @@ export function flyOpponent(game,b,dt) {
   if (!cobra&&(b.state!=='evade' || b.timer<=0)){
     if(b.runner&&game.exit)b.state='egress';
     else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
-    else chooseState(game,b);
+    else if(!b.duel)chooseState(game,b);
   }
   if(b.cobraPass&&(b.state!=='extend'||b.timer<=0))b.cobraPass=null;
   const cobraPass=b.cobraPass;
   let desired=b.goalHeading, targetAlt=b.cruiseAlt, speed=41+game.wave*2, turn=.67;
-  if(b.state==='egress'&&game.exit){
+  if(b.duel&&!cobraPass){
+    ({desired,targetAlt,speed,turn}=flyDuel(game,b,dt));
+  }else if(b.state==='egress'&&game.exit){
     desired=Math.atan2(game.exit.x-b.x,game.exit.z-b.z)+.028*Math.sin(game.waveTime*.45);
     targetAlt=b.cruiseAlt;speed=39+game.wave*4;turn=.68;
   }else if(b.patrol&&(b.state==='approach'||b.state==='pursue')){
     desired=towardsPlayer;targetAlt=game.alt+(b.slot===0?0:b.side*4);
     speed=clamp(game.speed/9+5+(b.range-140)*.085,45,76);turn=.56;
   }else if(b.state==='pursue'){
-    const lead=b.duelist?clamp((b.range-62)*.18,0,49)*(.42+.28*b.slot):0;
-    const followX=game.x+Math.sin(game.trackYaw)*lead,followZ=game.z+Math.cos(game.trackYaw)*lead;
-    desired=b.range>275||!lead?towardsPlayer:Math.atan2(followX-b.x,followZ-b.z);
+    desired=towardsPlayer;
     targetAlt=game.alt+12+7*Math.sin(game.time*.51+b.phase);
     speed=clamp(game.speed/9+(b.range-130)*.12,32,77);turn=.84;
   }else if(b.state==='flank'){
@@ -192,13 +192,12 @@ export function flyOpponent(game,b,dt) {
   const flight=b.pilot??(b.role==='escort'?DUEL_OPPONENTS[1]:null);
   if(flight){speed+=flight.pace;turn*=flight.turn;}
   if(b.model==='su27'&&b.state==='extend')speed+=5;
-  if(b.model==='su30'&&b.state==='flank')targetAlt+=21*Math.sin(game.waveTime*.63+b.phase);
-  if(b.model==='su35'&&b.state==='pursue')targetAlt+=12*Math.sin(game.waveTime*.97+b.phase);
+  if(!b.duel&&b.model==='su30'&&b.state==='flank')targetAlt+=21*Math.sin(game.waveTime*.63+b.phase);
   if(!cobra&&!cobraPass&&b.state!=='egress'){
     // Personal space and altitude changes keep groups from overlapping.
     if(b.recoverUntil>game.time&&b.state==='extend'){
       targetAlt=b.alt-(b.speed<37?11:2);speed=69;
-    }else if(b.state==='flank'||b.state==='extend'){
+    }else if(!b.duel&&(b.state==='flank'||b.state==='extend')){
       const swing=Math.sin(game.time*.62+b.phase);
       targetAlt+=(b.model==='su30'?24:b.model==='su35'?17:10)*swing;
       desired+=.19*Math.sin(game.time*.87+b.phase);

@@ -4,9 +4,9 @@ import {AIRCRAFT_DOSSIERS} from '../dist/aircraft-dossiers.js';
 import {drawInterceptContact,drawCockpitAft,engineOutlets,planform,wingtip,wheelContacts} from '../dist/intercept-art.js';
 
 import {drawSupportF35} from '../dist/support-f35.js';
-import {fleetModels} from '../dist/fleet-models.js?v=fleet-52';
+import {fleetModels} from '../dist/fleet-models.js?v=felon-65';
 
-const ids=['f16','f35','f18','f22','f15c','su27','su30','su35','mig25','a10','su25'];
+const ids=['f16','f35','f18','f22','f15c','su27','su30','su35','su57','mig25','a10','su25'];
 let raster,frames=0;
 globalThis.OffscreenCanvas=class{
   constructor(width,height){this.width=width;this.height=height;}
@@ -87,4 +87,4 @@ for(const size of [29,63,166])for(const rear of [false,true]){
   drawSupportF35(ctx,{x:215.5,y:153.5,span:size,...pose});
   assert.equal(raster.hash,expected);
 }
-console.log('Eleven fleet models. Verified proportions, shadows, rear views, control surfaces and',frames,'raster frames.');
+console.log('Twelve fleet models. Verified proportions, shadows, rear views, control surfaces and',frames,'raster frames.');

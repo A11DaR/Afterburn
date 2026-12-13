@@ -11,6 +11,7 @@ export function clearEnemyGuns(game){
 }
 
 function gunScore(game,jet){
+  if(jet.paired)return -Infinity;
   if(jet.training||jet.role==='bomber'||jet.role==='escort'&&!jet.defending||jet.occluded||
     jet.state==='evade'||jet.state==='extend'||jet.patrol&&(jet.state==='flank'||jet.patrolLead===false))return -Infinity;
   const aim=relativeTo(game,jet);

@@ -136,9 +136,9 @@ contact.range=450;
 assert.deepEqual(frames.map(p=>localContact(p,contact)),[false,false,true]);
 contact.occluded=true;
 assert.ok(frames.every(p=>!localContact(p,contact)));
-assert.ok(viper.lockSeconds<hornet.lockSeconds&&hornet.lockSeconds<raptor.lockSeconds);
-assert.ok(viper.equipment.missileTurn>hornet.equipment.missileTurn);
-assert.ok(raptor.equipment.missileSpeed>hornet.equipment.missileSpeed);
+assert.ok(hornet.lockSeconds<viper.lockSeconds&&viper.lockSeconds<raptor.lockSeconds);
+assert.ok(hornet.shotCard.agility>viper.shotCard.agility&&viper.shotCard.cooldown<hornet.shotCard.cooldown);
+assert.ok(raptor.shotCard.pace>hornet.shotCard.pace);
 for(const plane of frames){
   plane.alt=400;plane.bots=[];plane.speed=480;
   for(let i=0;i<42;i++)plane.movePlayer(1/60,new Set(['ArrowRight']));
@@ -177,5 +177,5 @@ function flyMission(id,seed,aircraft='f18'){
   return id+(id==='dogfight'?' '+aircraft:'')+' '+p.kills+'/'+p.goal+' in '+p.time.toFixed(1)+' s';
 }
 console.log('Arcade flight, both camera pointers, training retries, continuous lock, flare and roll graduations passed.');
-console.log(flyMission('patrol',.29),...['f18','f16','f22'].map(id=>flyMission('dogfight',.29,id)));
+console.log(flyMission('patrol',.29),...['f18','f16','f22','su57'].map(id=>flyMission('dogfight',.29,id)));
 

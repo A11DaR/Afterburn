@@ -109,20 +109,6 @@ function mixNote(samples, note, seed) {
   }
 }
 
-function engineLoop(context) {
-  const count = RATE / 2, buffer = context.createBuffer(1, count, RATE);
-  const samples = buffer.getChannelData(0);
-  for (let i = 0; i < count; i++) {
-    const t = i / count;
-    // Each partial completes an integer number of cycles in this half-second loop.
-    const bass = triangleSample((26 * t + .25) % 1);
-    const buzz = triangleSample((53 * t + .25) % 1);
-    const rumble = .82 + .18 * triangleSample((4 * t + .25) % 1);
-    samples[i] = quantize((.105 * bass + .045 * buzz) * rumble);
-  }
-  return buffer;
-}
-
 export function createChipBank(context) {
   const bank = new Map();
   for (const [id, notes] of Object.entries(effects)) {
@@ -143,6 +129,5 @@ export function createChipBank(context) {
     }
     bank.set(id, buffer);
   }
-  bank.set('engineLoop', engineLoop(context));
   return bank;
 }

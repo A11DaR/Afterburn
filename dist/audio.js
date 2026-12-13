@@ -1,15 +1,14 @@
-import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=desert-10';
-import {createChipBank} from './chip.js?v=sky-fx-45';
-import {FlightMusic} from './music.js?v=smooth-14';
+import {Soundscape,tension} from './flight-sound.js?v=sound-70';
+import {Intercom,exchange} from './comms.js?v=sound-70';
+import {WARNINGS,WarningQueue,warningClip} from './warnings.js?v=sound-70';
+import {createChipBank} from './chip.js?v=sound-70';
+import {FlightMusic} from './music.js?v=sound-70';
 import {gameAsset} from './game-assets.js?v=smooth-14';
 
 const CHIP_NAMES={dodged:'dodge',cobraEvade:'dodge',cobra:'roll',botFlare:'decoy',wingmateCrash:'enemyMissileImpact',wingmateFlare:'decoy',
   rangeImpact:'enemyMissileImpact',radarTap:'track1',radarLock:'locked'};
 const CHIP_INTERVAL={gun:.06,enemyArmorHit:.11,denied:.30,acquire:.34,lockBreak:.27,boost:.4,brake:.36,skim:12,menuSelect:.10,flapDown:.5,flapUp:.5};
-const strikeEngines={
-  a10:{pitch:39,span:44,noise:174,hiss:305,rpm:.59,rpmSpan:.52,chip:.15,roar:.128,twin:.42,twinRatio:1.065},
-  su25:{pitch:62,span:78,noise:375,hiss:620,rpm:.91,rpmSpan:.80,chip:.23,roar:.10,twin:.26,twinRatio:1.16}
-};
+const defaults={engine:.84,fx:.77,music:.59,radio:.91,voice:1,pilot:.86};
 
 function localVoice(synth,language,failed,preferredOnly){
   if(!synth||!window.SpeechSynthesisUtterance)return null;
@@ -30,33 +29,44 @@ function localVoice(synth,language,failed,preferredOnly){
 
 export class Radio {
   constructor() {
+    this.levels={...defaults};this.external=false;this.comms=new Intercom(this);
     this.enabled=true;this.musicEnabled=true;this.language='en';
     try{
       this.enabled=localStorage.getItem('afterburn-audio')!=='off';
       this.musicEnabled=localStorage.getItem('afterburn-music')!=='off';
-      if(localStorage.getItem('afterburn-warning-language')==='ru')this.language='ru';
+      const pinned=localStorage.getItem('afterburn-warning-language');
+      this.pinnedLanguage=pinned==='ru'||pinned==='en';
+      this.language=(pinned||localStorage.getItem('afterburn-interface'))==='ru'?'ru':'en';
+      const saved=JSON.parse(localStorage.getItem('afterburn-mix-70')||'{}');
+      for(const k of Object.keys(defaults))if(Number.isFinite(saved[k]))this.levels[k]=Math.max(0,Math.min(1,saved[k]));
     }catch{}
-    this.live=false;this.engineAudible=true;this.musicTrack='flight';this.nightOverride=null;this.warning=null;this.queue=new WarningQueue();
+    this.live=false;this.musicTrack='flight';this.nightOverride=null;this.warning=null;this.queue=new WarningQueue();
     this.playingChips=new Set();this.lastChip=new Map();
     this.voices=new Map();this.failedVoices=new Set();
     globalThis.speechSynthesis?.getVoices();
   }
   voiceBuffer(w) {
-    const path=warningClip(w,this.language);
+    return this.loadClip(warningClip(w,this.language));
+  }
+  loadClip(path) {
     if(!this.voices.has(path)){
-      const buffer=fetch(gameAsset(path)).then(r=>r.ok?r.arrayBuffer():null)
+      const buffer=fetch(globalThis.afterburnGameAssets?gameAsset(path):gameAsset(path)+'?v=sound-70').then(r=>r.ok?r.arrayBuffer():null)
         .then(bytes=>bytes?this.ctx.decodeAudioData(bytes):null).catch(()=>null);
       this.voices.set(path,buffer);
+      buffer.then(clip=>{if(!clip&&this.voices.get(path)===buffer)this.voices.delete(path);});
     }
     return this.voices.get(path);
   }
   warmVoices() {
     for(const w of WARNINGS)if(w.urgent)this.voiceBuffer(w);
   }
-  setLanguage(language) {
+  setLanguage(language,pin=true) {
     if(!['ru','en'].includes(language)||this.language===language)return;
-    this.stopWarning();this.queue.reset();this.language=language;
-    try{localStorage.setItem('afterburn-warning-language',language);}catch{}
+    this.comms.reset();this.stopWarning();this.queue.reset();this.language=language;
+    if(pin){
+      this.pinnedLanguage=true;
+      try{localStorage.setItem('afterburn-warning-language',language);}catch{}
+    }
     if(this.enabled&&this.ctx)this.warmVoices();
   }
   activate() {
@@ -65,45 +75,51 @@ export class Radio {
       if(!this.ctx){
         const Context=window.AudioContext||window.webkitAudioContext;if(!Context)return;
         this.ctx=new Context();const a=this.ctx;
-        this.output=a.createGain();this.output.gain.value=.52;this.output.connect(a.destination);
+        const limiter=a.createDynamicsCompressor();
+        limiter.threshold.value=-7;limiter.knee.value=6;limiter.ratio.value=10;limiter.attack.value=.004;limiter.release.value=.19;
+        this.output=a.createGain();this.output.gain.value=.74;this.output.connect(limiter);limiter.connect(a.destination);
         this.effects=a.createGain();this.effects.connect(this.output);
-        this.music=new FlightMusic(a,this.output);
+        this.cabin=a.createBiquadFilter();this.cabin.type='lowpass';this.cabin.Q.value=-2;
+        this.shell=a.createGain();this.shell.connect(this.cabin);this.cabin.connect(this.effects);
+        this.setCamera(this.external,true);
+        this.bus={};
+        for(const [key,level] of Object.entries(this.levels)){
+          const channel=a.createGain();channel.gain.value=level;
+          channel.connect(['engine','fx'].includes(key)?this.shell:key==='pilot'?this.effects:this.output);
+          this.bus[key]=channel;
+        }
+        this.music=new FlightMusic(a,this.bus.music);
         this.music.setNightOverride(this.nightOverride);
         this.music.setTrack(this.musicTrack);
         this.chips=createChipBank(a);
-        this.chipEngineGain=a.createGain();this.chipEngineGain.gain.value=0;this.chipEngineGain.connect(this.effects);
-        this.chipEngine=a.createBufferSource();this.chipEngine.buffer=this.chips.get('engineLoop');
-        this.chipEngine.loop=true;this.chipEngine.connect(this.chipEngineGain);this.chipEngine.start();
         this.warmVoices();
         this.noise=a.createBuffer(1,a.sampleRate*2,a.sampleRate);
         const data=this.noise.getChannelData(0);
         for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-        this.engine=a.createGain();this.engine.gain.value=0;this.engine.connect(this.effects);
-        const source=a.createBufferSource();source.buffer=this.noise;source.loop=true;
-        const filter=a.createBiquadFilter();filter.type='lowpass';filter.frequency.value=270;filter.Q.value=.58;
-        this.engineFilter=filter;source.connect(filter);filter.connect(this.engine);source.start();
+        this.scene=new Soundscape(a,this.noise,this.bus.engine,this.bus.pilot);
+        const source=a.createBufferSource();source.buffer=this.noise;source.loop=true;source.start();
         const wind=a.createBiquadFilter();wind.type='bandpass';wind.frequency.value=1050;wind.Q.value=.65;
         this.groundRush=a.createGain();this.groundRush.gain.value=0;
-        source.connect(wind);wind.connect(this.groundRush);this.groundRush.connect(this.effects);
+        source.connect(wind);wind.connect(this.groundRush);this.groundRush.connect(this.bus.fx);
         this.weatherFilter=a.createBiquadFilter();this.weatherFilter.type='bandpass';this.weatherFilter.Q.value=.68;
         this.weatherGain=a.createGain();this.weatherGain.gain.value=0;
-        source.connect(this.weatherFilter);this.weatherFilter.connect(this.weatherGain);this.weatherGain.connect(this.effects);
-        this.turbine=a.createOscillator();this.turbine.type='sine';this.turbine.frequency.value=57;
-        const base=a.createGain();base.gain.value=.28;this.turbine.connect(base);base.connect(this.engine);this.turbine.start();
-        this.twin=a.createOscillator();this.twin.type='triangle';this.twin.frequency.value=65;
-        this.twinGain=a.createGain();this.twinGain.gain.value=0;
-        this.twin.connect(this.twinGain);this.twinGain.connect(this.engine);this.twin.start();
+        source.connect(this.weatherFilter);this.weatherFilter.connect(this.weatherGain);this.weatherGain.connect(this.bus.fx);
       }
       if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
       this.flight(this.live);
-    }catch{/* A silent flight remains playable when Web Audio is unavailable. */}
+    }catch(error){
+      this.ctx?.close?.().catch(()=>{});
+      this.ctx=this.scene=this.bus=this.output=this.shell=this.music=null;
+      this.voices.clear();
+      console.warn('Afterburn audio unavailable',error);
+    }
   }
   toggle() {
     this.enabled=!this.enabled;
     try{localStorage.setItem('afterburn-audio',this.enabled?'on':'off');}catch{}
-    if(this.enabled)this.activate();else{this.stopWarning();this.stopChips();}
+    if(this.enabled)this.activate();else{this.comms.reset();this.stopPreview();this.stopWarning();this.stopChips();}
     this.queue.reset();
-    if(this.output)this.output.gain.setTargetAtTime(this.enabled ? .52:0,this.ctx.currentTime,.022);
+    if(this.output)this.output.gain.setTargetAtTime(this.enabled ? .74:0,this.ctx.currentTime,.022);
     this.flight(this.live);
   }
   toggleMusic() {
@@ -122,49 +138,75 @@ export class Radio {
     this.live=live;
     this.music?.setPlaying(live&&this.enabled&&this.musicEnabled);
     if(!live||!this.enabled){
+      this.comms.reset();this.scene?.quiet();
       this.groundRush?.gain.setTargetAtTime(0,this.ctx.currentTime,.05);
       this.weatherGain?.gain.setTargetAtTime(0,this.ctx.currentTime,.06);
       this.thunderVoice?.stop();this.thunderVoice=null;
     }
-    const audible=live&&this.enabled&&this.engineAudible;
-    if(this.engine)this.engine.gain.setTargetAtTime(audible ? .085:0,this.ctx.currentTime,.09);
-    if(this.chipEngineGain)this.chipEngineGain.gain.setTargetAtTime(audible ? .30:0,this.ctx.currentTime,.04);
+  }
+  setCamera(external,force=false){
+    if(this.external===external&&!force)return;
+    this.external=external;
+    if(!this.shell)return;
+    const t=this.ctx.currentTime;
+    this.cabin.frequency.setTargetAtTime(external?17800:1470,t,.085);
+    this.shell.gain.setTargetAtTime(external?1:.54,t,.07);
+  }
+  mix(key,value){
+    if(!(key in defaults))return;
+    this.levels[key]=Math.min(1,Math.max(0,value));
+    this.bus?.[key].gain.setTargetAtTime(this.levels[key],this.ctx.currentTime,.04);
+    if(!value&&key==='radio')this.comms.reset();
+    if(!value&&key==='voice')this.stopWarning();
+    try{localStorage.setItem('afterburn-mix-70',JSON.stringify(this.levels));}catch{}
+  }
+  resetMix(){for(const [key,v] of Object.entries(defaults))this.mix(key,v);}
+  preview(id,inside,kind='engine'){
+    if(!this.scene||!this.enabled||this.live)return;
+    this.stopPreview();
+    this.previewState={camera:this.external,kind};
+    const isMotor=kind==='engine',score=kind==='score';
+    const duration=score?9:kind==='breath'?5:3.6;
+    if(score){
+      this.music.setTrack('flight');this.music.reset();this.music.setPlaying(true);
+    }else this.setCamera(isMotor&&!inside);
+    const start=this.ctx.currentTime;
+    const tick=()=>{
+      const at=this.ctx.currentTime-start;
+      if(at>duration||this.live||!this.enabled){this.stopPreview();return;}
+      if(score){this.music.setTension(at<2.2||at>6.3?0:1);return;}
+      const power=Math.sin(Math.PI*at/duration)**2;
+      this.scene.update({modelId:id,enginePowered:isMotor,throttle:225+520*power,speed:120+525*power,
+        boost:power>.84&&!['a10','su25','bomber'].includes(id),gLoad:kind==='breath'&&at<3.3?7:1,
+        hull:kind==='wind'?32:100,lastHitSide:kind==='wind'?-1:0},isMotor&&!inside);
+    };
+    this.previewTimer=setInterval(tick,75);tick();
+  }
+  stopPreview(){
+    if(!this.previewState)return;
+    clearInterval(this.previewTimer);this.scene.quiet();
+    if(this.previewState.kind==='score'){
+      this.music.setPlaying(false);this.music.setTrack(this.musicTrack);this.music.reset();
+    }
+    this.setCamera(this.previewState.camera);this.previewState=null;this.previewEnded?.();
+  }
+  duck(){
+    const busy=!!this.warning||!!this.comms.open;
+    this.music?.setDucked(busy);
+    this.effects?.gain.setTargetAtTime(this.warning?.32:busy?.54:1,this.ctx.currentTime,busy?.023:.16);
   }
   engineSpeed(game) {
-    this.engineAudible=game.enginePowered;
-    if(!this.ctx||!this.live||!this.enabled)return;
-    const {speed,boost,clearance}=game;
+    if(!this.scene||!this.live||!this.enabled)return;
+    this.scene.update(game,this.external);
+    this.music.setTension(tension(game));
+    this.comms.tick(game);
+    const {speed,clearance}=game;
     const power=Math.max(0,Math.min(1,(speed-210)/540)),t=this.ctx.currentTime;
     const proximity=Math.max(0,Math.min(1,1-clearance/48));
     this.groundRush.gain.setTargetAtTime(.15*proximity**2*(.28+.72*power),t,.22);
     const {kind='clear',intensity=0,gust=0}=game.weather??{};
     this.weatherFilter.frequency.setTargetAtTime(390+(kind==='sand'?260:1760)*intensity,t,.24);
     this.weatherGain.gain.setTargetAtTime((kind==='sand'?.23:.19)*intensity+.22*gust,t,.18);
-    if(!this.engineAudible){
-      this.chipEngineGain.gain.setTargetAtTime(0,t,.10);
-      this.engine.gain.setTargetAtTime(0,t,.14);
-      return;
-    }
-    const sputter=game.engineFire?Math.max(0,Math.sin(t*20)+.35*Math.sin(t*33)):0;
-    const frame=strikeEngines[game.modelId];
-    if(frame){
-      const throttle=Math.max(0,Math.min(1,((game.throttle??400)-215)/425));
-      const rpm=frame.pitch+frame.span*throttle-sputter*9;
-      this.turbine.frequency.setTargetAtTime(rpm,t,.11);
-      this.twin.frequency.setTargetAtTime(Math.max(23,rpm*frame.twinRatio+(game.modelId==='a10'?4:11)),t,.10);
-      this.twinGain.gain.setTargetAtTime(frame.twin+throttle*.13,t,.10);
-      this.engineFilter.frequency.setTargetAtTime(frame.noise+frame.hiss*throttle+sputter*400,t,.10);
-      this.engine.gain.setTargetAtTime(frame.roar*(.58+.68*throttle)+sputter*.04,t,.11);
-      this.chipEngine.playbackRate.setTargetAtTime(frame.rpm+throttle*frame.rpmSpan-sputter*.08,t,.13);
-      this.chipEngineGain.gain.setTargetAtTime(frame.chip+throttle*.095,t,.12);
-      return;
-    }
-    this.twinGain.gain.setTargetAtTime(0,t,.08);
-    this.chipEngine.playbackRate.setTargetAtTime(.82+power*1.26+(boost ? .16 : 0)-sputter*.12,t,.12);
-    this.chipEngineGain.gain.setTargetAtTime(.28+power*.14+(boost ? .09 : 0),t,.12);
-    this.turbine.frequency.setTargetAtTime(42+power*78+(boost?9:0)-sputter*15,t,.14);
-    this.engineFilter.frequency.setTargetAtTime(185+power*530+(boost?155:0)+sputter*720,t,.12);
-    this.engine.gain.setTargetAtTime(.065+power*.052+(game.roll ? .024:0)+sputter*.045,t,.10);
   }
   thunder(){
     if(!this.enabled||!this.live||!this.noise||this.thunderVoice)return;
@@ -175,7 +217,7 @@ export class Radio {
     gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(.58,t+.13);
     gain.gain.exponentialRampToValueAtTime(.27,t+.65);gain.gain.exponentialRampToValueAtTime(.39,t+.84);
     gain.gain.exponentialRampToValueAtTime(.0001,t+2.5);
-    source.connect(filter);filter.connect(gain);gain.connect(this.effects);
+    source.connect(filter);filter.connect(gain);gain.connect(this.bus.fx);
     this.thunderVoice=source;
     source.onended=()=>{
       if(this.thunderVoice===source)this.thunderVoice=null;
@@ -183,7 +225,7 @@ export class Radio {
     };
     source.start(t);source.stop(t+2.52);
   }
-  tone(frequency,duration,level=.1,delay=0,type='sine',end=frequency,bus=this.effects) {
+  tone(frequency,duration,level=.1,delay=0,type='sine',end=frequency,bus=this.bus?.fx) {
     if(!this.enabled || !this.ctx)return;
     const a=this.ctx,t=a.currentTime+delay,o=a.createOscillator(),g=a.createGain();
     o.type=type;o.frequency.setValueAtTime(frequency,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+duration);
@@ -201,7 +243,7 @@ export class Radio {
     gain.gain.linearRampToValueAtTime(volume,t+.017);
     gain.gain.exponentialRampToValueAtTime(volume*.42,t+seconds*.51);
     gain.gain.exponentialRampToValueAtTime(.0001,t+seconds);
-    source.connect(filter);filter.connect(gain);gain.connect(this.effects);
+    source.connect(filter);filter.connect(gain);gain.connect(this.bus.fx);
     this.playingChips.add(source);
     source.onended=()=>{this.playingChips.delete(source);source.disconnect();filter.disconnect();gain.disconnect();};
     source.start(t);source.stop(t+seconds+.01);
@@ -212,7 +254,7 @@ export class Radio {
     const t=this.ctx.currentTime;
     if(t-(this.lastChip.get(name)??-Infinity)<(CHIP_INTERVAL[name]??0))return;
     this.lastChip.set(name,t);
-    const source=this.ctx.createBufferSource();source.buffer=buffer;source.connect(this.effects);
+    const source=this.ctx.createBufferSource();source.buffer=buffer;source.connect(this.bus.fx);
     this.playingChips.add(source);
     source.onended=()=>{this.playingChips.delete(source);source.disconnect();};
     source.start();
@@ -228,14 +270,13 @@ export class Radio {
     if(active.utterance)window.speechSynthesis?.cancel();
     if(active.source){active.source.onended=null;active.source.stop();active.source.disconnect();}
     active.bus.disconnect();
-    this.music?.setDucked(false);
-    this.effects.gain.setTargetAtTime(1,this.ctx.currentTime,.07);
+    this.duck();
   }
   speakLocal(w,active,speechAt,finish,fallback,preferredOnly=true){
     const synth=window.speechSynthesis,voice=localVoice(synth,this.language,this.failedVoices,preferredOnly);
     if(!voice)return false;
     const line=new window.SpeechSynthesisUtterance(w[this.language].speech);
-    active.utterance=line;line.voice=voice;line.lang=voice.lang;line.rate=this.language==='ru' ? .98 : .96;line.volume=.76;
+    active.utterance=line;line.voice=voice;line.lang=voice.lang;line.rate=w.urgent?1.06:1;line.pitch=w.urgent?1.04:1;line.volume=.85*this.levels.voice;
     const current=()=>this.warning===active&&active.utterance===line;
     const failed=()=>{
       if(!current())return;
@@ -258,17 +299,16 @@ export class Radio {
   announce(w,onDone) {
     if(!this.enabled||!this.ctx)return;
     this.stopWarning();
+    if(!this.levels.voice)return;
     const a=this.ctx,bus=a.createGain(),active={w,bus,pending:true};
-    this.warning=active;bus.connect(this.output);
-    this.music?.setDucked(true);
-    this.effects.gain.setTargetAtTime(.46,a.currentTime,.025);
-    w.notes.forEach((hz,i)=>this.tone(hz,.065,.092,i*.075,i%2?'triangle':'square',hz,bus));
-    const speechAt=a.currentTime+w.notes.length*.075+.015;
+    this.warning=active;bus.connect(this.bus?.voice??this.output);
+    this.comms.interrupt();this.duck();
+    w.notes.forEach((hz,i)=>this.tone(hz,.061,w.urgent?.105:.06,i*.058,'triangle',hz,bus));
+    const speechAt=a.currentTime+w.notes.length*.058+.009;
     const finish=()=>{
       if(this.warning!==active)return;
       this.warning=null;clearTimeout(active.timer);active.source?.disconnect();bus.disconnect();
-      this.music?.setDucked(false);
-      this.effects.gain.setTargetAtTime(1,a.currentTime,.10);onDone?.();
+      this.duck();this.comms.next=a.currentTime+.32;onDone?.();
     };
     const playRecording=()=>this.voiceBuffer(w).then(buffer=>{
       if(this.warning!==active)return;
@@ -290,14 +330,18 @@ export class Radio {
       this.announce(next);
     }
   }
-  event(type,data) {
-    if(type==='thunder'){this.thunder();return;}
+  event(type,data,game) {
+    if(type==='thunder')this.thunder();
     if(['start','resume','pause','won','lost','rescued','briefing','lessonRetry','approachRetry'].includes(type)){
-      this.stopWarning();if(type!=='lost'||data!=='missile')this.stopChips();this.queue.reset();
+      this.stopPreview();this.comms.reset();this.stopWarning();if(type!=='lost'||data!=='missile')this.stopChips();this.queue.reset();
     }
-    if(type==='start'||type==='briefing'){this.music?.reset();this.engineAudible=true;}
+    if(type==='start'||type==='briefing'){this.music?.reset();}
     if(type==='start'||type==='resume'||type==='lessonRetry'||type==='approachRetry')this.flight(true);
     if(['pause','won','lost','rescued','breakup','eject','briefing'].includes(type))this.flight(false);
+    if(this.live&&game){
+      const important=['returnToBase','goAround','touchdown','wire'].includes(type);
+      this.comms.request(exchange(type,game),important?1:0);
+    }
     if(type==='breakup'||type==='eject'){this.stopWarning();this.queue.reset();}
     if(type==='breakup'){
       if(!['missile','shell'].includes(data.cause))this.playChip('playerMissileImpact');

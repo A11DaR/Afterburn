@@ -57,7 +57,7 @@ for(let i=0;i<256;i++){
   brass[i]=Math.round((fundamental*.63+Math.sin(angle*2)*.27+Math.sin(angle*3)*.13+Math.sin(angle*4)*.045)*32)/32;
 }
 
-export function renderScore(context,track='flight'){
+export function renderScore(context,track='flight',layer='theme'){
   const battle=track==='strike',recon=track==='night',score=recon?night:battle?strike:flight;
   const beat=60/(recon?90:battle?132:110);
   const buffer=context.createBuffer(2,Math.round(score.length*4*beat*RATE),RATE);
@@ -91,6 +91,23 @@ export function renderScore(context,track='flight'){
 
   score.forEach(([key,melody],i)=>{
     const [bass,chord]=voicing[key],start=i*4,peak=i>=8&&i<13;
+    if(layer==='drive'){
+      // Same chord timeline as the main theme, so the extra band can fade in mid-bar.
+      const pattern=i%4===3?[0,3,6,8,10,12,14,15]:[0,3,6,8,11,14];
+      for(const [k,pos] of pattern.entries()){
+        const at=start+pos/4;
+        note(at,bass+(k%3===2?12:0),.23,brass,.22,.02,.004);
+        note(at,chord[(i+k)%4],.19,triangle,.085,k%2?-.54:.54,.007);
+        if(k%2===0)percussion(at,'kick',.29,0x236d^i^pos);
+      }
+      for(let j=0;j<16;j++){
+        if(j%4===2)percussion(start+j/4,'hat',.065,0x3a56^i^j);
+        if(j%4===1||j%4===3)note(start+j/4,chord[(j+i)%4]+12,.18,lead,.057,j%3?.73:-.77,.012);
+      }
+      for(const k of [1,3])percussion(start+k,'snare',.20,0x207f^i^k);
+      if(i%4===3)for(const k of [3.25,3.5,3.75])percussion(start+k,'snare',.12,0x608a^i^Math.round(k*8));
+      return;
+    }
     if(recon){
       for(const [j,b] of [0,1.27,2.41,3.23].entries())note(start+b,bass+(j===2?7:0),j===0?1.14:.58,triangle,.23,-.05,.033);
       for(let j=0;j<8;j++){
@@ -148,6 +165,7 @@ export class FlightMusic {
     this.buffers=new Map();
     this.track='flight';
     this.playback=null;
+    this.intensity=0;
     this.offset=0;
     this.ducked=false;
     this.nightOverride=null;
@@ -170,10 +188,11 @@ export class FlightMusic {
     if(running)this.setPlaying(true);
   }
 
-  bufferFor(track){
+  bufferFor(track,layer='theme'){
     if(track==='night'&&this.nightOverride)return this.nightOverride;
-    let buffer=this.buffers.get(track);
-    if(!buffer){buffer=renderScore(this.context,track);this.buffers.set(track,buffer);}
+    const key=track+'-'+layer;
+    let buffer=this.buffers.get(key);
+    if(!buffer){buffer=renderScore(this.context,track,layer);this.buffers.set(key,buffer);}
     return buffer;
   }
 
@@ -185,19 +204,41 @@ export class FlightMusic {
       source.buffer=this.bufferFor(this.track);source.loop=true;
       gate.gain.setValueAtTime(0,now);
       gate.gain.linearRampToValueAtTime(1,now+FADE_IN);
-      source.connect(gate);gate.connect(this.mix);
-      source.onended=()=>{source.disconnect();gate.disconnect();};
-      source.start(now,this.offset);
-      this.playback={source,gate,started:now};
+      const colour=context.createBiquadFilter();
+      colour.type='lowpass';colour.frequency.value=this.track==='night'?10500:2450;colour.Q.value=-2;
+      source.connect(colour);colour.connect(gate);gate.connect(this.mix);
+      const p={source,gate,colour};
+      if(this.track!=='night'){
+        p.drive=context.createBufferSource();p.drive.buffer=this.bufferFor(this.track,'drive');p.drive.loop=true;
+        p.driveLevel=context.createGain();p.driveLevel.gain.value=0;
+        p.drive.connect(p.driveLevel);p.driveLevel.connect(gate);
+      }
+      source.onended=()=>{source.disconnect();gate.disconnect();colour.disconnect();p.drive?.disconnect();p.driveLevel?.disconnect();};
+      p.started=context.currentTime+.012;
+      source.start(p.started,this.offset);
+      p.drive?.start(p.started,this.offset);
+      this.playback=p;
+      this.setTension(this.intensity,true);
     }else{
-      const {source,gate,started}=this.playback,elapsed=Math.max(0,now-started);
+      const {source,drive,gate,started}=this.playback,elapsed=Math.max(0,now-started);
       this.offset=(this.offset+elapsed)%source.buffer.duration;
       this.playback=null;
       gate.gain.cancelScheduledValues(now);
       gate.gain.setValueAtTime(Math.min(1,elapsed/FADE_IN),now);
       gate.gain.linearRampToValueAtTime(0,now+.055);
-      source.stop(now+.06);
+      source.stop(now+.06);drive?.stop(now+.06);
     }
+  }
+
+  setTension(value,force=false){
+    if(!Number.isFinite(value)||(!force&&Math.abs(value-this.intensity)<.024))return;
+    const lag=value>this.intensity?.36:1.5;
+    this.intensity=value;
+    const p=this.playback;
+    if(!p?.drive)return;
+    const t=this.context.currentTime;
+    p.driveLevel.gain.setTargetAtTime(.96*Math.max(0,(value-.15)/.85),t,lag);
+    p.colour.frequency.setTargetAtTime(1950+value*7400,t,lag);
   }
 
   setDucked(ducked){
@@ -212,6 +253,7 @@ export class FlightMusic {
   }
 
   reset(){
+    this.intensity=0;
     const running=Boolean(this.playback);
     this.setPlaying(false);
     this.offset=0;

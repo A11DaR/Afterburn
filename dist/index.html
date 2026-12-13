@@ -10,7 +10,8 @@
 <link rel="preload" href="art/afterburn-grid.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="art/afterburn-text.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="art/afterburn-text-bold.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="style.css?v=pilot-54">
+<link rel="stylesheet" href="style.css?v=sound-70">
+<link rel="stylesheet" href="deck.css?v=sound-70">
 </head>
 <body>
 <section class="rotate-screen" id="rotate-screen" aria-labelledby="rotate-title" hidden>
@@ -22,9 +23,17 @@
   <header class="mast">
     <div class="identity">
       <canvas class="wing" data-icon="emblem" width="45" height="26" aria-hidden="true"></canvas>
-      <span class="wordmark" aria-label="Afterburn">AFTERBURN</span>
+      <span class="wordmark" aria-label="Afterburn">AFTER<span>BURN</span></span>
       <span class="airframe"><strong id="plane-name">MiG-25</strong><span id="plane-call">FOXBAT</span></span>
     </div>
+    <nav id="home-dock" class="home-dock" aria-label="Flight desk" data-ru-label="Меню вылета">
+      <button type="button" id="ops-open" aria-haspopup="dialog"><svg viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg><span data-ru="Режимы">Modes</span></button>
+      <button type="button" id="hangar-open" aria-haspopup="dialog" aria-controls="aircraft-hangar"><svg viewBox="0 0 20 20"><path d="M2 17V6l8-4 8 4v11h-4V9H6v8zM7 13h6M7 16h6"/></svg><span data-ru="Ангар">Hangar</span></button>
+      <button type="button" id="school" disabled><svg viewBox="0 0 20 20"><path d="M2 4h5l3 2 3-2h5v12h-5l-3 2-3-2H2zM10 6v11"/></svg><span data-ru="Лётная школа">Flight school</span></button>
+      <button type="button" id="home-options" aria-haspopup="dialog" aria-controls="preferences" aria-label="Settings" data-ru-label="Настройки">
+        <svg viewBox="0 0 20 20"><path d="M1 5h4m5 0h9M1 15h10m5 0h3M5 3h5v4H5zm6 10h5v4h-5z"/></svg><span data-ru="Настройки">Settings</span>
+      </button>
+    </nav>
     <nav class="utilities" aria-label="Game settings" data-ru-label="Настройки игры">
       <div class="interface-language" id="interface-language" role="group" aria-label="Interface language" data-ru-label="Язык интерфейса">
         <button type="button" lang="ru" data-language="ru" aria-label="Интерфейс на русском" aria-pressed="false">RU</button>
@@ -46,7 +55,7 @@
       <div class="mission-state"><i class="status-lamp" id="lamp"></i><span id="status">READY FOR FLIGHT</span><span id="mission-name">INTERCEPT</span><span id="weather-status" role="status" hidden></span></div>
       <div class="mission-data"><span id="exit-readout" hidden></span><span id="stage-count"><span id="stage-name">PHASE</span> <b><span class="digit" id="wave">01</span><span>/</span><span class="digit" id="stages">03</span></b></span><i id="kill-divider"></i><span id="kill-count"><span id="kill-label">KILLS</span> <b><span class="digit" id="kills">00</span><span>/</span><span class="digit" id="goal">12</span></b></span></div>
     </div>
-    <div class="viewport" id="viewport">
+    <div class="viewport preflight" id="viewport">
       <canvas id="world" tabindex="0" aria-label="MiG-25 cockpit view" aria-describedby="flight-help"></canvas>
       <div id="escape-hud" hidden>
         <strong role="status" id="escape-state"></strong>
@@ -67,31 +76,44 @@
       </div>
       <div id="scrim" class="scrim"></div>
       <div id="menu" class="menu">
+        <div class="sortie-copy">
         <div class="kicker"><span></span><span id="kicker">AMBER STRAIT</span></div>
-        <h1 id="mission-title">AFTER<span>BURN</span></h1>
+        <h1 id="mission-title">INTERCEPT</h1>
         <p id="brief">Climb to 25 km and intercept a bomber escorted by two Su-30SMs. You have 15 minutes from the runway to the border.</p>
         <div id="weather-forecast" class="weather-forecast" role="status" hidden><b data-ru="Прогноз">Forecast</b><span id="forecast-copy"></span></div>
+        </div>
+        <section class="air-label" aria-live="polite">
+          <div><b id="home-model">MiG-25</b><span id="home-call">FOXBAT</span></div>
+          <button id="engine-try" aria-label="Engine sound" data-ru-label="Звук двигателя" type="button" aria-pressed="false"><i class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i><span data-ru="Звук двигателя">Engine sound</span></button>
+        </section>
+        <div class="sortie-list">
+        <div class="list-title"><span data-ru="Выбор миссии">Select mission</span><b id="sortie-number">01 / 05</b></div>
         <fieldset id="sortie-options" class="sortie-options"><legend data-ru="Режим вылета">Mission</legend>
           <label class="sortie"><input name="sortie" type="radio" value="intercept" checked><span><canvas data-tile="intercept" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Перехват">Intercept</b><small data-ru="Эшелон 25 км">Climb to 25 km</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="dogfight"><span><canvas data-tile="dogfight" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Догфайт">Dogfight</b><small data-ru="Дуэли 1 × 1">One-on-one duels</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="patrol"><span><canvas data-tile="patrol" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Патруль">Patrol</b><small data-ru="С авианосца">Carrier sortie</small></span></span></label>
           <label class="sortie"><input name="sortie" type="radio" value="desert"><span><canvas data-tile="desert" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Штурмовка">Ground Attack</b><small data-ru="Три сектора пустыни">Three desert sectors</small></span></span></label>
-          <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Свободный полёт">Free Flight</b><small data-ru="Весь парк · своя погода">Full fleet · Custom weather</small></span></span></label>
+          <label class="sortie sortie--night"><input name="sortie" type="radio" value="night"><span><canvas data-tile="night" width="82" height="46" aria-hidden="true"></canvas><span><b data-ru="Свободный полёт">Free Flight</b><small data-ru="Весь парк · своя погода">Fleet & weather</small></span></span></label>
         </fieldset>
+        </div>
+        <div class="flight-deck">
+        <div class="fleet-pick">
+        <div class="fleet-title"><div class="list-title"><span data-ru="Самолёт">Aircraft</span></div><span id="home-hint"></span></div>
         <fieldset id="aircraft-options" class="aircraft-options"><legend data-ru="Самолёт перехвата">Interceptor</legend>
           <label><input type="radio" name="aircraft" value="mig25" checked><span><canvas data-plane="mig25" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="МиГ-25">MiG-25</b><small data-ru="Разгон · 4 Р-40">Speed · 4 R-40</small></span></span></label>
           <label><input type="radio" name="aircraft" value="f15c"><span><canvas data-plane="f15c" width="94" height="46" aria-hidden="true"></canvas><span><b>F-15C</b><small data-ru="Манёвр · 6 AIM-120C">Agility · 6 AIM-120C</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="su57"><span><canvas data-plane="su57" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-57">Su-57</b><small data-ru="Вектор тяги">3D vectoring</small></span></span></label>
+          <label><input type="radio" name="aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="F-22">F-22</b><small data-ru="Разгон">Acceleration</small></span></span></label>
         </fieldset>
-        <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Intercept start" data-ru-label="Старт перехвата">
-          <label><input type="radio" name="intercept-start" value="runway" checked><span data-ru="С ВПП">Runway start</span></label>
-          <label><input type="radio" name="intercept-start" value="air"><span data-ru="В воздухе · 21 км">Air start · 21 km</span></label>
-        </fieldset>
-        <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend data-ru="Самолёт для дуэли">Fighter</legend>
+
+        <fieldset id="duel-aircraft-options" class="aircraft-options duel-aircraft-options" hidden><legend data-ru="Твой самолёт">Your aircraft</legend>
           <label><input type="radio" name="duel-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E</b><small data-ru="AIM-9X · Уверенный вираж">AIM-9X · Steady turn</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f16"><span><canvas data-plane="f16" width="94" height="46" aria-hidden="true"></canvas><span><b>F-16C</b><small data-ru="AIM-9M · Быстрый крен">AIM-9M · Quick roll</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="f22"><span><canvas data-plane="f22" width="94" height="46" aria-hidden="true"></canvas><span><b>F-22</b><small data-ru="AIM-120C · Дальний обзор">AIM-120C · Long-range radar</small></span></span></label>
           <label><input type="radio" name="duel-aircraft" value="su27"><span><canvas data-plane="su27" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-27">Su-27</b><small data-ru="Р-27 · Кобра">R-27 · Cobra</small></span></span></label>
+          <label><input type="radio" name="duel-aircraft" value="su57"><span><canvas data-plane="su57" width="94" height="46" aria-hidden="true"></canvas><span><b data-ru="Су-57">Su-57</b><small data-ru="3D УВТ · Кобра">3D TVC · Cobra</small></span></span></label>
         </fieldset>
+
         <fieldset id="patrol-aircraft-options" class="aircraft-options" hidden><legend data-ru="Палубный истребитель">Carrier fighter</legend>
           <label><input type="radio" name="patrol-aircraft" value="f18" checked><span><canvas data-plane="f18" width="94" height="46" aria-hidden="true"></canvas><span><b>F/A-18E Super Hornet</b><small data-ru="Быстрый вираж · простая посадка">Quick turns · forgiving landing</small></span></span></label>
           <label><input type="radio" name="patrol-aircraft" value="f14"><span><canvas data-plane="f14" width="94" height="46" aria-hidden="true"></canvas><span><b>F-14A Tomcat</b><small data-ru="Крыло 20–68° · мощный разгон">20–68° wing sweep · strong acceleration</small></span></span></label>
@@ -113,6 +135,7 @@
                 <option value="f35">F-35I Adir</option>
                 <option value="su27" data-ru="Су-27 Flanker">Su-27 Flanker</option>
                 <option value="su30" data-ru="Су-30СМ Flanker-C">Su-30SM Flanker-C</option>
+                <option value="su57" data-ru="Су-57 Felon">Su-57 Felon</option>
                 <option value="su35" data-ru="Су-35 Flanker-E">Su-35 Flanker-E</option>
               </optgroup>
               <optgroup label="Interceptors" data-ru-group="Перехватчики">
@@ -156,6 +179,23 @@
             <small id="night-track-name" role="status"></small>
           </div>
         </fieldset>
+        </div>
+        <div class="takeoff">
+        <fieldset id="intercept-start" class="profiles intercept-start" aria-label="Intercept start" data-ru-label="Старт перехвата">
+          <legend data-ru="Точка старта">Start position</legend>
+          <label><input type="radio" name="intercept-start" value="runway" checked><span data-ru="С ВПП">Runway</span></label>
+          <label><input type="radio" name="intercept-start" value="air"><span data-ru="С 21 км">21 km</span></label>
+          <label><input type="radio" name="intercept-start" value="merge"><span data-ru="Контакт · 25 км">Contact · 25 km</span></label>
+        </fieldset>
+        <fieldset id="duel-style" class="profiles intercept-start" hidden>
+          <legend data-ru="Серия или соперник 1 × 1">Series or 1 × 1 opponent</legend>
+          <label><input type="radio" name="duel-style" value="series" checked><span data-ru="3 раунда">3 rounds</span></label>
+          <label><input type="radio" name="duel-style" value="f22"><span>F-22</span></label>
+          <label><input type="radio" name="duel-style" value="f16"><span>F-16C</span></label>
+          <label><input type="radio" name="duel-style" value="su57"><span data-ru="Су-57">Su-57</span></label>
+          <label><input type="radio" name="duel-style" value="su30"><span data-ru="Су-30СМ">Su-30SM</span></label>
+        </fieldset>
+        <select id="duel-compact" aria-label="Opponent or series" data-ru-label="Соперник или серия" hidden></select>
         <fieldset class="profiles" id="profiles"><legend data-ru="Управление">Controls</legend>
           <label><input type="radio" name="profile" value="arcade" checked><span data-ru="Аркада">Arcade</span></label>
           <label><input type="radio" name="profile" value="classic"><span data-ru="Классика">Classic</span></label>
@@ -184,9 +224,11 @@
           </div>
         </details>
         <div class="menu-actions"><button class="primary" type="button" id="launch" disabled><canvas data-icon="play" width="12" height="12" aria-hidden="true"></canvas><span id="launch-text">Loading…</span><kbd aria-hidden="true">↵</kbd></button>
-          <button type="button" id="school" class="secondary school" disabled data-ru="Лётная школа">Flight School</button>
+
           <button type="button" id="open-photo" class="secondary" aria-keyshortcuts="I" hidden><span data-ru="Фоторежим">Photo mode</span><kbd>I</kbd></button>
           <button type="button" id="restart" class="secondary" hidden>Restart</button><button type="button" id="briefing" class="secondary" hidden data-ru="Выбор режима">Mission select</button></div>
+        </div>
+        </div>
       </div>
       <div id="flight-corner" class="flight-corner" hidden>
       <aside class="wind-panel" id="wind-panel" aria-label="Flight weather" data-ru-label="Условия полёта">
@@ -210,6 +252,7 @@
       </aside>
       <aside class="awacs-panel" id="awacs-panel" aria-label="AWACS channel" data-ru-label="Канал АВАКС" hidden>
         <div><b data-ru="АВАКС">AWACS</b><span id="awacs-time"></span></div><p id="awacs-message" role="status"></p><small id="intercept-phase"></small><small id="awacs-fix"></small>
+        <button type="button" id="fast-climb" aria-pressed="false" aria-keyshortcuts="Z" hidden></button>
       </aside>
       <aside class="recovery-panel" id="recovery-panel" aria-label="Return and landing" data-ru-label="Возвращение и посадка" hidden>
         <b id="recovery-title" role="status"></b>
@@ -233,12 +276,16 @@
       </div>
       <div class="combat-hud" id="combat-hud" role="group" aria-label="Aircraft status and stores" data-ru-label="Состояние и боезапас" hidden>
         <div class="combat-hud__flight"><b id="hud-speed" title="Airspeed" data-ru-title="Скорость">0 kt</b><span id="hud-load" title="G-load" data-ru-title="Перегрузка">1.0 g</span><span id="hud-hull" title="Airframe condition" data-ru-title="Состояние корпуса">100%</span></div>
+        <button type="button" id="active-store" aria-keyshortcuts="M" hidden><kbd>M</kbd><b></b><span></span></button>
         <div class="combat-hud__stores">
           <span title="Missiles" data-ru-title="Ракеты"><kbd>R</kbd><b id="hud-rockets" aria-label="Missiles" data-ru-label="Ракеты">0</b></span>
           <span title="Gun" data-ru-title="Пулемёт"><kbd>E</kbd><b id="hud-rounds" aria-label="Rounds" data-ru-label="Патроны">0</b></span>
           <span title="Flares" data-ru-title="Ловушки"><kbd>F</kbd><b id="hud-flares" aria-label="Flares" data-ru-label="Ловушки">0</b></span>
         </div>
       </div>
+      <dialog id="ops"></dialog>
+      <div id="radio-caption" class="radio-caption" hidden><b></b><span></span></div>
+      <div id="damage-panel" hidden><span id="faults" role="status"></span><button type="button" id="divert"></button></div>
       <div class="combat-alert" id="combat-alert" aria-hidden="true" hidden></div>
       <div id="warning-readout" class="sr-only" role="status" aria-live="polite"></div>
       <div id="touch-stick" class="touch-stick" aria-hidden="true" hidden><i></i></div>
@@ -307,9 +354,9 @@
     </div>
     <div class="annunciators" aria-label="Warning panel" data-ru-label="Панель предупреждений">
       <div class="annunciator-title">
-        <div class="annunciator-heading"><b data-ru="ГОЛОС">VOICE</b><div class="voice-language" id="warning-language" role="group" aria-label="Voice language" data-ru-label="Язык озвучки" title="Warning voice language" data-ru-title="Язык озвучки предупреждений">
+        <div class="annunciator-heading"><b data-ru="ГОЛОС">VOICE</b><div class="voice-language" id="warning-language" role="group" aria-label="Voice language" data-ru-label="Язык озвучки" title="Radio and warning language" data-ru-title="Язык радиообмена и предупреждений">
           <button type="button" data-lang="ru" lang="ru" aria-label="Озвучка на русском" aria-pressed="false">RU</button>
-          <button type="button" data-lang="en" aria-label="English warning voice" lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="en" aria-label="English radio and warnings" lang="en" aria-pressed="true">EN</button>
         </div></div>
         <small id="lamp-hint">Press a warning to test</small>
       </div>
@@ -324,15 +371,7 @@
       <div class="instrument"><canvas data-icon="flares" width="29" height="22" aria-hidden="true"></canvas><div><span data-ru="ЛОВУШКИ">FLARES</span><div class="reading"><b id="flares">06</b></div></div></div>
     </div>
   </section>
-  <div class="home-dock" id="home-dock">
-    <span class="home-hint" id="home-hint">Fly with mouse or WASD</span>
-    <div class="home-options">
-      <button type="button" id="hangar-open" aria-haspopup="dialog" aria-controls="aircraft-hangar" data-ru="Ангар">Hangar</button>
-      <button type="button" id="home-options" aria-expanded="false" aria-controls="profiles control-tuning warning-lamps"><span aria-hidden="true">≡</span><span data-ru="Управление и сигналы">Controls &amp; warnings</span></button>
-      <button type="button" id="share-game" hidden>Share game</button>
-      <span class="sr-only" id="share-result" role="status"></span>
-    </div>
-  </div>
+
   <div class="controls" aria-label="Controls" data-ru-label="Управление">
     <span class="control-title" data-ru="УПРАВЛЕНИЕ">CONTROLS</span>
     <div class="binding moves"><div class="keys" aria-label="Flight controls" data-ru-label="Направление">
@@ -354,6 +393,48 @@
     </div>
     <div class="binding esc"><button type="button" data-code="Escape" aria-label="Pause or resume" data-ru-label="Пауза или продолжить">Esc</button><span data-ru="Пауза">Pause</span></div>
   </div>
+  <dialog id="preferences" aria-labelledby="pref-title">
+    <header><h2 id="pref-title" data-ru="Настройки">Settings</h2>
+      <button id="share-game" type="button" hidden>Share game</button><span class="sr-only" id="share-result" role="status"></span>
+      <button type="button" id="close-prefs" aria-label="Close" data-ru-label="Закрыть">×</button>
+    </header>
+    <nav aria-label="Settings" data-ru-label="Настройки">
+      <button data-page="mixer" aria-pressed="true" data-ru="Звук">Audio</button>
+      <button data-page="speech" aria-pressed="false" data-ru="Озвучка">Voices</button>
+      <button data-page="inputs" aria-pressed="false" data-ru="Управление">Controls</button>
+    </nav>
+    <section id="mixer">
+      <div class="faders">
+
+        <label><span data-ru="Двигатели">Engines</span><output for="mix-engine"></output><input type="range" min="0" max="100" id="mix-engine" data-level="engine"></label>
+        <label><span data-ru="Эффекты">Effects</span><output for="mix-fx"></output><input type="range" min="0" max="100" id="mix-fx" data-level="fx"></label>
+        <label><span data-ru="Дыхание и ветер">Breathing & wind</span><output for="mix-pilot"></output><input type="range" min="0" max="100" id="mix-pilot" data-level="pilot"></label>
+        <label><span data-ru="Музыка">Music</span><output for="mix-music"></output><input type="range" min="0" max="100" id="mix-music" data-level="music"></label>
+        <label><span data-ru="Радиообмен">Radio</span><output for="mix-radio"></output><input type="range" min="0" max="100" id="mix-radio" data-level="radio"></label>
+        <label><span data-ru="Предупреждения">Warnings</span><output for="mix-voice"></output><input type="range" min="0" max="100" id="mix-voice" data-level="voice"></label>
+      </div>
+      <div class="sound-test">
+        <label><span data-ru="Прослушать двигатель">Engine preview</span><select id="test-jet"></select></label>
+        <label><span data-ru="Положение">Listen from</span><select id="test-ear"><option value="chase" data-ru="Снаружи">Outside</option><option value="cockpit" data-ru="В кабине">Cockpit</option></select></label>
+        <button id="audition" data-ru="Прослушать">Play sample</button>
+      </div>
+      <div class="auditions">
+        <button type="button" data-audio="breath" aria-pressed="false" data-ru="Дыхание при 7 g">Breathing at 7 g</button>
+        <button type="button" data-audio="wind" aria-pressed="false" data-ru="Трещина в фонаре">Cracked canopy</button>
+        <button type="button" data-audio="score" aria-pressed="false" data-ru="Полёт → бой">Flight → combat</button>
+      </div>
+      <button type="button" id="mix-reset" data-ru="Сбросить громкость">Reset levels</button>
+    </section>
+    <section id="speech" hidden>
+      <div class="voice-row"><button id="radio-check" data-ru="Проверка связи">Radio check</button>
+        <label><input id="subs" type="checkbox" checked><span data-ru="Субтитры переговоров">Radio subtitles</span></label>
+      </div>
+      <div class="radio-caption" id="mic-sample" hidden><b></b><span></span></div>
+      <div id="test-lamps"></div>
+    </section>
+    <section id="inputs" hidden></section>
+    <button type="button" id="silent-note" hidden data-ru="Звук выключен. Нажми для включения.">Sound is muted. Tap to unmute.</button>
+  </dialog>
   <dialog class="aircraft-hangar" id="aircraft-hangar" aria-labelledby="hangar-title">
     <div class="hangar-layout">
       <header class="hangar-header">
@@ -410,6 +491,6 @@
     </div>
   </dialog>
 </main>
-<script type="module" src="main.js?v=pilot-54"></script>
+<script type="module" src="main.js?v=sound-70"></script>
 </body>
 </html>

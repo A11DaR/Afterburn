@@ -1,6 +1,6 @@
 import {clamp,axesFor,project} from './geometry.js?v=camera-4';
-import {sortieAltitude} from './interceptor-physics.js?v=tomcat-50';
-import {wingtip,engineOutlets} from './intercept-art.js?v=pilot-54';
+import {sortieAltitude} from './interceptor-physics.js?v=damage-68';
+import {wingtip,engineOutlets} from './intercept-art.js?v=damage-68';
 
 const saturate=x=>clamp(x,0,1);
 function strength(p){
@@ -25,11 +25,12 @@ export class FlightTrails{
       (p.ground||p.heightAt(p.x,p.z)<.1);
     const wash=surface?saturate((12-p.clearance)/9)*saturate((p.speed-140)/190):0;
     const smoke=p.engineFire?.94:p.hull<43?.65:p.hull<78?.28:0;
-    if(vapour+cold+smoke+wash<.008&&!this.points.length)return;
-    this.points.unshift({x:p.x,z:p.z,alt:p.alt,at:p.time,vapour,cold,wash,smoke,
+    const leaks=p.systems?.fuel?p.systems.leaks:[0,0],leak=leaks[0]+leaks[1];
+    if(leak+vapour+cold+smoke+wash<.008&&!this.points.length)return;
+    this.points.unshift({x:p.x,z:p.z,alt:p.alt,at:p.time,leak,leaks:[...leaks],vapour,cold,wash,smoke,
       floor:p.alt-p.clearance,axes:axesFor(p.yaw,p.pitch,p.bank),tip:wingtip(p.modelId,p)});
     while(this.points.length>58||p.time-this.points.at(-1)?.at>2.15)this.points.pop();
-    if(this.points.every(h=>h.vapour+h.cold+h.smoke+h.wash===0))this.clear();
+    if(this.points.every(h=>h.vapour+h.cold+h.smoke+h.leak+h.wash===0))this.clear();
   }
   draw(c,v,cam,p,jet,compact){
     if(this.points.length<2)return;
@@ -42,7 +43,7 @@ export class FlightTrails{
       for(let i=0;i<this.points.length;i+=compact?2:1){
         const h=this.points[i],age=p.time-h.at;
         if(age>life)break;
-        if(!h[type]){last=null;continue;}
+        if(!h[type]||(type==="leak"&&!h.leaks[side>0?1:0])){last=null;continue;}
         const {forward,right,up}=h.axes;
         const wing=type==='vapour',floor=type==='wash',smoke=type==='smoke';
         const speed=age/life;
@@ -61,7 +62,7 @@ export class FlightTrails{
         }
         if(last&&Math.abs(last.x-mark.x)<v.w*.68&&Math.abs(last.y-mark.y)<v.h*.90){
           const k=saturate(1-speed);
-          const intensity=opacity*h[type]*k*k*(wing?.62:floor?.38:smoke?.72:.49);
+          const intensity=opacity*(type==="leak"?1.55:h[type])*k*k*(wing?.62:floor?.38:smoke?.72:.49);
           if(intensity<.008){last=mark;continue;}
           const w=scale*width*(1+speed*2.2)*clamp(40/mark.depth,.4,2);
           c.beginPath();c.moveTo(last.x,last.y);c.lineTo(mark.x,mark.y);
@@ -73,6 +74,7 @@ export class FlightTrails{
       }
     };
     for(const side of [-1,1]){
+      path('leak',side,'#c0f5ff',3.4,2.7,[.39,-.04,-.32]);
       path('vapour',side,p.nightLighting?'#a4cde7':'#effcff',1.88,.86);
       path('wash',side,p.ground?'#ffd691':'#ccf4fa',4.4,.96);
     }

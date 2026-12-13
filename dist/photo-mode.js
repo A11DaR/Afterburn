@@ -1,5 +1,5 @@
 import {clamp} from './geometry.js?v=camera-4';
-import {tr} from './interface.js?v=free-flight-35';
+import {tr} from './interface.js?v=felon-65';
 
 export function bindPhotoMode(ui,game,display,screen){
   const el=id=>document.getElementById(id);

@@ -9,7 +9,7 @@ export function cobraStrength(age){
   return smooth(age/.46)*(1-smooth((age-.72)/(COBRA_DURATION-.72)));
 }
 
-const cobraModels=new Set(['su27','su30','su35']);
+const cobraModels=new Set(['su27','su30','su35','su57']);
 export function botCobra(game,bot){
   const age=game.time-(bot.cobraAt??-Infinity);
   if(age<COBRA_DURATION)return cobraStrength(age);

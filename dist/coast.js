@@ -1,7 +1,7 @@
 import {clamp,cameraAxes} from './geometry.js?v=camera-4';
 import {cloudSprites,groundSprites,random32,CLOUD_CELL,WEATHER_PERIOD,WEATHER_SHIFT,WEATHER_MASK,windX,windZ} from './coastal-art.js?v=tomcat-39';
 import {nearbyBlastZones,sweptBlastGround,timeSinceBlastArrival} from './range-bombs.js?v=free-bombs-34';
-import {drawMissileBurst} from './impact-art.js';
+import {drawMissileBurst} from './impact-art.js?v=embers-67';
 
 const period=1024;
 const wrap=(x,size)=>x-Math.round(x/size)*size;

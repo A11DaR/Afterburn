@@ -1,4 +1,4 @@
-import {drawInterceptContact} from './intercept-art.js?v=pilot-54';
+import {drawInterceptContact} from './intercept-art.js?v=damage-68';
 
 // The ally has the same Adir as the player. Keep its original projection:
 // bank in aircraft space, followed by pitch, slip and the elevated view.

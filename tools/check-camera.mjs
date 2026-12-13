@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {Flight,LOCK_SECONDS,angleDiff,project,relativeTo,viewFor} from '../dist/flight.js';
+import {Flight,angleDiff,project,relativeTo,viewFor} from '../dist/flight.js';
 import {anglesFor,axesFor,cameraAxes,dot,pointOnRay} from '../dist/geometry.js';
 import {contactAxes,mountedGunPoint} from '../dist/intercept-art.js';
 import {chaseView,cockpitView,chaseSight,ORBIT_STEP} from '../dist/chase-camera.js';
@@ -36,7 +36,7 @@ g.start('dogfight');
 const linedUp=pointOnRay(g,0,0,150);
 Object.assign(g.bots[0],linedUp,relativeTo(linedUp,g));
 for(let i=0;i<196;i++)g.updateLock(1/120,v);
-assert.equal(g.lock,LOCK_SECONDS);
+assert.equal(g.lock,g.lockSeconds);
 const lockId=g.lockId,rocketCount=g.rockets;
 const camera=chaseView(g,v,flat).camera;
 chaseSight(g,camera,v);

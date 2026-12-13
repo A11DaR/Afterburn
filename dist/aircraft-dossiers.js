@@ -207,6 +207,26 @@ export const AIRCRAFT_DOSSIERS={
       ["https://www.interfax.ru/russia/532482","Интерфакс · «Русские витязи»","Interfax · Russian Knights"]
     ]
   },
+  su57:{
+    title:['Су-57 Felon','Su-57 Felon'],country:RUSSIA,designer:['ОКБ Сухого','Sukhoi Design Bureau'],
+    role:['Многоцелевой истребитель пятого поколения','Fifth-generation multirole fighter'],
+    specs:{speed:mach(2,'≈'),ceiling:18.8,range:2800,rangeType:['На дозвуковой скорости','Subsonic'],
+      crew:1,length:20.1,wingspan:14.1,height:4.6,mtow:34,engines:['2 × АЛ-41Ф1 (ранние серии)','2 × AL-41F1 (early production)']},
+    note:['Справочные цифры для Су-57Э. Высота 25 км в миссии «Перехват» — игровая условность.',
+      'Approximate figures for the Su-57E. The 25 km altitude in Intercept is fictional.'],
+    history:[
+      ['29 января 2010 года Сергей Богдан поднял в воздух первый Т-50 в Комсомольске-на-Амуре. За 47 минут испытатель проверил управляемость самолёта.',
+        'On 29 January 2010, Sergei Bogdan flew the first T-50 from Komsomolsk-on-Amur. He tested its handling during a 47-minute flight.'],
+      ['В 2011 году самолёт впервые показали публике на авиасалоне МАКС. Позднее он получил обозначение Су-57.',
+        'The aircraft made its public debut at the 2011 MAKS air show. It later received the Su-57 designation.']],
+    fact:['На ранних серийных самолётах установили два двигателя с управляемым вектором тяги.',
+      'Early production aircraft used two engines with thrust vectoring.'],
+    play:['На малой скорости автоматика отклоняет сопла по трём осям. Су-57 быстрее меняет направление, а F-22 чуть лучше разгоняется и сохраняет скорость в вираже. В дуэли и свободном полёте доступны J и K для «Кобры».',
+      'The nozzles move automatically in three axes at low speed. The Su-57 changes direction faster. The F-22 accelerates faster and carries more speed in a turn. J and K enable Cobra in Dogfight and Free Flight.'],
+    sources:[['https://aviasalon.com/o-salone/novosti/62/','МАКС · первый полёт Т-50','MAKS · first flight of the T-50'],
+      ['https://uacrussia.ru/ru/aircraft/lineup/military/su-57/',...uac],
+      ['https://en.wikipedia.org/wiki/Sukhoi_Su-57#Specifications_(Su-57E)','Су-57Э · сводные данные и ссылки','Su-57E · specifications and references']]
+  },
   su35:{
     title:['Су-35С Flanker-E','Su-35S Flanker-E'],country:RUSSIA,designer:['ОКБ Сухого','Sukhoi Design Bureau'],role:['Многоцелевой истребитель','Multirole fighter'],
     specs:{speed:mach(2.25),ceiling:18,range:3600,rangeType:['На крейсерской высоте','At cruise altitude'],crew:1,

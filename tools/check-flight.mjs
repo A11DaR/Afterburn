@@ -1,7 +1,7 @@
 import {manageEnergy,land,launch} from './sortie-pilot.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Flight,LOCK_SECONDS,TOTAL,angleDiff,project,viewFor,cameraFor} from '../dist/flight.js';
+import {Flight,TOTAL,angleDiff,project,viewFor,cameraFor} from '../dist/flight.js';
 import {WING_LIMIT} from '../dist/aerodynamics.js';
 import {attackScore} from '../dist/opponents.js';
 import {WARNINGS,WarningQueue,warningMask,warningClip} from '../dist/warnings.js';
@@ -43,12 +43,12 @@ assert.equal(game.yaw,heading);
 assert.equal(game.missile(v),false);
 game.gun(v);assert.equal(game.rounds,240);
 game.setRear(false);
-track(first,LOCK_SECONDS-.02);
-assert.ok(game.lock>LOCK_SECONDS-.05 && game.lock<LOCK_SECONDS);
+track(first,game.lockSeconds-.02);
+assert.ok(game.lock>game.lockSeconds-.05 && game.lock<game.lockSeconds);
 assert.equal(game.missile(v),false);assert.equal(game.rockets,4);
 game.trackYaw+=.43;game.step(dt,idle,v);assert.equal(game.lock,0);
 track(first,.8);track(game.bots[1],dt);assert.equal(game.lock,0);
-track(first,1.55);assert.equal(game.lock,LOCK_SECONDS);
+track(first,1.55);assert.equal(game.lock,game.lockSeconds);
 game.setRear(true);assert.equal(game.lock,0);game.setRear(false);
 reset();game.bots[0].defenseWait=8;stepFor(1.6);assert.equal(game.missile(v),true);
 assert.equal(game.missile(v),false);stepFor(2.5);
@@ -98,11 +98,11 @@ game.rounds=1;stepFor(.12,new Set(['KeyE']));assert.ok(game.reload>0);stepFor(2.
 
 reset();game.rockets=2;const second=game.bots[1];
 track(second,1.6);assert.equal(game.missile(v),true);const initialHeading=second.heading;
-stepFor(1.12);assert.ok(was('botFlare'));assert.ok(game.bots.includes(second));assert.equal(second.claimed,false);
+const rng=game.random;game.random=()=>.94;stepFor(1.12);game.random=rng;assert.ok(was('botFlare'));assert.ok(game.bots.includes(second));assert.equal(second.claimed,false);
 assert.equal(second.decoys,0);assert.equal(second.state,'evade');assert.ok(Math.abs(angleDiff(second.heading,initialHeading))>.2);
 reset();const crossing=game.bots[1];
 Object.assign(crossing,{x:game.x,z:game.z+54,alt:game.alt,heading:1.64,pitch:0,speed:71,lastTurn:1.46,state:'evade',timer:1.3,goalHeading:2.55,claimed:true,decoys:0});
-game.missiles.push({target:crossing,x:game.x-18,z:game.z+9,alt:game.alt,heading:0,pitch:0,speed:182,age:.48,life:4.6,history:[],sampleIn:0});
+game.missiles.push({target:crossing,x:game.x-18,z:game.z+9,alt:game.alt,heading:0,pitch:0,speed:182,age:.48,turn:.67,life:4.6,history:[],sampleIn:0});
 stepFor(.18);assert.equal(crossing.claimed,false);assert.ok(was('miss'));assert.equal(game.kills,0);
 reset();const b=game.bots[2];
 b.aimTime=.5;b.attackWait=0;b.heading=angleDiff(b.bearing+Math.PI,0);assert.ok(Number.isFinite(attackScore(game,b)));
@@ -122,18 +122,18 @@ function place(b,radii){
   Object.assign(b,{x:game.x+200*v.r*radii/v.f,z:game.z+200,alt:game.alt,range:200,occluded:false,claimed:false});
 }
 function updateSight(n){for(let i=0;i<n;i++)game.updateLock(dt,v);}
-place(edge,2.47);assert.equal(game.inSight(v),null);updateSight(Math.round(LOCK_SECONDS*.65/dt));
+place(edge,2.47);assert.equal(game.inSight(v),null);updateSight(Math.round(game.lockSeconds*.65/dt));
 assert.equal(game.lockId,edge.id);assert.ok(game.seekX>1.90 && game.seekX<=2);
 assert.equal(game.inSight(v,true),null);assert.equal(game.missile(v),false);
-updateSight(125);assert.equal(game.lock,LOCK_SECONDS);
-assert.ok(was('acquire'));assert.deepEqual(events.filter(e=>e.name==='trackBeat').map(e=>e.data),Array.from({length:Math.ceil(LOCK_SECONDS*2)-1},(_,i)=>i+1));
+updateSight(125);assert.equal(game.lock,game.lockSeconds);
+assert.ok(was('acquire'));assert.deepEqual(events.filter(e=>e.name==='trackBeat').map(e=>e.data),Array.from({length:Math.ceil(game.lockSeconds*2)-1},(_,i)=>i+1));
 place(edge,2.81);place(other,.2);game.bots.push(other);updateSight(30);
-assert.equal(game.inSight(v),edge);assert.equal(game.lock,LOCK_SECONDS);assert.equal(game.inSight(v,true),other);
+assert.equal(game.inSight(v),edge);assert.equal(game.lock,game.lockSeconds);assert.equal(game.inSight(v,true),other);
 game.bots=[edge];const lowRidge=(x,z)=>z>game.z+40&&z<game.z+80?120:0;
 game.heightAt=lowRidge;assert.equal(game.missile(v),false);game.heightAt=()=>0;
 edge.occluded=true;assert.equal(game.missile(v),false);updateSight(1);assert.equal(game.lock,0);
 place(edge,2.64);updateSight(250);assert.equal(game.lockId,null);
-place(edge,1.72);updateSight(Math.round(LOCK_SECONDS*.65/dt));assert.ok(game.lock>0 && game.lock<LOCK_SECONDS);
+place(edge,1.72);updateSight(Math.round(game.lockSeconds*.65/dt));assert.ok(game.lock>0 && game.lock<game.lockSeconds);
 edge.occluded=true;place(other,-.2);game.bots.push(other);updateSight(1);
 assert.equal(game.lock,0);updateSight(24);assert.equal(game.lockId,other.id);assert.ok(game.lock<.2);
 game.setRear(true);updateSight(20);assert.equal(game.seekX,0);assert.equal(game.lock,0);
@@ -350,7 +350,7 @@ function completeSortie(mission){
       if(Math.abs(yaw)>.018)keys.add(yaw>0?'KeyD':'KeyA');
       if(Math.abs(pitch-game.pitch)>.014)keys.add(pitch>game.pitch?'KeyW':'KeyS');
       const pos=project(b,game,v);
-      if(game.lock===LOCK_SECONDS&&game.rockets && game.missile(v))shots++;
+      if(game.lock===game.lockSeconds&&game.rockets && game.missile(v))shots++;
       else if((shots>0 || !game.rockets)&&Math.hypot(pos.x-v.cx,pos.y-v.cy)<v.r*.95){keys.add('KeyE');usedGun=true;}
     }
     if(game.threats.some(t=>!t.free) && game.flares)game.deployFlares();
