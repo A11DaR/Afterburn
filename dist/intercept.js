@@ -1,5 +1,5 @@
 import {angleDiff,approach,clamp,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=aces-66';
+import {newOpponent,flyOpponent,closingShot} from './opponents.js?v=pace-71';
 import {AFTERBURNER_THRESHOLD} from './pilot-assist.js?v=flight-horizon-47';
 
 import {METRES_PER_MAP_UNIT,sortieAltitude,climbAirspeed,climbPath,densityRatio} from './interceptor-physics.js?v=damage-68';
@@ -211,7 +211,7 @@ function moveEscort(p,b,leader,dt){
     b.defending=true;b.state=b.station===p.raid.turnSide?'pursue':'flank';b.timer=2+b.slot*.35;
     b.attackWait=1.35+b.slot*.7;
   }else if(b.defending && leader.range>2850 && !b.claimed){b.defending=false;b.state='escort';}
-  if(b.defending||b.claimed||b.cobraLift){flyOpponent(p,b,dt);return;}
+  if(b.defending||b.claimed||b.cobraLift||b.blackout>0){flyOpponent(p,b,dt);return;}
   const dx=station.x-b.x,dz=station.z-b.z,dh=station.alt-b.alt;
   b.x+=(leader.lateral+clamp(dx*.75,-36,36))*dt;b.z+=(leader.speed+clamp(dz*.75,-30,42))*dt;b.alt+=clamp(dh*.7,-15,15)*dt;
   b.heading=approach(b.heading,leader.heading,2,dt);b.bank=approach(b.bank,leader.bank,2,dt);b.pitch=approach(b.pitch,0,3,dt);

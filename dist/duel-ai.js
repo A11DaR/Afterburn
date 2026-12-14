@@ -4,10 +4,10 @@ import {clamp,angleDiff,approach} from './geometry.js?v=camera-4';
 // Store a short observation history per round. Time freezes with the game.
 export function enterDuel(game,b,pilot,side){
   b.pilot=pilot;b.model=pilot.id;b.side=side;b.slot=game.wave;
-  b.state='pursue';b.timer=0;b.speed=49+pilot.pace;
+  b.state='pursue';b.timer=0;b.speed=55+pilot.pace;
   b.attackWait=pilot.attackDelay+game.random()*.36;b.decoys=pilot.decoys;b.enemyRockets=pilot.rounds;
   b.duel={sample:null,next:0,breakAt:1.1,passAt:0,repeat:0,exposed:0,
-    missed:0,sway:0,vertical:side,pressure:0,limit:3.4+game.random()*2.3,arc:0,passes:0};
+    missed:0,circling:0,sway:0,vertical:side,pressure:0,limit:3.4+game.random()*2.3,arc:0,passes:0};
 }
 function observe(game,b){
   const d=b.duel,t=game.waveTime,old=d.sample;
@@ -44,6 +44,10 @@ export function flyDuel(game,b,dt){
   // vulnerable to a direction change while following its own arc.
   const chase=behind&&dist<195&&b.state==='pursue'&&!b.occluded;
   d.pressure=clamp(d.pressure+dt*(chase?1+Math.abs(s.bend)*.42:-1.9),0,8);
+  // Break a mutual orbit. Roll out for a short, fast pass before rejoining.
+  d.circling=clamp(d.circling+dt*(dist<250&&!chase&&b.state==='pursue'?1:-1.5),0,8);
+  const reset=dist<165&&Math.abs(delta)>.72&&(d.circling>p.reset*0.77||b.recovering&&d.circling>1.8);
+  if(b.state==='extend'&&dist>235&&d.arc===0)b.timer=0;
   const committing=b.state==='evade'||b.state==='extend'||b.state==='flank';
   if(!committing||b.timer<=0){
     if(b.state!=='pursue'){
@@ -51,7 +55,13 @@ export function flyDuel(game,b,dt){
       d.passAt=Math.max(d.passAt,t+.7);
       d.breakAt=Math.max(d.breakAt,t+1.05);
     }
-    if(t>=d.passAt&&chase&&(d.pressure>d.limit||dist<23&&d.pressure>1.45)){
+    if(t>=d.passAt&&reset){
+      const duration=3.25+game.random()*.85;
+      d.passes++;d.circling=0;d.pressure=0;d.missed=0;d.arc=0;
+      d.vertical=b.alt-game.heightAt(b.x,b.z)<50?1:-d.vertical;
+      manoeuvre(b,'extend',duration,b.heading);
+      d.passAt=t+duration+2.7;
+    }else if(t>=d.passAt&&chase&&(d.pressure>d.limit||dist<23&&d.pressure>1.45)){
       b.side=Math.abs(s.bend)>.14?Math.sign(s.bend):-b.side;
       d.vertical=b.alt-game.heightAt(b.x,b.z)<53?1:-d.vertical;
       const long=(++d.passes%2===0);
@@ -61,9 +71,10 @@ export function flyDuel(game,b,dt){
       manoeuvre(b,'extend',duration,s.yaw+d.arc*(long?.8:fast?.31:.54));
       d.limit=3.4+game.random()*2.3;d.pressure=0;
       d.passAt=t+duration+1.1;d.missed=0;
-    }else if(!b.occluded&&t>=d.passAt&&((dist<48&&Math.abs(delta)>1.18)||d.missed>2.6)){
+    }else if(!b.occluded&&t>=d.passAt&&((dist<48&&Math.abs(delta)>1.18)||dist<140&&d.missed>2.6)){
       // Clear a close pass briefly. Rejoin sooner than in a group flight.
       b.side=Math.sign(delta)||b.side;
+      d.passes++;
       const duration=p.extendTime*(.89+game.random()*.28);
       manoeuvre(b,'extend',duration,b.heading+b.side*(b.model==='f16'?1.14:.77));
       d.passAt=t+duration+2.2;d.missed=0;d.vertical*=-1;
@@ -82,11 +93,11 @@ export function flyDuel(game,b,dt){
     speed=72;turn=1.42;
   }else if(b.state==='extend'){
     targetAlt=height+d.vertical*(d.arc?6+p.height*.41:18+p.height*.70);
-    speed=b.model==='f22'?79:b.model==='su35'?73:66;
+    speed=b.model==='f22'?79:74;
     if(b.model==='su35')targetAlt+=wave*12;
     if(d.arc&&b.timer<.7)desired+=d.arc*(.7-b.timer)*.38;
   }else if(b.state==='flank'){
-    speed=64;turn=1.04;
+    speed=68;turn=1.04;
     targetAlt=height+d.vertical*(22+p.height);
   }else{
     const curve=clamp(d.repeat*.57,0,1);
@@ -98,14 +109,16 @@ export function flyDuel(game,b,dt){
     const lateral=(b.model==='f16'?.18:b.model==='su30'?.14:.1);
     d.sway=approach(d.sway,behind||dist>263?0:lateral*wave*near,4,dt);
     desired+=d.sway;
-    const follow=behind?.21:1;
+    const follow=behind?.21:dist<130?.48:1;
     targetAlt=height+clamp(s.climb*.52,-12,12)+p.height*wave*follow;
-    speed=clamp(s.pace+(dist-p.orbit)*.18+(behind?0:4),p.stall+17,b.model==='f22'?83:76);
-    if(behind&&b.model==='f22')speed-=clamp((115-dist)*.09,0,7);
+    // Keep the jet moving through a merge even against a slow player.
+    const cruise=behind?58:62;
+    speed=clamp(s.pace+(dist-p.orbit)*.14+(behind?0:4),cruise,b.model==='f22'?83:78);
+    // Accelerate toward the other jet, not away from it on a wide return.
+    if(Math.abs(delta)>.92)speed=clamp(speed,63,64);
     turn=.89+.11*curve;
     if(b.model==='su57'&&b.speed<53)turn+=.12;
     if(b.model==='f16'&&dist<115)turn+=.07;
-    if(d.missed>1.15)speed=Math.min(speed,53);
   }
   return {desired,turn,speed,targetAlt};
 }

@@ -1,25 +1,25 @@
-import {setup,arrange,tickOps} from './operations.js?v=ops-69';
+import {setup,arrange,tickOps} from './operations.js?v=pace-71';
 import {beginEscape,moveEscape} from './ejection.js?v=pilot-54';
 import {clamp,angleDiff,approach,project,relativeTo,recordTrail} from './geometry.js?v=camera-4';
-import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=aces-66';
-import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=damage-68';
-import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=damage-68';
+import {newOpponent,newPatrolContact,flyOpponent,markIncoming,attackScore,rotatePatrolPass,commitCobraPass} from './opponents.js?v=pace-71';
+import {advanceAirframe,nextVisionShade,WING_LIMIT} from './aerodynamics.js?v=pace-71';
+import {FIELD,INTERCEPTORS,beginIntercept,rollOnRunway,advanceIntercept,availableTarget,directorPitch,toggleDirector} from './intercept.js?v=pace-71';
 import {climbAirspeed,sortieAltitude} from './interceptor-physics.js?v=damage-68';
 import {DUEL_AIRFRAMES,RIVALS} from './duel-airframes.js?v=aces-66';
 import {PATROL_AIRFRAMES} from './patrol-airframes.js?v=damage-68';
 import {MISSIONS} from './missions.js?v=tomcat-39';
 import {arcadeAxes,smoothKeyAxis,AFTERBURNER_THRESHOLD,controlTuning} from './pilot-assist.js?v=flight-horizon-47';
-import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=aces-66';
+import {beginLesson,moveDrone,advanceLesson} from './flight-school.js?v=pace-71';
 import {scanTerrain,advisedRoll,METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';
 import {scrapeTerrain,TERRAIN_CONTACT_HEIGHT} from './terrain-contact.js?v=terrain-contact-37';
 import {cardFor,loadRack,takeStation,selectNext,shotDelay} from './arcade-stores.js?v=felon-65';
 import {missileStation} from './missile-stores.js?v=felon-65';
 import {STRIKE_AIRFRAMES,beginGroundRaid,groundGunTarget,groundLockTarget,strikeTarget,advanceGroundRaid} from './ground-raid.js?v=felon-65';
 import {desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48';
-import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=damage-68';
+import {RECON_AIRFRAMES,beginRecon,reconSetup} from './recon.js?v=pace-71';
 import {landingContactHeight,beginPatrol,carrierAt,onDeck,launchFromCarrier,beginRecovery,updateLandingWeather,updateGear,
   updateRecovery,toggleGear,toggleApproach,cancelApproach,approachControls,touchLandingSurface,rollToStop,retryApproach} from './landing.js?v=sound-70';
-import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=ops-69';
+import {advanceEnemyGuns,clearEnemyGuns} from './air-guns.js?v=pace-71';
 import {makeBombBay,dropRangeBomb,advanceBombBay} from './range-bombs.js?v=free-bombs-34';
 import {COBRA_DURATION,COBRA_PITCH,cobraStrength} from './cobra.js?v=felon-65';
 import {trackMach} from './airflow-art.js?v=damage-68';
@@ -784,7 +784,7 @@ export class Flight {
     this.roll=null;this.resetLock();this.emit(this.mode,cause);
   }
   checkTail(dt){
-    const closeBehind=this.waveTime>2 && this.bots.some(b=>!b.occluded && b.range<235 && b.state!=='evade' && b.state!=='extend'
+    const closeBehind=this.waveTime>2 && this.bots.some(b=>!b.blackout && !b.occluded && b.range<235 && b.state!=='evade' && b.state!=='extend'
       && !(b.patrol&&b.state==='flank')
       && Math.cos(b.bearing-this.yaw)<-.65 && Math.cos(b.heading-b.bearing-Math.PI)>.55);
     this.rearPressure=clamp(this.rearPressure+dt*(closeBehind?1:-2),0,1);

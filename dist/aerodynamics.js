@@ -1,3 +1,5 @@
+import {ARCADE_GRAVITY,trackPilotLoad} from './pilot-load.js?v=pace-71';
+export {WING_LIMIT,nextVisionShade} from './pilot-load.js?v=pace-71';
 import {DYNAMICS,highLift,transonicDrag} from './airframe-dynamics.js?v=felon-65';
 import {TAU,clamp,approach,angleDiff,axesFor,anglesFor,cross,unit} from './geometry.js?v=camera-4';
 
@@ -7,15 +9,7 @@ import {advanceWingSweep} from './patrol-airframes.js?v=damage-68';
 import {COBRA_PITCH} from './cobra.js?v=felon-65';
 
 // Low-altitude modes share the arcade force scale, with airframe coefficients in duels.
-const GRAVITY=55, RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
-export const WING_LIMIT=10;
-
-export function nextVisionShade(previous,gLoad,dt){
-  const target=clamp((gLoad-6)/4,0,1);
-  const shade=approach(previous,target,target>previous?4.8:2.2,dt);
-  return target===0&&shade<.001?0:shade;
-}
-
+const RAD=Math.PI/180, LIFT_SLOPE=.30, INCIDENCE=3.4;
 function rollControls(p,dt,side,aileron,control,response,rollPower){
   const maxRate=3.15*control*rollPower;
   let rollPull=0,delta=0;
@@ -84,7 +78,7 @@ function engineThrust(p,dt,lever,profile,dragRise){
 }
 
 export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFlight=0,landing=null){
-  const a=p.airframe,duel=p.strikeFrame??p.duelFrame??(p.carrier?DUEL_AIRFRAMES.f18:null),gravity=a?GRAVITY_KNOTS:GRAVITY;
+  const a=p.airframe,duel=p.strikeFrame??p.duelFrame??(p.carrier?DUEL_AIRFRAMES.f18:null),gravity=a?GRAVITY_KNOTS:ARCADE_GRAVITY;
   const direct=p.limiterOff,cobra=p.cobraPose??0;
   const command=1-.89*cobra;
   side*=command;elevator*=command;aileron*=command;
@@ -169,10 +163,7 @@ export function advanceAirframe(p,dt,side,elevator,aileron=0,lever=null,levelFli
   const attached=Math.min(angle,stall)+Math.min(4,Math.max(0,angle-stall))*.18;
   const lift=Math.sign(p.aoa)*(attached*(1-p.separation)+2.1*p.separation);
   p.gLoad=(q*liftSlope*lift+vPitch*1.79)*(1-.81*cobra);
-  p.visionShade=nextVisionShade(p.visionShade,p.gLoad,dt);
-  const load=Math.abs(p.gLoad);
-  p.peakG=Math.max(p.peakG,load);p.highG=load>(p.highG?7.7:8.5);
-  p.wingStress=clamp(p.wingStress+dt*(load>WING_LIMIT ? .32+.84*(load-WING_LIMIT) : -.53),0,1);
+  trackPilotLoad(p,dt);
   // Visual actuator loads. Control surfaces follow the pilot and return to trim smoothly.
   const rollCommand=clamp(rollRate*.59+side*.22,-1,1);
   p.aileronAngle=approach(p.aileronAngle,29*rollCommand,12,dt);

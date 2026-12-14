@@ -1,6 +1,6 @@
 import {DUEL_AIRFRAMES} from './duel-airframes.js?v=aces-66';
 import {PATROL_AIRFRAMES,scheduledSweep} from './patrol-airframes.js?v=damage-68';
-import {INTERCEPTORS} from './intercept.js?v=damage-68';
+import {INTERCEPTORS} from './intercept.js?v=pace-71';
 import {STRIKE_AIRFRAMES} from './ground-raid.js?v=felon-65';
 import {missileStations} from './missile-stores.js?v=felon-65';
 import {METRES_PER_UNIT} from './ground-awareness.js?v=weather-22';

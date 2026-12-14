@@ -9,7 +9,7 @@ import {daylight} from './daylight.js?v=altitude-48';
 import {RenderBudget,canvasSize} from './render-budget.js?v=altitude-48';
 import {tr,decimal,flightName,PIXEL_FONT} from './interface.js?v=felon-65';
 import {cockpitFor,drawCockpitFrame,drawCockpitPanel} from './cockpits.js?v=damage-68';
-import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=damage-68';
+import {availableTarget,localContact,sortieAltitude} from './intercept.js?v=pace-71';
 import {planform,wheelContacts,drawInterceptorJet,drawInterceptContact,contactAxes,drawCockpitAft,mountedMissilePoint,mountedGunPoint} from './intercept-art.js?v=damage-68';
 import {launchPhase} from './missile-stores.js?v=felon-65';
 import {MissileWakes,releaseTempo,missilePose,drawRocket,drawAllyLaunch} from './missile-effects.js?v=damage-68';
@@ -17,12 +17,12 @@ import {desertArt,desertHeight,DESERT_STRIP} from './desert-map.js?v=altitude-48
 import {drawGroundScene,drawGroundArrow} from './ground-art.js?v=felon-65';
 import {METRES_PER_MAP_UNIT} from './interceptor-physics.js?v=damage-68';
 import {drawRunway,drawStratosphere} from './intercept-scenery.js?v=altitude-48';
-import {viewFor,project,clamp,angleDiff,headingDegrees} from './flight.js?v=sound-70';
-import {Scenery} from './scenery.js?v=damage-68';
+import {viewFor,project,clamp,angleDiff,headingDegrees} from './flight.js?v=pace-71';
+import {Scenery} from './scenery.js?v=pace-71';
 import {Coast} from './coast.js?v=embers-67';
 import {WARNINGS,WARNING_UI} from './warnings.js?v=sound-70';
 import {drawWingBreak} from './flight-art.js?v=night-13';
-import {WING_LIMIT} from './aerodynamics.js?v=damage-68';
+import {WING_LIMIT} from './aerodynamics.js?v=pace-71';
 import {chaseView,stillView,cockpitView,chaseSight,ORBIT_STEP} from './chase-camera.js?v=tomcat-50';
 import {drawSupportF35} from './support-f35.js?v=damage-68';
 import {drawGunPipper,drawSeeker,drawLessonGate,drawPilotCursor} from './pilot-hud.js?v=felon-65';
@@ -148,6 +148,9 @@ function drawAirTracers(c,game,cam,v){
 function label(c,text,x,y,col,size=8,align='center'){
   c.fillStyle=col;c.font='700 '+Math.max(10,integer(size))+'px '+PIXEL_FONT;
   c.textAlign=align;c.textBaseline='middle';c.fillText(text,integer(x),integer(y));
+}
+function insideSight(p,v){
+  return p.visible&&p.x>v.w*.055&&p.x<v.w*.945&&p.y>v.h*.07&&p.y<v.h*.72;
 }
 function brackets(c,x,y,half,col,arm=5) {
   for(const sx of [-1,1])for(const sy of [-1,1]){
@@ -818,6 +821,21 @@ export class Display {
       if(game.raid&&p.range>250)label(c,decimal(b.range*METRES_PER_MAP_UNIT/1000)+tr(' КМ',' KM'),p.x,p.y+half+8,col,7);
     }else if((!game.raid||p.range<1000||active)&&(v.w>415||active||b.training)){
       label(c,b.role==='escort'?flightName('Су-30СМ'):b.training?tr('МИШЕНЬ','TARGET'):b.pilot?flightName(b.pilot.name).toUpperCase():'B-'+String(b.id).padStart(2,'0'),p.x+half,p.y-half-5,col,7,'right');
+      if(b.duel&&insideSight(p,v)&&Number.isFinite(b.gLoad)&&(game.bots.length===1||active||b.blackout>0)){
+        const out=b.blackout>0;
+        const text=out?tr('БЕЗ СОЗНАНИЯ','G-LOC'):Math.round(b.speed*9)+' KT  '+decimal(b.gLoad)+' G';
+        const edge=43+(this.external?0:v.w*.062);
+        const x=clamp(p.x,edge,v.w-edge);
+        let y=p.y+half+(b.hp<100?15:9);
+        // Keep the readout clear of the canopy rails and flight instruments.
+        const panel=Math.abs(Math.abs(x-v.cx)-Math.min(v.w*.294,275))<86;
+        if(!this.external&&panel&&Math.abs(y-v.cy)<44)y=v.cy+44;
+        if(y>v.h*.79)y=p.y-half-17;
+        if(y<v.h-7&&y>7){
+          rect(c,x-40,y-6,80,12,'rgba(13,26,36,.72)');
+          label(c,text,x,y,out?'#ff9977':b.highG?'#ffcd75':'#e6f1e9');
+        }
+      }
     }
   }
   radarContactAt(x,y){
@@ -954,7 +972,7 @@ export class Display {
     const points=game.bots.filter(b=>localContact(game,b)).map(b=>({b,p:project(b,cam,v)}));
     if(!points.length)return;
     const leader=points.find(({b})=>b.runner);
-    const shown=({b,p})=>!b.occluded&&p.visible&&p.x>v.w*.055&&p.x<v.w*.945&&p.y>v.h*.07&&p.y<v.h*.72&&(!this.external||!game.terrainBetween(cam,b));
+    const shown=({b,p})=>!b.occluded&&insideSight(p,v)&&(!this.external||!game.terrainBetween(cam,b));
     if(leader?shown(leader):points.some(shown))return;
     const {p,b}=leader??points.reduce((a,b)=>Math.abs(a.p.delta)<Math.abs(b.p.delta)?a:b);
     const dx=p.visible?p.x-v.cx:Math.sign(p.delta)*v.w,dy=p.visible?p.y-v.cy:0;
@@ -965,6 +983,10 @@ export class Display {
     const k=Math.min((v.w*.43)/(Math.abs(dx)||1),(dy>0?v.h*.245:v.h*.31)/(Math.abs(dy)||1));
     const x=v.cx+dx*k,y=v.cy+dy*k,a=Math.atan2(dy,dx),c=this.c;
     c.save();c.translate(x,y);c.rotate(a);poly(c,[[6,0],[-4,-4],[-2,0],[-4,4]],'#ffbd81');c.restore();
+    if(b.duel&&b.blackout>0){
+      label(c,tr('БЕЗ СОЗНАНИЯ','G-LOC'),clamp(x,46,v.w-46),y+12,'#ff9977');
+      return;
+    }
     const word=game.raid?tr('БОМБАРДИРОВЩИК','BOMBER'):leader?tr('ВЕДУЩИЙ','LEAD'):tr(game.lesson?'МИШЕНЬ':'ЦЕЛЬ','TARGET');
     label(c,!p.visible?word+tr(' · СЗАДИ',' · BEHIND'):word,x,y+12,'#ffd097',8);
   }

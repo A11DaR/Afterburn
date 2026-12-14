@@ -1,7 +1,7 @@
 import {TAU,clamp,angleDiff,approach,relativeTo,recordTrail} from './geometry.js?v=camera-4';
 
-import {DYNAMICS} from './airframe-dynamics.js?v=felon-65';
-import {enterDuel,flyDuel} from './duel-ai.js?v=aces-66';
+import {steerBot,moveBot} from './bot-flight.js?v=pace-71';
+import {enterDuel,flyDuel} from './duel-ai.js?v=pace-71';
 import {DUEL_OPPONENTS,RIVALS,SERIES_PILOTS} from './duel-airframes.js?v=aces-66';
 import {botCobra,COBRA_DURATION,COBRA_PITCH} from './cobra.js?v=felon-65';
 
@@ -37,7 +37,7 @@ export function newPatrolContact(game,slot){
   const pilot=DUEL_OPPONENTS[leader?1:0];
   const heading=angleDiff(game.trackYaw+Math.PI+[.44,.18,-.27][slot],0);
   Object.assign(b,{x:game.x+ahead*s+cross*c,z:game.z+ahead*c-cross*s,alt:Math.max(38,game.alt+[20,2,32][slot]),
-    heading,goalHeading:heading,runner:false,pilot,model:pilot.id,patrol:true,timer:Infinity,
+    heading,goalHeading:heading,speed:55+pilot.pace,runner:false,pilot,model:pilot.id,patrol:true,timer:Infinity,
     pitch:0,decoys:leader?1:0,attackWait:4.5+slot*1.45,enemyRockets:leader?2:1});
   b.cruiseAlt=b.alt;
   return Object.assign(b,relativeTo(b,game));
@@ -134,10 +134,11 @@ export function flyOpponent(game,b,dt) {
   b.timer-=dt;b.attackWait-=dt;b.defenseWait=Math.max(0,b.defenseWait-dt);b.signal=Math.max(0,b.signal-dt);
   Object.assign(b,relativeTo(b,game));
   const towardsPlayer=angleDiff(b.bearing+Math.PI,0);
-  const cobra=botCobra(game,b);
+  const out=b.blackout>0;
+  const cobra=out?0:botCobra(game,b);
   b.cobraLift=COBRA_PITCH*cobra;
   if(cobra&&b.state!=='evade')changeState(b,'evade',COBRA_DURATION,b.heading);
-  if (!cobra&&b.reactAt!==null) {
+  if (!out&&!cobra&&b.reactAt!==null) {
     b.reactAt-=dt;
     if (b.reactAt<=0) {
       b.reactAt=null;
@@ -153,8 +154,8 @@ export function flyOpponent(game,b,dt) {
       }
     }
   }
-  if(!cobra)reconsider(game,b);
-  if (!cobra&&(b.state!=='evade' || b.timer<=0)){
+  if(!out&&!cobra)reconsider(game,b);
+  if (!out&&!cobra&&(b.state!=='evade' || b.timer<=0)){
     if(b.runner&&game.exit)b.state='egress';
     else if(b.patrol)choosePatrolState(game,b,towardsPlayer);
     else if(!b.duel)chooseState(game,b);
@@ -162,18 +163,21 @@ export function flyOpponent(game,b,dt) {
   if(b.cobraPass&&(b.state!=='extend'||b.timer<=0))b.cobraPass=null;
   const cobraPass=b.cobraPass;
   let desired=b.goalHeading, targetAlt=b.cruiseAlt, speed=41+game.wave*2, turn=.67;
-  if(b.duel&&!cobraPass){
+  if(out){
+    b.aimTime=0;b.reactAt=null;
+    changeState(b,'extend',.48,b.heading);
+  }else if(b.duel&&!cobraPass){
     ({desired,targetAlt,speed,turn}=flyDuel(game,b,dt));
   }else if(b.state==='egress'&&game.exit){
     desired=Math.atan2(game.exit.x-b.x,game.exit.z-b.z)+.028*Math.sin(game.waveTime*.45);
     targetAlt=b.cruiseAlt;speed=39+game.wave*4;turn=.68;
   }else if(b.patrol&&(b.state==='approach'||b.state==='pursue')){
     desired=towardsPlayer;targetAlt=game.alt+(b.slot===0?0:b.side*4);
-    speed=clamp(game.speed/9+5+(b.range-140)*.085,45,76);turn=.56;
+    speed=clamp(game.speed/9+5+(b.range-140)*.085,54,76);turn=.56;
   }else if(b.state==='pursue'){
     desired=towardsPlayer;
     targetAlt=game.alt+12+7*Math.sin(game.time*.51+b.phase);
-    speed=clamp(game.speed/9+(b.range-130)*.12,32,77);turn=.84;
+    speed=clamp(game.speed/9+(b.range-130)*.12,55,77);turn=.84;
   }else if(b.state==='flank'){
     const course=b.patrol?game.trackYaw:game.yaw;
     const cross=course+b.side*Math.PI*.5,lateral=b.patrol?235:128,fwd=b.patrol?146+b.slot*13:48;
@@ -193,7 +197,7 @@ export function flyOpponent(game,b,dt) {
   if(flight){speed+=flight.pace;turn*=flight.turn;}
   if(b.model==='su27'&&b.state==='extend')speed+=5;
   if(!b.duel&&b.model==='su30'&&b.state==='flank')targetAlt+=21*Math.sin(game.waveTime*.63+b.phase);
-  if(!cobra&&!cobraPass&&b.state!=='egress'){
+  if(!out&&!cobra&&!cobraPass&&b.state!=='egress'){
     // Personal space and altitude changes keep groups from overlapping.
     if(b.recoverUntil>game.time&&b.state==='extend'){
       targetAlt=b.alt-(b.speed<37?11:2);speed=69;
@@ -221,32 +225,9 @@ export function flyOpponent(game,b,dt) {
   const ground=game.heightAt(b.x,b.z);
   targetAlt=Math.max(targetAlt,ahead+24,ground+21);
   const delta=angleDiff(desired,b.heading);
-  if(cobra){
-    b.attackWait=Math.max(b.attackWait,1.15);b.aimTime=0;
-    b.speed=approach(b.speed,31,2.3*cobra,dt);
-    b.bank=approach(b.bank,0,6,dt);b.pitch=approach(b.pitch,.02,3.2,dt);
-    b.lastTurn=0;
-  }else if(flight){
-    const model=DYNAMICS[flight.id]??DYNAMICS.su30;
-    const airspeed=clamp((b.speed-flight.stall)/22,.16,1.28);
-    // Bank must build before the course changes. Loading the wing spends airspeed.
-    const wide=b.patrol&&b.state!=='evade',maxBank=wide?.81:1.23;
-    const demand=clamp(delta*(wide?1.35:2.15),-maxBank,maxBank);
-    const bankStep=flight.bankRate*model.roll*clamp(.53+.5*airspeed,.55,1)*(wide?.68:1)*dt;
-    b.bank+=clamp(demand-b.bank,-bankStep,bankStep);
-    // Slow jets lose turn authority earlier under load. The AI and player
-    // use the same relative roll response and induced-drag coefficients.
-    const load=1/Math.max(.32,Math.cos(b.bank));
-    const authority=airspeed*flight.lift*clamp(1-.24*(load-1)*(1-airspeed),.58,1);
-    const maxTurn=Math.min(Math.abs(delta)/dt,wide?.31:Infinity);
-    b.lastTurn=clamp(Math.sin(b.bank)*turn*1.35*authority,-maxTurn,maxTurn);
-    const climbLimit=clamp(authority*.66,.14,.72);
-    const targetPitch=clamp((targetAlt-b.alt)/72,-.56,climbLimit);
-    b.pitch=approach(b.pitch,targetPitch,1.8*flight.lift*model.pitch,dt);
-    const bankDrag=(load*load-1)*4.5*model.induced/clamp((b.speed/52)**2,.66,1.4);
-    const drag=flight.drag*(bankDrag+17*Math.max(0,Math.sin(b.pitch)));
-    const drive=clamp((speed-b.speed)*1.30,-18,flight.accel);
-    b.speed=clamp(b.speed+dt*(drive-drag+6*Math.max(0,-Math.sin(b.pitch))),15,100);
+  if(flight){
+    if(cobra){b.attackWait=Math.max(b.attackWait,1.15);b.aimTime=0;}
+    steerBot(b,flight,delta,targetAlt,speed,turn,dt,cobra);
   }else{
     b.lastTurn=clamp(delta*1.6,-turn,turn);
     b.bank=approach(b.bank,clamp(b.lastTurn*.93,-1.19,1.19),3.1,dt);
@@ -254,11 +235,8 @@ export function flyOpponent(game,b,dt) {
     b.speed=approach(b.speed,speed,1.4,dt);
     b.pitch=approach(b.pitch,clamp((targetAlt-b.alt)/76,-.54,.73),2.3,dt);
   }
-  b.heading=angleDiff(b.heading+b.lastTurn*dt,0);
-  if (ground+12>b.alt)b.pitch=Math.max(b.pitch,.48);
-  const step=b.speed*dt, travel=Math.cos(b.pitch)*step;
-  b.x+=Math.sin(b.heading)*travel;b.z+=Math.cos(b.heading)*travel;
-  b.alt=Math.max(game.heightAt(b.x,b.z)+8,b.alt+Math.sin(b.pitch)*step);
+  if(!flight&&ground+12>b.alt)b.pitch=Math.max(b.pitch,.48);
+  if(!moveBot(game,b,dt,8)){game.destroy(b,'terrain');return;}
   Object.assign(b,relativeTo(b,game));
   const aheadOfPlayer=cobraPass&&((b.x-game.x)*Math.sin(cobraPass.course)+(b.z-game.z)*Math.cos(cobraPass.course)>12);
   if(aheadOfPlayer&&!cobraPass.passed){
@@ -269,12 +247,12 @@ export function flyOpponent(game,b,dt) {
   b.sightIn-=dt;
   if(b.sightIn<=0){b.occluded=game.terrainBetween(game,b);b.sightIn=.09;}
   const facing=Math.abs(angleDiff(b.bearing+Math.PI,b.heading));
-  const ready=!b.occluded&&(b.state==='pursue'||b.state==='approach')&&b.range<440&&facing<.72&&Math.abs(b.pitch+b.elev)<.63;
+  const ready=!b.blackout&&!b.occluded&&(b.state==='pursue'||b.state==='approach')&&b.range<440&&facing<.72&&Math.abs(b.pitch+b.elev)<.63;
   b.aimTime=clamp((b.aimTime??0)+dt*(ready?1:-2.8),0,.95);
   recordTrail(b,dt,.105,21);
 }
 export function attackScore(game,b) {
-  if(b.enemyRockets===0 || b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
+  if(b.blackout>0 || b.enemyRockets===0 || b.attackWait>0 || b.occluded || b.state==='evade' || b.state==='extend' || b.range<52 || b.range>490)return -Infinity;
   if((b.aimTime??Infinity)<(b.pilot?.focus??.35)||b.patrolLead===false)return -Infinity;
   const towards=angleDiff(b.bearing+Math.PI,0);
   const error=Math.abs(angleDiff(towards,b.heading));

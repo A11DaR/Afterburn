@@ -1,6 +1,7 @@
 import {relativeTo,angleDiff,clamp} from './geometry.js?v=camera-4';
 import {tr,flightName} from './interface.js?v=felon-65';
-import {DUEL_AIRFRAMES} from './duel-airframes.js?v=aces-66';
+import {steerBot,moveBot} from './bot-flight.js?v=pace-71';
+import {RIVALS,DUEL_AIRFRAMES} from './duel-airframes.js?v=aces-66';
 export const types={
  career:['Карьера пилота','Pilot career','Три дуэли и посадка. Набирай опыт и открывай самолёты.','Three duels and a landing. Earn XP to unlock jets.'],
  endless:['Выживание','Survival','Волны без конца. Между волнами — пополнение и ремонт.','Endless waves with repairs and resupply between rounds.'],
@@ -63,7 +64,7 @@ export function setup(g,kind){
   g.alt=54;g.pitch=g.pathPitch=0;g.clearance=g.alt-g.heightAt(g.x,g.z);
   o.gates=course.map(([x,z,alt],i)=>({x,z,alt:Math.max(alt,g.heightAt(x,z)+30),radius:28,yaw:0,number:i+1,total:course.length}));
  }
- for(let i=1;i<size;i++)o.allies.push({id:i,x:g.x+(i%2?-1:1)*i*14,z:g.z+18+i*5,alt:g.alt+i*4,heading:0,bank:0,pitch:0,hp:100,cool:1.1+i*.23,model:'f16'});
+ for(let i=1;i<size;i++)o.allies.push({id:i,x:g.x+(i%2?-1:1)*i*14,z:g.z+18+i*5,alt:g.alt+i*4,heading:0,bank:0,pitch:0,speed:59,hp:100,cool:1.1+i*.23,model:'f16'});
 }
 export function arrange(g){
  const o=g.op;
@@ -78,13 +79,15 @@ export function arrange(g){
  });
 }
 function follow(g,a,b,dt){
- const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),turn=clamp(angleDiff(Math.atan2(dx,dz),a.heading),-1,1);
- a.heading+=turn*dt*(1.1+.36*Math.sin(g.time*.71+a.id));a.bank=turn*.9;
- a.pitch=clamp((b.alt-a.alt)/75,-.4,.4);
- a.x+=Math.sin(a.heading)*dt*49;a.z+=Math.cos(a.heading)*dt*49;
- a.alt=Math.max(g.heightAt(a.x,a.z)+15,a.alt+dt*a.pitch*42);
+ const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),turn=angleDiff(Math.atan2(dx,dz),a.heading);
+ const p=a.pilot??RIVALS.f16;
+ const ground=g.heightAt(a.x+Math.sin(a.heading)*62,a.z+Math.cos(a.heading)*62);
+ const pace=clamp(58+d*.055,60,76)+p.pace,wear=clamp(1-a.hp/100,0,1);
+ a.range=d;
+ steerBot(a,p,turn,Math.max(b.alt,ground+22),pace*(1-.18*wear),p.turn*(1-.35*wear),dt);
+ if(!moveBot(g,a,dt,15))return;
  a.cool=(a.cool??1.65)-dt;a.beam=null;
- if(d<210&&Math.abs(turn)<.88&&!g.terrainBetween(a,b)){
+ if(!a.blackout&&d<210&&Math.abs(turn)<.88&&!g.terrainBetween(a,b)){
   if(a.cool<=0){a.cool=2.4+g.random()*1.6;b.hp-=18+g.random()*11;a.flash=.14;}
   if(a.flash>0){a.beam=b;a.flash-=dt;}
  }
@@ -113,9 +116,12 @@ export function tickOps(g,dt,old){
  for(const [i,a] of o.allies.entries()){
    const b=g.bots[(i+1)%g.bots.length];if(!b)break;
    follow(g,a,b,dt);
+   if(a.hp<=0)continue;
    if(b.hp<=0){g.destroy(b,'wing');continue;}
    if(i+1<g.bots.length){
-    b.paired=true;follow(g,b,a,dt);Object.assign(b,relativeTo(b,g));b.occluded=g.terrainBetween(g,b);
+    b.paired=true;follow(g,b,a,dt);
+    if(b.hp<=0){g.destroy(b,'terrain');continue;}
+    Object.assign(b,relativeTo(b,g));b.occluded=g.terrainBetween(g,b);
    }
  }
  o.allies=o.allies.filter(a=>a.hp>0);

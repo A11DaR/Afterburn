@@ -1,5 +1,5 @@
 import {tr,flightName} from './interface.js?v=felon-65';
-import {RECON_AIRFRAMES} from './recon.js?v=damage-68';
+import {RECON_AIRFRAMES} from './recon.js?v=pace-71';
 
 const el=id=>document.getElementById(id);
 const speakers={
